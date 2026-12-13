@@ -11,6 +11,7 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - The template's address becomes https://health.sovereignweb.site (canonical, og:url, og:image, twitter:image).
 - og:site_name "Health"; titles ending ": Health check template" end ": Health".
 - Pages with the template's masthead also get: partials/top-bar.html above it (the other health sites; Health metrics joins once metrics.health.sovereignweb.site answers, as the deploy checks every external link), assets/health-site.css, partials/footer-credit.html in the footer (OmKneeHealth as sponsor, "Technology by RiskMandate", information not medical advice), partials/foot-about.html for the footer's About column, partials/notice-line.html for the template's test-data notice.
+- The visit page's rehearsal banner names only Drive (phase one has no sharing; config.sharing is false).
 - The design pages (designs/lab/, designs/feedback/) have no masthead and are copied as they are: the multiple-design experiment stays the template's.
 
 ## Replaced (files/ and pages/)

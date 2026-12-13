@@ -76,6 +76,8 @@ function transform(html, path) {
     s = foot >= 0 ? s.slice(0, s.lastIndexOf('</footer>')) + `${credit}\n</footer>` + s.slice(s.lastIndexOf('</footer>') + 9)
       : s.replace(/<\/body>/, `<footer class="health-foot">\n${credit}\n</footer>\n</body>`);
   }
+  // Phase one has no sharing (config.sharing false), so the rehearsal's banner names only Drive.
+  s = s.replace('<span>Drive and the test doctor’s view are simulated. Reloading clears the visit.</span>', '<span>Drive is simulated. Reloading clears the visit.</span>');
   // Links to pages this site leaves out.
   const gone = /<a href="(?:\.\.\/)*(?:doctor|admin\/agents)\/[^"]*">[^<]*<\/a>/g;
   if (gone.test(s)) throw Error(`${path}: a link to a page left out; add a rule to overlay/README.md and here`);

@@ -28,7 +28,6 @@
 import { formatting } from './sheet-format.mjs';
 import { validateAnswers } from './questionnaire.mjs';
 import { encryptField, decryptField, isEncrypted, importDataKey } from './crypto.mjs';
-import { shareSnapshot, revokeShare } from './report-file.mjs';
 import { createSession, createIdentity, createAppData, createSheets, GoogleApiError as G17Error, VERSION as G17_VERSION } from '../vendor/g17/v0.7.0/index.mjs';
 
 const DRIVE_APPDATA = 'https://www.googleapis.com/auth/drive.appdata';
@@ -108,16 +107,29 @@ export async function googleFetch(token, url, init = {}, fetchImpl = globalThis.
   }
   return type.includes('json') ? r.json() : r.text();
 }
-export const KEY_FILE = 'health-check-key.json';
+// App data names, per site. Several sites may share one Google sign-in client, and so one Drive app data folder, each
+// keeping its own data (Dinis, 13 Dec 2026: one Google sign-in across the health sites): config.storePrefix names a
+// site's files. The default is the health check's, so its names are unchanged.
+export const STORE_PREFIX = 'health-check';
+export function storeFiles(prefix = STORE_PREFIX) {
+  // A last segment "data" or "pains" would make one site's names another's: prefix P-data has the key file
+  // P-data-key.json, which is site P's data key; P-pains has P-pains-config.json, site P's pains pointer (review M1).
+  if (typeof prefix !== 'string' || prefix.length > 40 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(prefix) || /(?:^|-)(?:data|pains)$/.test(prefix)) {
+    throw new StoreError('the store prefix must be lower case letters, digits and single hyphens, at most 40, not ending in data or pains', { code: 'configuration' });
+  }
+  return Object.freeze({ key: `${prefix}-key.json`, dataKey: `${prefix}-data-key.json`, config: `${prefix}-config.json`, painConfig: `${prefix}-pains-config.json` });
+}
+const DEFAULT_FILES = storeFiles();
+export const KEY_FILE = DEFAULT_FILES.key;
 // The Google visit's data key record (crypto.mjs createDataKey): the clear key, kept only in Drive app data.
-export const DATA_KEY_FILE = 'health-check-data-key.json';
-export const CONFIG_FILE = 'health-check-config.json';
+export const DATA_KEY_FILE = DEFAULT_FILES.dataKey;
+export const CONFIG_FILE = DEFAULT_FILES.config;
 export const SHEET_TAB = 'responses';
 export const FIXED_COLUMNS = Object.freeze(['response_id', 'saved_at', 'label']);
 // Where it hurts (Dinis, 13 Dec 2026: "Yes pain is saved on the sheet ... think of them as a distributed database"):
 // a second spreadsheet made by this app, its pointer in app data, one row per entry. The answers sheet is unchanged.
 // G17 makes one tab ("data") per spreadsheet, so the entries live in their own file rather than a second tab.
-export const PAIN_CONFIG_FILE = 'health-check-pains-config.json';
+export const PAIN_CONFIG_FILE = DEFAULT_FILES.painConfig;
 export const PAIN_TITLE = 'Health check pains';
 export const PAIN_COLUMNS = Object.freeze(['check_id', 'saved_at', 'entry', 'area', 'level', 'kind']);
 
@@ -282,10 +294,15 @@ export function fromG17(err) {
     : /access not granted/.test(m) ? 'scope_missing'
       : /never sent to/.test(m) ? 'host_refused'
         : /not signed in/.test(m) ? 'not_signed_in'
-          : /sign-in (was cancelled|refused|did not finish)/i.test(m) ? 'sign_in_cancelled'
-            : /Identity Services is not loaded/.test(m) ? 'gis_missing'
-              : /no client ID/.test(m) ? 'not_configured'
-                : 'store_error';
+          // GIS error_callback popup_failed_to_open: the browser blocked Google's window (Safari allows it only from
+          // the tap itself). Not a cancellation: the page offers a fresh tap.
+          : /sign-in did not finish: popup_failed_to_open/i.test(m) ? 'popup_blocked'
+            // The person closed Google's window or chose Cancel (access_denied).
+            : /sign-in (was cancelled|did not finish: popup_closed)/i.test(m) ? 'sign_in_cancelled'
+                : /sign-in (refused|did not finish)/i.test(m) ? 'sign_in_refused'
+                  : /Identity Services is not loaded/.test(m) ? 'gis_missing'
+                    : /no client ID/.test(m) ? 'not_configured'
+                      : 'store_error';
   return new StoreError(m, { code, ...(err.status ? { status: err.status } : {}) });
 }
 
@@ -315,7 +332,7 @@ function checkStoredAnswer(q, cell, encrypted) {
   if (!validateAnswers([q], { [q.id]: value }).ok) invalidRecord();
 }
 
-function inspection(questions, sheetId, values, hasKey, demo = false, keyFile = KEY_FILE) {
+function inspection(questions, sheetId, values, hasKey, demo = false, keyFile = KEY_FILE, configFile = CONFIG_FILE, label = RESPONSE_LABEL) {
   const [headers = [], ...rows] = values;
   const expected = demo ? headerRow(questions) : ['_row', ...headerRow(questions)];
   if (sheetId && JSON.stringify(headers) !== JSON.stringify(expected)) invalidRecord();
@@ -326,17 +343,17 @@ function inspection(questions, sheetId, values, hasKey, demo = false, keyFile = 
       if (typeof row[0] !== 'string' || !UUID.test(row[0]) || seen.has(row[0])) invalidRecord();
       seen.add(row[0]);
     }
-    const [id, timestamp, label, ...answers] = demo ? row : row.slice(1);
+    const [id, timestamp, labelText, ...answers] = demo ? row : row.slice(1);
     if (typeof id !== 'string' || !(UUID.test(id) || /^synthetic-\d{2,6}-r\d+$/.test(id)) || ids.has(id)) invalidRecord();
     ids.add(id);
     if (typeof timestamp !== 'string' || !Number.isFinite(Date.parse(timestamp)) ||
-        new Date(timestamp).toISOString() !== timestamp || typeof label !== 'string' || !RESPONSE_LABEL.test(label)) invalidRecord();
+        new Date(timestamp).toISOString() !== timestamp || typeof labelText !== 'string' || labelText.length > 120 || (label !== null && !label.test(labelText))) invalidRecord();
     const full = questions.some((q, i) => !q.confidential && isEncrypted(answers[i]));
     questions.forEach((q, i) => checkStoredAnswer(q, answers[i], full || q.confidential));
   }
   return {
     sheetId, tab: demo ? SHEET_TAB : 'data', headers: [...headers], rows: rows.map(row => [...row]),
-    configFile: CONFIG_FILE, keyFile, hasKey,
+    configFile, keyFile, hasKey,
   };
 }
 
@@ -400,6 +417,15 @@ export class GoogleStore {
   constructor(config = {}, { questions, env = {} } = {}) {
     this.mode = 'google';
     this.config = { ...config };
+    // Per-site names (storeFiles), the pains spreadsheet's title and the stored label rule; defaults: the health check's.
+    this.files = storeFiles(config.storePrefix ?? STORE_PREFIX);
+    this.painTitle = config.painTitle || PAIN_TITLE;
+    // responseLabel null: any label (a live site where people keep their own real data, Dinis 13 Dec 2026 ~18:46Z in
+    // cl-1.health.conductor's session); the template, its tests and demos keep the synthetic-only default.
+    this.responseLabel = config.responseLabel === undefined ? RESPONSE_LABEL : config.responseLabel;
+    if (this.responseLabel !== null && (!(this.responseLabel instanceof RegExp) || this.responseLabel.global || this.responseLabel.sticky)) {
+      throw new StoreError('responseLabel must be null or a regular expression without the g or y flag', { code: 'configuration' });
+    }
     this.questions = questions || [];
     this.user = null;
     this.key = null;
@@ -504,6 +530,8 @@ export class GoogleStore {
   // Drive on Google's screen, sign-in fails with scope_missing and the page offers "Grant Drive access".
   // If Google grants a token but the account cannot then be confirmed, the token is revoked, not only forgotten
   // (cl-1.google.dev's review, S2).
+  // Safari opens Google's window only from the tap itself: everything up to session.grant(), and so GIS
+  // requestAccessToken(), runs synchronously when signIn() is called. Await nothing before it.
   async signIn() {
     this.#ready();
     this.endSession();
@@ -543,7 +571,9 @@ export class GoogleStore {
   // drive.file in one request, nothing revoked, from a user action (the Save button), never at page load; its account
   // must be the same person. For an account that granted them before, Google's window closes by itself, no consent.
   async grantDrive({ create = true } = {}) {
-    if (this.#fromIdentity && this.user && !this.#session) { this.#ready(); this.#start(); } else this.#needUser();
+    // After an automatic sign-in there is no token yet; a grant that was blocked or cancelled leaves a session with
+    // none, and a fresh tap may ask again.
+    if (this.#fromIdentity && this.user && !this.#session?.isSignedIn()) { this.#ready(); this.#start(); } else this.#needUser();
     if (!this.driveGranted) {
       await this.#g17(() => this.#session.grant(['appdata', 'file']));
       const me = await this.#whoAmI();
@@ -577,7 +607,7 @@ export class GoogleStore {
 
   async refreshSpreadsheet() {
     this.#needDrive();
-    const cfg = await this.#g17(() => this.#appData.read(CONFIG_FILE));
+    const cfg = await this.#g17(() => this.#appData.read(this.files.config));
     if (this.hasSheet && cfg?.spreadsheetId !== this.#spreadsheetId) invalidRecord();
     if (!cfg) return;
     if (cfg.version !== 1 || !validId(cfg.spreadsheetId)) invalidRecord();
@@ -588,12 +618,12 @@ export class GoogleStore {
     this.#needDrive();
     await this.refreshSpreadsheet();
     if (this.hasSheet) return;
-    if (await this.loadKey() || await this.#g17(() => this.#appData.find(DATA_KEY_FILE))) invalidRecord();
+    if (await this.loadKey() || await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
     // Every column is clear to G17: confidential cells arrive already encrypted by the site (see the top of this part).
     const cols = headerRow(this.questions).map((name) => ({ name }));
     const made = await this.#g17(() => this.#sheets.create(this.config.spreadsheetTitle || 'Health check responses', cols));
     if (!validId(made?.id)) throw new StoreError('Google did not return the new spreadsheet', { code: 'no_spreadsheet' });
-    await this.#g17(() => this.#appData.write(CONFIG_FILE, { version: 1, spreadsheetId: made.id, g17: G17_VERSION }));
+    await this.#g17(() => this.#appData.write(this.files.config, { version: 1, spreadsheetId: made.id, g17: G17_VERSION }));
     await this.refreshSpreadsheet();
     if (this.#spreadsheetId !== made.id) invalidRecord();
   }
@@ -637,16 +667,16 @@ export class GoogleStore {
       await this.refreshSpreadsheet();
       if (session !== this.#guarded) invalidRecord();
       const sheetId = this.#spreadsheetId;
-      const dataKey = Boolean(await this.#g17(() => this.#appData.find(DATA_KEY_FILE)));
-      const hasKey = dataKey || Boolean(await this.#g17(() => this.#appData.find(KEY_FILE)));
-      const keyFile = dataKey ? DATA_KEY_FILE : KEY_FILE;
+      const dataKey = Boolean(await this.#g17(() => this.#appData.find(this.files.dataKey)));
+      const hasKey = dataKey || Boolean(await this.#g17(() => this.#appData.find(this.files.key)));
+      const keyFile = dataKey ? this.files.dataKey : this.files.key;
       if (session !== this.#guarded) invalidRecord();
-      if (!sheetId) return inspection(this.questions, null, [], hasKey, false, keyFile);
+      if (!sheetId) return inspection(this.questions, null, [], hasKey, false, keyFile, this.files.config, this.responseLabel);
       // G17's public read() projects out _row and converts values to strings. Inspect
       // the validated response clone from this read alone, before that projection.
       let result;
       const reader = guardedSheets(session, this.questions, values => {
-        result = inspection(this.questions, sheetId, values, hasKey, false, keyFile);
+        result = inspection(this.questions, sheetId, values, hasKey, false, keyFile, this.files.config, this.responseLabel);
       });
       await this.#g17(() => reader.read(sheetId));
       if (!result || session !== this.#guarded) invalidRecord();
@@ -661,13 +691,13 @@ export class GoogleStore {
     this.#needDrive();
     if (!blob || !blob.wrappedKey) throw new StoreError('only a wrapped key may be saved', { code: 'key_not_wrapped' });
     if (!this.hasSheet || this.#wrappedKey || (await this.listResponses()).length) invalidRecord();
-    if (await this.#g17(() => this.#appData.find(DATA_KEY_FILE))) invalidRecord();
-    await this.#g17(() => this.#appData.write(KEY_FILE, blob));
+    if (await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
+    await this.#g17(() => this.#appData.write(this.files.key, blob));
     if ((await this.loadKey())?.wrappedKey !== blob.wrappedKey) invalidRecord();
   }
   async loadKey() {
     this.#needDrive();
-    const blob = await this.#g17(() => this.#appData.read(KEY_FILE));
+    const blob = await this.#g17(() => this.#appData.read(this.files.key));
     if (this.#wrappedKey && this.#wrappedKey !== blob?.wrappedKey) invalidRecord();
     if (blob) {
       if (!this.hasSheet || blob.version !== 2 || !blob.wrappedKey || !blob.kdf || !blob.wrap) invalidRecord();
@@ -678,7 +708,7 @@ export class GoogleStore {
   // The visit's data key: read from app data and imported non-extractable, or null when there is none.
   async loadDataKey() {
     this.#needDrive();
-    const record = await this.#g17(() => this.#appData.read(DATA_KEY_FILE));
+    const record = await this.#g17(() => this.#appData.read(this.files.dataKey));
     this.#dataKeyCreated = null;
     if (!record) return null;
     if (!this.hasSheet) invalidRecord();
@@ -693,16 +723,16 @@ export class GoogleStore {
   // Write the data key record once (never replace one), then read it back.
   async saveDataKey(record) {
     this.#needDrive();
-    if (!this.hasSheet || await this.#g17(() => this.#appData.find(DATA_KEY_FILE))) invalidRecord();
-    await this.#g17(() => this.#appData.write(DATA_KEY_FILE, record));
-    const stored = await this.#g17(() => this.#appData.read(DATA_KEY_FILE));
+    if (!this.hasSheet || await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
+    await this.#g17(() => this.#appData.write(this.files.dataKey, record));
+    const stored = await this.#g17(() => this.#appData.read(this.files.dataKey));
     if (stored?.raw !== record.raw) invalidRecord();
   }
   // After a verified migration only: delete the older passphrase-wrapped key, so no copy of it remains to unlock.
   async retireWrappedKey() {
     this.#needDrive();
-    if (!await this.#g17(() => this.#appData.find(DATA_KEY_FILE))) invalidRecord();
-    await this.#g17(() => guardedData(this.#guarded, { remove: true }).remove(KEY_FILE));
+    if (!await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
+    await this.#g17(() => guardedData(this.#guarded, { remove: true }).remove(this.files.key));
     this.#wrappedKey = null;
   }
   // Remove older checks (Dinis, 13 Dec 2026: "Please remove those old checks with pass phrase"). With the data key in
@@ -769,12 +799,12 @@ export class GoogleStore {
   // The older passphrase-wrapped key, once its rows are removed: delete it from app data, then read back that it is gone.
   async removeWrappedKey() {
     this.#needDrive();
-    if (!await this.#g17(() => this.#appData.find(KEY_FILE))) return false;
+    if (!await this.#g17(() => this.#appData.find(this.files.key))) return false;
     await this.retireWrappedKey();
-    if (await this.#g17(() => this.#appData.find(KEY_FILE))) invalidRecord();
+    if (await this.#g17(() => this.#appData.find(this.files.key))) invalidRecord();
     return true;
   }
-  // The pains spreadsheet (PAIN_CONFIG_FILE): its id, made on the first write only. Its header is checked on every
+  // The pains spreadsheet (this.files.painConfig): its id, made on the first write only. Its header is checked on every
   // read, as the answers sheet's is.
   #painSheets() {
     const header = JSON.stringify(['_row', ...PAIN_COLUMNS]);
@@ -793,16 +823,16 @@ export class GoogleStore {
   }
   async painSheetId(create = false) {
     this.#needDrive();
-    const cfg = await this.#g17(() => this.#appData.read(PAIN_CONFIG_FILE));
+    const cfg = await this.#g17(() => this.#appData.read(this.files.painConfig));
     if (cfg) {
       if (cfg.version !== 1 || !validId(cfg.spreadsheetId)) invalidRecord();
       return cfg.spreadsheetId;
     }
     if (!create) return null;
-    const made = await this.#g17(() => this.#painSheets().create(PAIN_TITLE, PAIN_COLUMNS.map(name => ({ name }))));
+    const made = await this.#g17(() => this.#painSheets().create(this.painTitle, PAIN_COLUMNS.map(name => ({ name }))));
     if (!validId(made?.id)) throw new StoreError('Google did not return the new spreadsheet', { code: 'no_spreadsheet' });
-    await this.#g17(() => this.#appData.write(PAIN_CONFIG_FILE, { version: 1, spreadsheetId: made.id, g17: G17_VERSION }));
-    const stored = await this.#g17(() => this.#appData.read(PAIN_CONFIG_FILE));
+    await this.#g17(() => this.#appData.write(this.files.painConfig, { version: 1, spreadsheetId: made.id, g17: G17_VERSION }));
+    const stored = await this.#g17(() => this.#appData.read(this.files.painConfig));
     if (stored?.spreadsheetId !== made.id) invalidRecord();
     return made.id;
   }
@@ -815,12 +845,17 @@ export class GoogleStore {
     this.#needDrive();
     return this.#g17(() => this.#painSheets().read(id));
   }
+  // Report sharing (report-file.mjs) loads only when used; config.sharing false refuses it (a site without sharing).
   async shareSnapshot({ recipient, text }) {
     this.#needDrive();
+    if (this.config.sharing === false) throw new StoreError('sharing is not offered on this site', { code: 'disabled' });
+    const { shareSnapshot } = await import('./report-file.mjs');
     return shareSnapshot(this.#guarded, { recipient, text });
   }
   async revokeShare(share) {
     this.#needDrive();
+    if (this.config.sharing === false) throw new StoreError('sharing is not offered on this site', { code: 'disabled' });
+    const { revokeShare } = await import('./report-file.mjs');
     return revokeShare(this.#guarded, share);
   }
 }

@@ -7,7 +7,11 @@
 // oldest check first. Encoded as base64url in chunks of 16 joined by '.', so no run of 32 letters and digits reaches
 // the report (shareSnapshot refuses anything that looks like a recovery phrase or key).
 
-export const DOCTOR_URL = 'https://health-check.template.sovereignweb.site/doctor/';
+import { config } from './config.js';
+import { siteOrigin } from './site-origin.mjs';
+
+// The site's own doctor view (config.origin).
+export const DOCTOR_URL = `${siteOrigin(config)}/doctor/`;
 export const KINDS = ['pain', 'stiff', 'weak'];
 export const MAX_CHECKS = 5, MAX_PAINS = 40, MAX_CHARS = 6000;
 

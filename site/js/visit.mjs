@@ -1,4 +1,5 @@
 // The visit lives in one tab. Network operations always start from a button.
+import { config as siteConfig } from './config.js';
 import { dashboard, heroOrder, samples, checkSummary } from './dashboard.mjs';
 import { forgetDevice, rememberSignIn, signInRemembered } from './device.mjs';
 // The rehearsal passes an in-memory Google service to the shared store.
@@ -9,13 +10,15 @@ import { createDriveStore, DriveStoreError } from './drive-store.mjs';
 import { createRehearsal } from './rehearsal.mjs';
 import { reportText, recipientEmail, byVisitDate } from './visit-model.mjs';
 import { buildPayload, doctorLink, decodePayload, describePayload, fromHash, AREA_MAP, DOCTOR_URL, KINDS } from './doctor-link.mjs';
-import { driveClientId, liveOrigin } from './visit-config.mjs';
+import { driveClientId, liveOrigin, shareOn } from './visit-config.mjs';
 import { renderInspector } from './inspector.mjs';
 // Test data panel (sample profiles, past dates, series): see the block after sample() below.
 import { PROFILES, profileAnswers, backdate, generateSeries } from './sample-profiles.mjs';
 import { samplePanel } from './sample-panel.mjs';
 import { mountLayout } from './visit-layout.mjs';
+import { meDesk } from './me-desk.mjs';
 import { mountBody } from './visit-body.mjs';
+const PRODUCT = siteConfig.productName || 'Health check'; // config.productName: a site's own name in UI strings
 
 // Digital Me is part of the health check (Dinis, 12 Dec 2026 ~23:41Z): offered in the rehearsal, where answers stay
 // in this tab, on the live site as well as locally. Never in Google mode until sharing and export are designed (H11).
@@ -42,10 +45,18 @@ export function mountVisit(doc, questions, live = false) {
   // answers already in this tab's memory and writes nothing.
   // When the person marks where it hurts, the quick check adds the questions about that area as its last section,
   // before Review (body-score.mjs adaptQuick has the rule); onAdapt redraws the screen they are on.
-  const body = mountBody(doc, questions, { answers: () => answers, onAdapt: () => adapted() });
+  // The desk reads only the current draft and checks that this tab has already opened.
+  // The separate multi-view iframe remains rehearsal-only.
+  const params = new URLSearchParams(doc.location.search);
+  const useDesk = params.get('digitalMe') !== '0' && params.get('bodyFirst') !== '0';
+  let deskSlot = null;
+  const freshDesk = () => ({ area:'knees', kind:'pain', view:'Front', log:[], samples:!live && params.get('story') === 'sample' });
+  let deskState = freshDesk();
+  const body = mountBody(doc, questions, { answers: () => answers, onAdapt: () => adapted(), onReady: mountDesk });
   let onQuick = null;
   let bodyView = null;
   let savedPains = {};
+  let draftBegun = false;
   // The quick check (Dinis, 13 Dec 2026: "less questions but more effective (in terms of feedback loop)"): the 8
   // questions that between them reach every body area (body-score.mjs quickSet), the default for a new check once the
   // body map has loaded. All 18 stay one click away, and a save still takes all 18 (the Drive store's rule).
@@ -65,8 +76,11 @@ export function mountVisit(doc, questions, live = false) {
       if (next >= 0 && list[next].name === 'Where it hurts') question(next);
     } else question(Math.min(index, list.length - 1));
   }
+  // R10-06: once a question is on screen the check has started, so the map no longer asks the patient to start one.
+  let asking = false;
+  const idleText = () => asking ? 'Answer a question to see it change.' : 'Start a check and watch it change as you answer.';
   const drawBody = () => bodyView ? body.show(bodyView.answers, bodyView.text, false, savedPains[bodyView.id]) :
-    body.show(answers, Object.keys(answers).length ? 'From your answers in this check, as you go.' : 'Start a check and watch it change as you answer.', true);
+    body.show(answers, Object.keys(answers).length ? 'From your answers in this check, as you go.' : idleText(), true);
   // One set of listeners per screen element, even when End and clear mounts the visit again.
   if (!bodyHooks.has(screen)) {
     screen.addEventListener?.('input', () => bodyHooks.get(screen)());
@@ -136,6 +150,10 @@ export function mountVisit(doc, questions, live = false) {
       }
       alertUser(error instanceof DriveStoreError ? error.message :
         'This step could not finish. Check your browser and connection before trying again.');
+      // Google's window was blocked (Safari): a fresh tap on this button asks again, from the click itself.
+      if (error instanceof DriveStoreError && error.code === 'popup_blocked' && error.retry) {
+        status.append(' ', btn('Continue with Google', error.retry, 'primary google-login'));
+      }
       if (live && error instanceof DriveStoreError && error.webViewLink) status.append(' ', driveLink(error.webViewLink));
     } finally {
       clearTimeout(wait);
@@ -158,6 +176,7 @@ export function mountVisit(doc, questions, live = false) {
   const alt = (label, fn) => btn(label, fn, 'secondary');
   const quiet = (label, fn) => btn(label, fn, 'quiet');
   function show(tab, kicker, heading, ...content) {
+    deskSlot = null;
     layout?.classList.remove('welcome');
     page++;
     const kind = tab === 0 && !kicker.startsWith('Section') ? 'page' : ['section','review','history','report','sheet'][tab] || 'page';
@@ -166,22 +185,25 @@ export function mountVisit(doc, questions, live = false) {
       tab === 2 && heading === 'Your saved check' ? 'result' : kind;
     if (tab >= 0) meter((live ? 'g-' : example ? 'sample-' : 'r-') + route, example ? 'example' : kind);
     status.textContent = '';
-    const nav = [['Questionnaire', questionnaire], ['Review', review], ['History', history],
-      ['Sharing', sharing], ['Advanced', inspect]];
+    const home = useDesk && doc.querySelector?.('.paper') ? ['Digital Me', start] : ['Questionnaire', questionnaire];
+    // Without sharing (config.sharing false) the Sharing tab is left out; tabs keep their index for aria-current.
+    const nav = [home, ['Review', review], ['History', history],
+      ['Sharing', sharing], ['Advanced', inspect]].map(([label, fn], i) => [label, fn, i]).filter(([label]) => shareOn || label !== 'Sharing');
     closePortrait?.();
     closePortrait = null;
-    steps.replaceChildren(...nav.map(([label, fn], i) => h('button', {
-      type: 'button', 'aria-current': tab === i ? 'step' : null, onclick: () => run(fn),
+    steps.replaceChildren(...nav.map(([label, fn, tabIndex], i) => h('button', {
+      type: 'button', 'aria-current': tab === tabIndex ? 'step' : null, onclick: () => run(fn),
     }, h('span', { 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')), label)));
     session.replaceChildren(p(live ? 'Signed in' : example ? 'Example visit' : 'Offline rehearsal'),
       ...(owner ? [profile(owner)] : []),
       quiet('End session', confirmEnd));
     onQuick = null;
+    asking = tab === 0 && (kicker.startsWith('Section') || kicker.startsWith('New check  /  short'));
     screen.replaceChildren(...(heading ? [p(kicker, 'eyebrow'), h('h2', {}, heading)] : []), ...content.flat().filter(Boolean));
     bodyView = null;
     drawBody();
   }
-  // Show a saved check's answers on the body map (its saved answers only; pains are not saved).
+  // A saved check draws only its own stored answers and symptom entries.
   function bodyFrom(item, text) {
     bodyView = { answers: item?.answers || {}, text, id: item?.id };
     drawBody();
@@ -203,6 +225,9 @@ export function mountVisit(doc, questions, live = false) {
   }
   function clearVisit() {
     body.reset();
+    draftBegun = false;
+    deskSlot = null;
+    deskState = freshDesk();
     savedPains = {};
     activeDraft = null;
     current = pending = owner = null;
@@ -249,8 +274,31 @@ export function mountVisit(doc, questions, live = false) {
   // from Drive once the person opens it (Drive is granted from that click, never at load), or the rehearsal's in-tab
   // checks. Until then it says how to see them and shows no numbers.
   const longDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  // Where it hurts is cleared after a verified save, not when a check starts, so a rating made on Digital Me before
+  // the first question stays with that draft. Ratings left by a draft that was begun and never saved would otherwise
+  // carry into the next check and be saved with it (review note, cl-1.google.dev, 13 Dec 2026): any new-check path
+  // asks first. draftBegun is true from a check's first question until a verified save, End session or this choice.
+  // The choice changes only this tab's memory; nothing is written to Drive.
+  function freshStart(go) {
+    if (!draftBegun || !body.pains.length) { draftBegun = false; return go(); }
+    const areas = [...new Set(body.pains.map(p => body.map?.areas.find(a => a.id === p.area)?.label ?? p.area))];
+    show(0, 'New check', 'Keep where it hurts from your last draft?',
+      p('Your last draft was not saved. It rated ' + areas.join(', ') + '. Keep these ratings for the new check, or start with none.', 'lede'),
+      actions(
+        btn('Keep', () => { draftBegun = false; go(); status.textContent = 'Kept where it hurts from your last draft.'; }),
+        alt('Start fresh', () => {
+          body.reset();
+          draftBegun = false;
+          go();
+          status.textContent = 'Started fresh: where it hurts is clear.';
+        })));
+  }
   function newCheck(entry = '') {
-    body.reset();
+    if (typeof entry !== 'string') entry = '';
+    return freshStart(() => beginCheck(entry));
+  }
+  function beginCheck(entry) {
+    draftBegun = true;
     answers = {};
     pending = current = null;
     selected.clear();
@@ -275,7 +323,7 @@ export function mountVisit(doc, questions, live = false) {
             h('dt', {}, 'First check'), h('dd', {}, longDate(first.savedAt)),
             h('dt', {}, 'Kept in'), h('dd', {}, live ? 'Your Google Drive' : 'This tab (simulated)')),
           box('dash-actions', btn('Start a new check', newCheck), alt('Open history', history),
-            alt('Share latest check', () => { current = rows.at(-1); selected.clear(); selectReport(); }))));
+            shareOn && alt('Share latest check', () => { current = rows.at(-1); selected.clear(); selectReport(); }))));
     }
     const ghost = ['Sleep', 'Activity', 'Energy'].map(label => h('li', {}, label, h('span', {}, 'No data yet')));
     const locked = live && !granted;
@@ -291,8 +339,21 @@ export function mountVisit(doc, questions, live = false) {
           locked ? alt('Start a new check', newCheck) : null,
           locked && quiet('Inspect stored data', inspect))));
   }
+  function mountDesk() {
+    if (!deskSlot || !body.map || !useDesk) return;
+    const saved = rows.map(row => ({ at:row.savedAt, source:'Visit', pains:savedPains[row.id] || [] }));
+    const load = live && alt('Load saved visits', () => connectDrive(async () => {
+      await refresh();
+      start();
+    }));
+    const resumeDraft = Object.keys(answers).length > 0 && !rows.some(row => row.id === pending?.id);
+    deskSlot.replaceChildren(meDesk(doc,h,{ body, state:deskState, saved, live, load,
+      next:resumeDraft ? alt('Resume check', questionnaire) : alt('Start check', newCheck) }));
+  }
   function start() {
+    const slot = box('me-slot');
     show(0, live ? 'Signed in  /  Dashboard' : 'Dashboard', rows.length ? 'Your check-ups at a glance' : 'A check-up you can share',
+      slot,
       !rows.length && p('18 questions in 5 sections about sleep, activity and how you feel. Use fictional details only.', 'lede'),
       rehearsal && adaptiveFactory && box('ag-next',
         p('Digital Me · fictional rehearsal', 'eyebrow'),
@@ -304,10 +365,12 @@ export function mountVisit(doc, questions, live = false) {
       box('dash-tools', alt('Fill with sample answers', sample), sampleTools()),
       !rows.length && h('ol', { class: 'journey' },
         journey('Check in', 'Review your answers and save an encrypted copy.'),
-        journey('Share a report', 'Choose exactly what the test doctor can read.'),
-        journey('Check access', 'Review what the reader sees and remove access.')),
+        shareOn && journey('Share a report', 'Choose exactly what the test doctor can read.'),
+        shareOn && journey('Check access', 'Review what the reader sees and remove access.')),
       live ? p('Only a confirmed save writes your answers to Drive.', 'note') :
-        p('Everything happens in this tab. You can inspect the test doctor’s view after sharing.', 'note'));
+        p('Everything happens in this tab.' + (shareOn ? ' You can inspect the test doctor’s view after sharing.' : ''), 'note'));
+    deskSlot = slot;
+    mountDesk();
   }
   function sample() {
     current = null;
@@ -380,7 +443,6 @@ export function mountVisit(doc, questions, live = false) {
       h('progress', { max: list.length, value: i + 1, 'aria-label': 'Questionnaire progress' }),
       body.quick && (list === groups ? quiet('Quick check (' + count + ' questions)', () => { quick = true; question(0); }) :
         quiet('All 18 questions', () => { quick = false; question(0); })),
-      rehearsal && adaptiveFactory && quiet('Back to adaptive check-in', adaptiveStart),
       group.questions.flatMap(q => [asked(q), control(q)]),
       actions(alt('Back', () => i ? question(i - 1) : start()), btn(i + 1 === list.length ? 'Review answers' : 'Continue', () => {
         const issue = validateAnswers(group.questions, answers).errors[0];
@@ -388,7 +450,11 @@ export function mountVisit(doc, questions, live = false) {
         if (i + 1 === list.length && list !== groups) quickDone();
         else if (i + 1 === list.length) review();
         else question(i + 1);
-      })));
+      })),
+      // R10-08: the short check-in is another way through the same check, not a way out of it. It sits below the
+      // questions and their Continue, and says "Back to" only when the patient came from it.
+      rehearsal && adaptiveFactory && quiet(activeDraft?.answers === answers ? 'Back to adaptive check-in' :
+        'Try the adaptive check-in instead', adaptiveStart));
     if (list !== groups) onQuick = 'question';
   }
   // The end of the quick check: the body map beside it shows the result; saving takes the other questions too.
@@ -517,6 +583,8 @@ export function mountVisit(doc, questions, live = false) {
   // One consent (Dinis, 13 Dec 2026: "let's just ask what is needed once"): who you are and Drive access together, so
   // the first Drive action (Save, History or Advanced) opens no second pop-up. If Drive is unticked on Google's screen,
   // a clear message and Grant Drive access, the only case where a second consent appears.
+  // Safari opens Google's window only from the tap itself: nothing is awaited between the click and drive.signIn(),
+  // which asks for the token before its first await. GIS is loaded at page load (visit-page.mjs).
   async function signIn() {
     if (!onOrigin()) return;
     drive = createDriveStore({ questions, clientId });
@@ -525,6 +593,7 @@ export function mountVisit(doc, questions, live = false) {
     } catch (error) {
       clearVisit();
       if (error?.code === 'drive_declined') driveDeclined(); else login();
+      if (error?.code === 'popup_blocked') error.retry = signIn;
       throw error;
     }
     rememberSignIn();
@@ -568,7 +637,13 @@ export function mountVisit(doc, questions, live = false) {
       return next();
     }
     if (!owner || !drive) return login();
-    ({ exists, legacy } = await drive.grantDrive());
+    // From the click, with nothing awaited before it (Safari): grantDrive() asks for the token first when none is held.
+    try {
+      ({ exists, legacy } = await drive.grantDrive());
+    } catch (error) {
+      if (error?.code === 'popup_blocked') error.retry = () => connectDrive(next);
+      throw error;
+    }
     granted = true;
     record(exists ? 'Connected Drive. Found your saved checks.' : 'Connected Drive. No saved checks yet.');
     return next();
@@ -585,7 +660,7 @@ export function mountVisit(doc, questions, live = false) {
     show(2, 'Older checks', 'Remove older checks?',
       p(owner?.email),
       p('Remove ' + n + ' older ' + (n === 1 ? 'check' : 'checks') + ' saved with a passphrase? They cannot be opened without it. ' +
-        'This deletes those rows from your Health check spreadsheet and the old passphrase key from your Drive app data. ' +
+        'This deletes those rows from your ' + PRODUCT + ' spreadsheet and the old passphrase key from your Drive app data. ' +
         'Your newer checks are not touched. This cannot be undone here. ' +
         'For a time, deleted rows can be restored from the spreadsheet\'s version history in Google Sheets (File, Version history), but they will stay locked: the old key is removed with them.', 'lede'),
       tick(confirm, 'I understand these older checks will be deleted for good.'),
@@ -637,16 +712,21 @@ export function mountVisit(doc, questions, live = false) {
     }
     record('Verified all 18 answers by reading back the saved row.');
     await savePainsFor(stored);
+    // Replace the exact tab observation with its verified visit. An earlier equal score is a distinct entry.
+    if (savedPains[stored.id]) deskState.log = deskState.log.filter(row => !body.pains.includes(row.pains[0]));
+    body.reset();
+    draftBegun = false;
     savedCheck(stored);
   }
   function savedCheck(item) {
     current = item;
     selected.clear();
     show(2, 'Encrypted history', 'Your saved check',
-      p('Read back all 18 answers from ' + (live ? 'Drive.' : 'the simulated Drive.') + ' Sharing a report leaves the source spreadsheet unchanged.', 'lede'),
+      p('Read back all ' + questions.length + ' answers from ' + (live ? 'Drive.' : 'the simulated Drive.') + (shareOn ? ' Sharing a report leaves the source spreadsheet unchanged.' : ''), 'lede'),
+      useDesk && body.map && alt('Open body timeline', start),
       digitalAction(2, [item], () => savedCheck(item)),
       p('Saved · ' + checkDate(item.savedAt)),
-      actions(btn('Choose answers to share', selectReport), alt('See how it is saved', inspect), quiet('All checks', history)),
+      actions(shareOn ? btn('Choose answers to share', selectReport) : btn('See how it is saved', inspect), shareOn && alt('See how it is saved', inspect), quiet('All checks', history)),
       details(item, false), p('A download contains readable answers. Keep the file private.', 'warning'),
       actions(alt('Download JSON', () => download(doc, 'test-check.json', toJSON(questions, [item]), 'application/json'))));
     bodyFrom(item, 'From this saved check, ' + checkDate(item.savedAt) + '.');
@@ -664,20 +744,22 @@ export function mountVisit(doc, questions, live = false) {
   }
   function displayHistory() {
     show(2, 'Private history', 'Your checks',
+      useDesk && body.map && alt('Open body timeline', start),
       digitalAction(2, rows, displayHistory),
-      p(rows.length ? 'Open a check to view it or share selected answers.' : olderRows.length ? 'No new checks saved yet.' : 'No checks saved yet.', 'lede'),
+      p(rows.length ? (shareOn ? 'Open a check to view it or share selected answers.' : 'Open a check to view it.') : olderRows.length ? 'No new checks saved yet.' : 'No checks saved yet.', 'lede'),
       rows.length > 0 && dashboard(doc,h,rows),
       actions(alt('View spreadsheet', inspect)),
       rows.slice().reverse().map((r, i) => box('row', when(r.savedAt, checkSummary(r.answers, r.locked)),
         alt('Open check ' + (rows.length - i), () => savedCheck(r)))),
       olderRows.slice().reverse().map(r => box('row', when(r.savedAt, 'Locked (older format)'))),
-      actions(btn('New check', () => { body.reset(); answers = {}; pending = current = null; selected.clear(); index = 0; start(); }),
+      actions(btn('New check', () => freshStart(() => { answers = {}; pending = current = null; selected.clear(); index = 0; start(); })),
         Object.keys(answers).length ? alt('Review current answers', review) : alt('Fill with sample answers', sample)),
       removeOlderButton() && actions(removeOlderButton()));
     if (rows.length) bodyFrom(rows.at(-1), 'From your latest saved check, ' + checkDate(rows.at(-1).savedAt) + '.');
   }
 
   function sharing() {
+    if (!shareOn) return displayHistory();
     if (shares.length) return manageShares();
     return selectReport();
   }
