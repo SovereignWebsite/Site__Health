@@ -55,3 +55,20 @@ test('the privacy page says what Dinis asked for', () => {
   assert.match(s, /Deleting your data/);
   assert.match(s, /does not share your data with a doctor/);
 });
+
+// cl-1.google.dev, review of bf4d8ba (M1): before 9ffd155 the template hard-coded its own origin and app data file
+// names in its JavaScript, so a Google client here would have used the health check's key and sheet.
+test('no Google client id while any synced script still names the template domain', () => {
+  const config = readFileSync('site/js/config.js', 'utf8');
+  const clientId = (config.match(/clientId:\s*'([^']*)'/) || [])[1];
+  assert.notEqual(clientId, undefined, 'config.js names a clientId');
+  const leaks = Object.keys(manifest.files).filter((p) => /\.(m?js)$/.test(p))
+    // code only: comment lines (// and *) are left out, as they cannot reach Google.
+    .filter((p) => readFileSync(`site/${p}`, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+      .some((l) => l.includes('health-check.template.sovereignweb.site')));
+  if (clientId !== '') {
+    assert.deepEqual(leaks, [], 'a client id needs every synced script free of the template domain');
+    assert.match(config, /sharing: false/, 'phase one: a client id needs sharing off');
+    assert.match(config, /storePrefix: 'health'/);
+  }
+});
