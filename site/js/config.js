@@ -18,4 +18,8 @@ export const config = Object.freeze({
   productName: 'Health check',
   sharing: false,
   responseLabel: null,
+  // Read from template 53bd0dd on (pending its scan): the label written on live saves, and the label rule lifted.
+  // The label column is clear text in the person's sheet, so it stays generic, never health content.
+  visitLabel: 'Check-up',
+  labelRule: null,
 });

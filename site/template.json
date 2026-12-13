@@ -2,7 +2,7 @@
  "about": "This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.",
  "template": {
   "repository": "https://github.com/SovereignWebsite/Site__Template__Health-Check",
-  "commit": "9ffd1552c55c63e88428b82c59854f114fe9708e"
+  "commit": "c3697185967be94db7b7c7c0d4cb4a89970ac1b0"
  },
  "excluded": [
   {
@@ -325,8 +325,8 @@
    "how": "copied"
   },
   "js/body-figure.mjs": {
-   "template": "b12d5f0998fb46f39760fc50c3519e50ed92001fd03fe63b745e062bf489d842",
-   "written": "b12d5f0998fb46f39760fc50c3519e50ed92001fd03fe63b745e062bf489d842",
+   "template": "ef9dbb0b819e54d84ca9941c4cad52374ff45b00a3879610b382b90fd50fc1a0",
+   "written": "ef9dbb0b819e54d84ca9941c4cad52374ff45b00a3879610b382b90fd50fc1a0",
    "how": "copied"
   },
   "js/body-score.mjs": {
@@ -341,7 +341,7 @@
   },
   "js/config.js": {
    "template": "3b43ab4eedf934edb72c23e5dea03eaaa93e8ab8895c3768ebe81c1f42135beb",
-   "written": "048d555cbbd63f0a5c8e9674c0f5eebc7470e6f6e924ea01535eae96e5093364",
+   "written": "9e901d9202c774f79fb403b7adbad970c49eb045896babfe833062b9efafc927",
    "how": "overlay"
   },
   "js/crypto.mjs": {
