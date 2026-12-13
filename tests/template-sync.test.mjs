@@ -23,11 +23,13 @@ test('copied files are byte for byte the template', () => {
   assert.deepEqual(differ, []);
 });
 
-test('phase one: no doctor view, no link to it', () => {
+test('phase one: no doctor view, articles or presentations, no link to them', () => {
   assert.equal(existsSync('site/doctor/index.html'), false);
+  assert.equal(existsSync('site/articles'), false);
+  assert.equal(existsSync('site/presentations'), false);
   assert.equal(existsSync('site/js/doctor-page.mjs'), false);
   for (const p of Object.keys(manifest.files).filter((p) => p.endsWith('.html'))) {
-    assert.doesNotMatch(readFileSync(`site/${p}`, 'utf8'), /<a href="[^"]*doctor\/[^"]*"/, p);
+    assert.doesNotMatch(readFileSync(`site/${p}`, 'utf8'), /<a [^>]*href="[^"]*(doctor|articles|presentations)\/[^"]*"/, p);
   }
 });
 
@@ -37,9 +39,11 @@ test('the overlay applied: config, domain, credit', () => {
   assert.match(config, /storePrefix: 'health'/);
   for (const [p, f] of Object.entries(manifest.files).filter(([p]) => p.endsWith('.html'))) {
     const s = readFileSync(`site/${p}`, 'utf8');
-    assert.doesNotMatch(s, /health-check\.template\.sovereignweb\.site/, p);
+    // The template's address appears only as a link to it ("based on the health check template"), never in a head.
+    assert.doesNotMatch(s.split('<a href="https://health-check.template.sovereignweb.site/">').join(''), /health-check\.template\.sovereignweb\.site/, p);
     if (/<header class="mast">/.test(s)) {
-      assert.match(s, /Technology by RiskMandate/, p);
+      assert.match(s, /Technology by <a href="https:\/\/riskmandate\.ai\/">RiskMandate<\/a>/, p);
+      assert.match(s, /aria-current="page">Health</, p);
       assert.match(s, /OmKneeHealth/, p);
       assert.match(s, /<nav class="health-sites"/, p);
       assert.equal((s.match(/<footer\b/g) || []).length, 1, `${p}: one footer`);

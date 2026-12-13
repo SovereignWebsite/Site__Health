@@ -52,32 +52,20 @@
   {
    "path": "assets/doctor.css",
    "why": "phase one: used only by the doctor view"
+  },
+  {
+   "path": "articles/",
+   "why": "doctor and sharing material (Dinis, 13 Dec 2026 ~19:11Z: tight site, no doctor article or presentation)"
+  },
+  {
+   "path": "presentations/",
+   "why": "doctor and sharing material (Dinis, 13 Dec 2026 ~19:11Z)"
   }
  ],
  "files": {
   "admin/digital-me/index.html": {
    "template": "0b80d03ec7125ab594e69eca159be75d6dd9aaecd32a4428bb7c31e05b940a74",
-   "written": "b1ac7b6118101ee6e8e845de1c27f754c9eaeb4a87c009ba317b7b8b1a05df89",
-   "how": "transformed"
-  },
-  "articles/doctor-and-data/index.html": {
-   "template": "485bada126af9f7d62549457091da049fc3ef5608a97bda3e35a5b205e6ff4c1",
-   "written": "38dc150e59206511e31c7caac8efcc00c984baf01e92338c71b3515a12b13353",
-   "how": "transformed"
-  },
-  "articles/index.html": {
-   "template": "d8db165347a16832ce3dd41a31553587c387cca6819490f03a17733b3b9ae845",
-   "written": "9242553b4bd7cf5ccbb503bf0aa25559805fb489ed799134693dbc30cf2b9306",
-   "how": "transformed"
-  },
-  "articles/patient-journey/index.html": {
-   "template": "1e02fee195066625f411567bc7f1ac46548885e5989764a7360961938b707ab2",
-   "written": "dc0ea58381ad0bac4ed7c1755719b557ec9911e6863c9127b81d2f546afd456b",
-   "how": "transformed"
-  },
-  "articles/sovereign-health-check/index.html": {
-   "template": "aea1947deb8dddff052f13ce8927d87c85adf6a7feb060997ba1b9e41fc3fbc1",
-   "written": "894ad9ee1fd44ca6f825eb8f739411b582ce48a6f40a8c4089757c0a52731fd5",
+   "written": "c69705c4c1fffb0640f5d6e2c6f2195c815d284160ba54c932e3ee4462f37c24",
    "how": "transformed"
   },
   "assets/admin-mapping.css": {
@@ -157,12 +145,12 @@
   },
   "changes/index.html": {
    "template": "910b535321c991ffd1cbeb83f92767fc92c0a7ff854c19e817cd18981098fda1",
-   "written": "9d9c75dca62cd1644f60f2f2c002138f523f6920b6af0ff42c59c5f5728377d7",
+   "written": "700e45bbac853a7f9f845466847cf2b7650bb885df7a4bf472546643de7ea9f6",
    "how": "transformed"
   },
   "check/index.html": {
    "template": "376673127b413cad16572661003a39c2ce4a7b6d8f7c046c4154312b6eff2c60",
-   "written": "84452dfe479791bebbacd3cae7ecf0c9e1a451febaaba30961f1f8d697a9363f",
+   "written": "8bcfc9395dba0536e4aa9ca7daf5d8b8cb1dd0512c63345b9c178958bf0d6e9b",
    "how": "transformed"
   },
   "data/body-map.json": {
@@ -182,7 +170,7 @@
   },
   "demo/index.html": {
    "template": "3d9704b913b83d454482818405fc266a5450553ddc9f74e36daf1745b24b2a8c",
-   "written": "98fce465ea32e769667c6631bad7125b50e2d59cee131d4fa544512fb6dd1c1f",
+   "written": "bc8121fa1285964f18ac9aef6733d501ce9e69b57a01f2e16736af20952e138d",
    "how": "transformed"
   },
   "designs/feedback/envelope.mjs": {
@@ -207,7 +195,7 @@
   },
   "designs/index.html": {
    "template": "9a465ebeff9bc0e0402b9000ac1f404a9416914bba87725b04378b6e41e26418",
-   "written": "09c11884ef7b73d9e24799f1a10dea955146a585b4615591c382993d4424787a",
+   "written": "334869af2c78cac6a3d9ba1cf64c0baaf7b2cd0c4f89478da6d20d18e04197e7",
    "how": "transformed"
   },
   "designs/lab/base.css": {
@@ -307,17 +295,17 @@
   },
   "google/index.html": {
    "template": "af80c4f285e290c6abb01cfe253459adc99ac50e8ea7c2f9e081125d5da1ec1f",
-   "written": "a141ca32ce18614ebe6eb5f7812e78b1e9e773994499de1fa0abb1e0a5fa5a3f",
+   "written": "216314be7fda1382e828b6dfe14556f17dedc1ea6ad59cae2c4ae0815059cc09",
    "how": "transformed"
   },
   "how-it-works/index.html": {
    "template": "1a48066e4ab22c2fde4f2bd57c1e0a18e70d437dc5f1928d78fc2891c421ffd5",
-   "written": "1952691e0895953834bb0711b1b83a067f6b0465c42f96c341d3ccea7de1dc17",
+   "written": "73eab902df23585e0158cce1d6d34319c09628f72dffe5ee2c587323992e90c9",
    "how": "transformed"
   },
   "index.html": {
    "template": "1d2c51aa014b0f28367b3d58c96c831db9bcf388f176de0c9ea7992c13a5e9c9",
-   "written": "e0f98b0dbefe63f1b831d48dafdd9d4faa19d2ca2770293066e59efcaad06dc3",
+   "written": "4cb6cab2bad5b9d321ad2c03c0053e6c345ae8cf0fa0cd6bfdf1980eb3c27cb7",
    "how": "transformed"
   },
   "js/adaptive.mjs": {
@@ -560,149 +548,14 @@
    "written": "a0579c90d00cd8f839606410beb7209820dc26ca4b8e5f75d548da3165b2d355",
    "how": "copied"
   },
-  "presentations/deck.css": {
-   "template": "a52180344ca141aa1de9b2e7b79dce06c7cc11ff6b526ee9289042a044f20612",
-   "written": "a52180344ca141aa1de9b2e7b79dce06c7cc11ff6b526ee9289042a044f20612",
-   "how": "copied"
-  },
-  "presentations/deck.js": {
-   "template": "28bb7cc494c9b91814c8411e982d5ee3582fd9952b4e6e99b58b7b8d354f7db2",
-   "written": "28bb7cc494c9b91814c8411e982d5ee3582fd9952b4e6e99b58b7b8d354f7db2",
-   "how": "copied"
-  },
-  "presentations/doctor-and-data/index.html": {
-   "template": "f462c5a9b801bc8a5381e0a1def8eb728cc81d56e630a8c1f8cb810f19ecf525",
-   "written": "c8729436c1627e3b313c6c12afe02fc34dc8b85f57e70bf0cf8e4fe5944c85e7",
-   "how": "transformed"
-  },
-  "presentations/img/admin-cell-crop.webp": {
-   "template": "d96db4cecc4b7417139bcf4b93ff49963bb77444bcb0e1ffc8526cec466ed176",
-   "written": "d96db4cecc4b7417139bcf4b93ff49963bb77444bcb0e1ffc8526cec466ed176",
-   "how": "copied"
-  },
-  "presentations/img/admin-matrix-focus.webp": {
-   "template": "257e1169eda2f592e9f39b00e465536b30a2d77419a42951df73bdf390c759d0",
-   "written": "257e1169eda2f592e9f39b00e465536b30a2d77419a42951df73bdf390c759d0",
-   "how": "copied"
-  },
-  "presentations/img/admin-try-focus.webp": {
-   "template": "8fd48757fcb09622c22e01d8fbaa15bfcc9ccb7f9e22d9d189e1d6d9ed1d0863",
-   "written": "8fd48757fcb09622c22e01d8fbaa15bfcc9ccb7f9e22d9d189e1d6d9ed1d0863",
-   "how": "copied"
-  },
-  "presentations/img/asked-because-focus.webp": {
-   "template": "10bdc0f9a7437e436a19232724c1f1f0d10b1c7832226a6f399f2ebe63e9c837",
-   "written": "10bdc0f9a7437e436a19232724c1f1f0d10b1c7832226a6f399f2ebe63e9c837",
-   "how": "copied"
-  },
-  "presentations/img/dashboard-stats-focus.webp": {
-   "template": "01c79a8bc29d69483a79da15c6508942a420e497c6feb44e94b23b56a305e956",
-   "written": "01c79a8bc29d69483a79da15c6508942a420e497c6feb44e94b23b56a305e956",
-   "how": "copied"
-  },
-  "presentations/img/doctor-change-focus.webp": {
-   "template": "6af26df8d3cf2b9127b077035f05fa605da980b83b443c67d4ae5ecb75c04173",
-   "written": "6af26df8d3cf2b9127b077035f05fa605da980b83b443c67d4ae5ecb75c04173",
-   "how": "copied"
-  },
-  "presentations/img/doctor-map-earlier.webp": {
-   "template": "40ec1c9bb62e27662c1ddde797a8942b282e05fcf8b31f832cfb65f919af7061",
-   "written": "40ec1c9bb62e27662c1ddde797a8942b282e05fcf8b31f832cfb65f919af7061",
-   "how": "copied"
-  },
-  "presentations/img/doctor-map.webp": {
-   "template": "99f770172046109c0be8e1c9f50d0213287733a91f84f68f27f86b7bbde47af0",
-   "written": "99f770172046109c0be8e1c9f50d0213287733a91f84f68f27f86b7bbde47af0",
-   "how": "copied"
-  },
-  "presentations/img/grant-access-focus.webp": {
-   "template": "1c66823511ec15b2cc1c6262923504266b99ecf32db548099f8c8032f1e6576d",
-   "written": "1c66823511ec15b2cc1c6262923504266b99ecf32db548099f8c8032f1e6576d",
-   "how": "copied"
-  },
-  "presentations/img/graph-focus.webp": {
-   "template": "8cb28f0411222c1cb49cb6ebbc046fc0b93e401d2ddb0d176b53949c4eb0fef4",
-   "written": "8cb28f0411222c1cb49cb6ebbc046fc0b93e401d2ddb0d176b53949c4eb0fef4",
-   "how": "copied"
-  },
-  "presentations/img/history-focus.webp": {
-   "template": "cf43b98089ba97eab6370fd83b80c00d70787e83b3e7cd4a2b80a975b526e586",
-   "written": "cf43b98089ba97eab6370fd83b80c00d70787e83b3e7cd4a2b80a975b526e586",
-   "how": "copied"
-  },
-  "presentations/img/home.webp": {
-   "template": "6e6f9d464ae3f9254692ea38acbd76ccf18aa3aa679edb61173c6bf86ec9f40e",
-   "written": "6e6f9d464ae3f9254692ea38acbd76ccf18aa3aa679edb61173c6bf86ec9f40e",
-   "how": "copied"
-  },
-  "presentations/img/how-it-works.webp": {
-   "template": "81dfe53ae88320a29290e7c8a0fab8b3ce77247e30dde48f49a72af0b9b04f44",
-   "written": "81dfe53ae88320a29290e7c8a0fab8b3ce77247e30dde48f49a72af0b9b04f44",
-   "how": "copied"
-  },
-  "presentations/img/pain-head-focus.webp": {
-   "template": "d084a0842f82491e935ebfeff3f5bfad6f0a39296e7ae67c2564d8106c2a677c",
-   "written": "d084a0842f82491e935ebfeff3f5bfad6f0a39296e7ae67c2564d8106c2a677c",
-   "how": "copied"
-  },
-  "presentations/img/pain-head-panel.webp": {
-   "template": "67342919fb4878a4ec9a76add64088365795bd8713609b2e955b0228c84e9b75",
-   "written": "67342919fb4878a4ec9a76add64088365795bd8713609b2e955b0228c84e9b75",
-   "how": "copied"
-  },
-  "presentations/img/privacy.webp": {
-   "template": "01aea44df3fc2d5e0f6ce2801a3c7b01722007b3e47d48fba30d566fc2d2a29d",
-   "written": "01aea44df3fc2d5e0f6ce2801a3c7b01722007b3e47d48fba30d566fc2d2a29d",
-   "how": "copied"
-  },
-  "presentations/img/quick-answered-focus.webp": {
-   "template": "7e46bf430e5285939b7a704b9c23079f343fbda969cd5cc2b9f4e70cdd2d42f1",
-   "written": "7e46bf430e5285939b7a704b9c23079f343fbda969cd5cc2b9f4e70cdd2d42f1",
-   "how": "copied"
-  },
-  "presentations/img/quick-check-focus.webp": {
-   "template": "0a49b54a271dccade462751d73068e3c43412cd110863bc7e610823ee9a7d527",
-   "written": "0a49b54a271dccade462751d73068e3c43412cd110863bc7e610823ee9a7d527",
-   "how": "copied"
-  },
-  "presentations/img/quick-phone.webp": {
-   "template": "41b0615d56e25d86340cdb12e28c88fed1d453537724368d183ba45cc9af71d7",
-   "written": "41b0615d56e25d86340cdb12e28c88fed1d453537724368d183ba45cc9af71d7",
-   "how": "copied"
-  },
-  "presentations/img/share-choose-focus.webp": {
-   "template": "c16914e14549610c92d59eb192e4022f7d3deb899f27435b5af880b031f3d360",
-   "written": "c16914e14549610c92d59eb192e4022f7d3deb899f27435b5af880b031f3d360",
-   "how": "copied"
-  },
-  "presentations/img/share-ticks-focus.webp": {
-   "template": "666e717eb5f379afc9da6d8fc6a5590658c90c5590f283ea7567d8f44d22f7bd",
-   "written": "666e717eb5f379afc9da6d8fc6a5590658c90c5590f283ea7567d8f44d22f7bd",
-   "how": "copied"
-  },
-  "presentations/index.html": {
-   "template": "22a073984cb6b218356ccdd17681c85c5b3bf5b7c51cc98b3f8d4314b5b10551",
-   "written": "491452183f20b7c813678442c4555a6503d12d30860f3f704ba94af682f0c7b4",
-   "how": "transformed"
-  },
-  "presentations/patient-journey/index.html": {
-   "template": "7addfd08f8da1595877fa6e6672979da9733ba297e62038c2e26a7011d3d1b7c",
-   "written": "d8667a9086a6593316db0c8270d767e27108318712f77005c9600a8af117a644",
-   "how": "transformed"
-  },
-  "presentations/sovereign-health-check/index.html": {
-   "template": "d8d44890198f28ed63bed97a16d63f0c6d54afb8005d49b648db66d8c72d6227",
-   "written": "6ae921a1273850dcb0bc470eb407fd680bb315e46b53c1c4cbe7a8988bb16442",
-   "how": "transformed"
-  },
   "privacy/index.html": {
    "template": "ee9eeeab954302b66a28595875a24afda1aa33c4e77628607afc0fbc1c4fce6c",
-   "written": "adb91784103165f681421dd9c880032a2d77325d8949824d745330f95b075d46",
+   "written": "ed854aa6b40a141b00d92e6e9bef826e96eaa29b4b3a8c86904fd260ae4c6bb2",
    "how": "overlay"
   },
   "terms/index.html": {
    "template": "39da3aeeee696409fccfbef4af774460dc81f361cda84b93bbdcc6234337be53",
-   "written": "9aa3425ffc33750ab9df064b2e24b97fd0c4a603b11dc96d77bd7080aeb2fb53",
+   "written": "52b450a533459818453c7a368f537327f4f507f7c73511c389d2492ecfe434c5",
    "how": "transformed"
   },
   "vendor/g17/v0.7.0/README.md": {
@@ -767,7 +620,7 @@
   },
   "visit/index.html": {
    "template": "b3c9736de5e9b254c395cec882fbb514215b63622cf93cbd2eab8c461fd12b87",
-   "written": "77302da8ee4a7d8162aa34c583eeb36f514f168f7936f2f2784267cc7bef4810",
+   "written": "1e3b9a6a7e5f9a70806afb5711b1d4d07c95fd222fe2fb90f799ea941f1fffcf",
    "how": "transformed"
   },
   "assets/health-site.css": {

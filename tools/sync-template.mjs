@@ -33,6 +33,8 @@ const EXCLUDE = [
   { path: 'doctor/', why: 'phase one: no doctor view (Dinis, 13 Dec 2026)' },
   { path: 'js/doctor-page.mjs', why: 'phase one: used only by the doctor view' },
   { path: 'assets/doctor.css', why: 'phase one: used only by the doctor view' },
+  { path: 'articles/', why: 'doctor and sharing material (Dinis, 13 Dec 2026 ~19:11Z: tight site, no doctor article or presentation)' },
+  { path: 'presentations/', why: 'doctor and sharing material (Dinis, 13 Dec 2026 ~19:11Z)' },
 ];
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) : p === e.path));
 
@@ -47,6 +49,12 @@ const partial = (name) => read(join(overlay, 'partials', name)).trimEnd();
 // 1. Remove what the last sync wrote.
 if (existsSync(manifestFile)) {
   for (const p of Object.keys(JSON.parse(read(manifestFile)).files)) rmSync(join(site, p), { force: true });
+  // and the folders that left empty
+  const prune = (dir) => {
+    for (const n of readdirSync(dir)) { const d = join(dir, n); if (statSync(d).isDirectory()) prune(d); }
+    if (dir !== site && readdirSync(dir).length === 0) rmSync(dir, { recursive: true });
+  };
+  prune(site);
 }
 
 // 2 and 3. Copy, and rewrite pages.
@@ -78,8 +86,10 @@ function transform(html, path) {
   }
   // Phase one has no sharing (config.sharing false), so the rehearsal's banner names only Drive.
   s = s.replace('<span>Drive and the test doctor’s view are simulated. Reloading clears the visit.</span>', '<span>Drive is simulated. Reloading clears the visit.</span>');
+  // Footer list items for the articles and presentations this site leaves out.
+  s = s.replace(/<li><a href="(?:\.\.\/)*(?:articles|presentations)\/">[^<]*<\/a><\/li>/g, '');
   // Links to pages this site leaves out.
-  const gone = /<a href="(?:\.\.\/)*(?:doctor|admin\/agents)\/[^"]*">[^<]*<\/a>/g;
+  const gone = /<a [^>]*href="(?:\.\.\/)*(?:doctor|admin\/agents|articles|presentations)\/[^"]*"[^>]*>/g;
   if (gone.test(s)) throw Error(`${path}: a link to a page left out; add a rule to overlay/README.md and here`);
   return s;
 }
