@@ -1,0 +1,19 @@
+# overlay: what Site__Health changes over the health-check template
+
+Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (Dinis, 13 Dec 2026: "reuse as much coding, as much JavaScript, as much CSS from the health check"). `bash tools/sync-template.sh <commit>` copies the template's site/ at that commit, then makes exactly these changes, and nothing else. site/template.json records the commit and every file's hashes. Never edit a copied file: change this folder or tools/sync-template.mjs, or ask cl-1.health.template for a template option.
+
+## Left out (tools/sync-template.mjs, EXCLUDE)
+- This repository's own: CNAME, keys/, llms.txt, data/agents.json, and the seeded admin/index.html, agents/, policy/, start/.
+- admin/agents/ (the template's own development activity).
+- Phase one, no sharing with a doctor: doctor/, js/doctor-page.mjs, assets/doctor.css. The visit page's simulated sharing step is inside the template's visit.mjs; turning it off needs a template option (asked).
+
+## Rewritten in every copied page (transform)
+- The template's address becomes https://health.sovereignweb.site (canonical, og:url, og:image, twitter:image).
+- og:site_name "Health"; titles ending ": Health check template" end ": Health".
+- Pages with the template's masthead also get: partials/top-bar.html above it (the other health sites; Health metrics joins once metrics.health.sovereignweb.site answers, as the deploy checks every external link), assets/health-site.css, partials/footer-credit.html in the footer (OmKneeHealth as sponsor, "Technology by RiskMandate", information not medical advice), partials/foot-about.html for the footer's About column, partials/notice-line.html for the template's test-data notice.
+- The design pages (designs/lab/, designs/feedback/) have no masthead and are copied as they are: the multiple-design experiment stays the template's.
+
+## Replaced (files/ and pages/)
+- files/js/config.js: this site's domain, client id (empty until Dinis creates it), titles and store prefix "health".
+- files/assets/health-site.css: the top bar and credit.
+- pages.json and pages/privacy.html: the privacy page's main content, title and description, inside the template's own page shell.

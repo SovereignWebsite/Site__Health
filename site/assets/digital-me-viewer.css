@@ -1,0 +1,10 @@
+/* The component owns its styles inside a shadow root. Keep the frame usable
+   before mount and when the receiver falls back to a plain text message. */
+body {
+  background: #080e1d;
+  color: #eff4ff;
+  margin: 0;
+  font: 1rem/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.dm-shell:has(.dm-mount) > h1 { display: none }

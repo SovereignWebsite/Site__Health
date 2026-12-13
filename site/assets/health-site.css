@@ -1,0 +1,10 @@
+/* Health site additions over the health-check template (overlay; kept in Site__Health overlay/files/). */
+.health-sites { display:flex; flex-wrap:wrap; gap:.25rem 1.25rem; justify-content:center; padding:.45rem 1rem; background:#103e42; font:600 .9rem/1.4 system-ui, sans-serif }
+.health-sites a { color:#fff; text-decoration:none; padding:.2rem 0 }
+.health-sites a:hover, .health-sites a:focus-visible { text-decoration:underline; text-underline-offset:.3em }
+.health-sites a[aria-current] { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.3em }
+.health-credit { margin-top:1.5rem; padding-top:1rem; border-top:1px solid #d8e5e2; color:#49636a; font-size:.9rem }
+.health-credit p { margin:.25rem 0 }
+.health-credit a { color:#006956 }
+.health-foot { width:min(75rem,100% - 2rem); margin:2rem auto 1.5rem }
+@media print { .health-sites { display:none } }

@@ -1,0 +1,132 @@
+// Called by tools/sync-template.sh: node tools/sync-template.mjs <template site/ dir> <commit> <repository URL>.
+// 1. Removes every file the last sync wrote (site/template.json lists them), so files the template dropped go too.
+// 2. Copies the template's site/ except what this repository owns or phase one leaves out (EXCLUDE).
+// 3. Rewrites the copied pages the same way every time (overlay/README.md): domain, site name, the top bar to the
+//    other health sites, the footer credit, the notice line, and links to pages left out.
+// 4. Applies overlay/files/ last (whole files that differ, such as js/config.js) and overlay/pages/ (a page's <main>
+//    and its title and description, inside the template's own shell).
+// 5. Writes site/template.json: the commit, and for every file its template hash, its written hash and how it was made.
+// Kept by cl-1.health.site@dinis. Nothing here edits a template file in place: run it again to rebuild them all.
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+
+const [from, commit, repository] = process.argv.slice(2);
+if (!from || !/^[0-9a-f]{40}$/.test(commit || '')) throw Error('usage: node tools/sync-template.mjs <site dir> <40-hex commit> <repo>');
+const site = 'site';
+const overlay = 'overlay';
+const manifestFile = join(site, 'template.json');
+const DOMAIN_FROM = 'https://health-check.template.sovereignweb.site';
+const DOMAIN_TO = 'https://health.sovereignweb.site';
+
+// Owned by this repository (seeded by SovereignWebsite__IaC or kept here), or left out in phase one.
+const EXCLUDE = [
+  { path: 'CNAME', why: 'this site' },
+  { path: 'keys/', why: 'this site: its own agents' },
+  { path: 'llms.txt', why: 'this site' },
+  { path: 'admin/index.html', why: 'this site: about this site (seed)' },
+  { path: 'admin/agents/', why: "the template's development activity" },
+  { path: 'agents/', why: 'this site (seed)' },
+  { path: 'policy/', why: 'this site (seed)' },
+  { path: 'start/', why: 'this site (seed)' },
+  { path: 'data/agents.json', why: 'this site' },
+  { path: 'doctor/', why: 'phase one: no doctor view (Dinis, 13 Dec 2026)' },
+  { path: 'js/doctor-page.mjs', why: 'phase one: used only by the doctor view' },
+  { path: 'assets/doctor.css', why: 'phase one: used only by the doctor view' },
+];
+const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) : p === e.path));
+
+const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+const walk = (dir, base = dir) => readdirSync(dir).flatMap((n) => {
+  const p = join(dir, n);
+  return statSync(p).isDirectory() ? walk(p, base) : [relative(base, p).split('\\').join('/')];
+}).sort();
+const read = (p) => readFileSync(p, 'utf8');
+const partial = (name) => read(join(overlay, 'partials', name)).trimEnd();
+
+// 1. Remove what the last sync wrote.
+if (existsSync(manifestFile)) {
+  for (const p of Object.keys(JSON.parse(read(manifestFile)).files)) rmSync(join(site, p), { force: true });
+}
+
+// 2 and 3. Copy, and rewrite pages.
+const files = {};
+const counts = { copied: 0, transformed: 0, overlay: 0, excluded: 0 };
+const topBar = partial('top-bar.html');
+const credit = partial('footer-credit.html');
+const footAbout = partial('foot-about.html');
+const notice = partial('notice-line.html');
+const style = '<link rel="stylesheet" href="/assets/health-site.css">';
+
+function transform(html, path) {
+  let s = html.split(DOMAIN_FROM).join(DOMAIN_TO);
+  s = s.replace(/(<meta property="og:site_name" content=")Health check template(")/, '$1Health$2')
+    .replace(/(<meta property="og:image:alt" content=")Health check template(")/, '$1Health, sponsored by OmKneeHealth$2')
+    .replace(/(<title>[^<]*): Health check template<\/title>/, '$1: Health</title>')
+    .replace(/(<meta (?:property="og:title"|name="twitter:title") content="[^"]*): Health check template"/g, '$1: Health"');
+  const mast = /<header class="mast">/.test(s);
+  const foot = s.lastIndexOf('</footer>');
+  if (mast) {
+    s = s.replace(/<\/head>/, `${style}\n</head>`).replace(/<header class="mast">/, `${topBar}\n<header class="mast">`);
+    s = s.replace('<p class="notice-line">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>', notice);
+    s = s.replace(/<nav aria-labelledby="foot-about">[\s\S]*?<\/nav>/, footAbout);
+    s = s.replace(/<a href="https:\/\/github\.com\/SovereignWebsite\/Site__Template__Health-Check">Source code<\/a>/g,
+      '<a href="https://github.com/SovereignWebsite/Site__Health">Source code</a>');
+    // The credit goes inside the page's last footer (one contentinfo landmark), or in a new one if it has none.
+    s = foot >= 0 ? s.slice(0, s.lastIndexOf('</footer>')) + `${credit}\n</footer>` + s.slice(s.lastIndexOf('</footer>') + 9)
+      : s.replace(/<\/body>/, `<footer class="health-foot">\n${credit}\n</footer>\n</body>`);
+  }
+  // Links to pages this site leaves out.
+  const gone = /<a href="(?:\.\.\/)*(?:doctor|admin\/agents)\/[^"]*">[^<]*<\/a>/g;
+  if (gone.test(s)) throw Error(`${path}: a link to a page left out; add a rule to overlay/README.md and here`);
+  return s;
+}
+
+for (const p of walk(from)) {
+  if (excluded(p)) { counts.excluded++; continue; }
+  const buf = readFileSync(join(from, p));
+  const out = join(site, p);
+  mkdirSync(dirname(out), { recursive: true });
+  let written = buf;
+  let how = 'copied';
+  if (p.endsWith('.html')) {
+    const t = transform(buf.toString('utf8'), p);
+    if (t !== buf.toString('utf8')) { written = Buffer.from(t); how = 'transformed'; }
+  }
+  writeFileSync(out, written);
+  files[p] = { template: sha(buf), written: sha(written), how };
+  counts[how]++;
+}
+
+// 4. Overlay: whole files, then pages.
+for (const p of walk(join(overlay, 'files'))) {
+  const buf = readFileSync(join(overlay, 'files', p));
+  mkdirSync(dirname(join(site, p)), { recursive: true });
+  cpSync(join(overlay, 'files', p), join(site, p));
+  files[p] = { template: files[p]?.template ?? null, written: sha(buf), how: 'overlay' };
+  counts.overlay++;
+}
+const pages = JSON.parse(read(join(overlay, 'pages.json')));
+for (const [p, page] of Object.entries(pages)) {
+  if (!files[p]) throw Error(`${p}: overlay page has no template shell`);
+  let s = read(join(site, p));
+  const main = read(join(overlay, 'pages', page.main)).trimEnd();
+  const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const before = s;
+  s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, main)
+    .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
+    .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, `$1${esc(page.title)}"`)
+    .replace(/(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")[^"]*"/g, `$1${esc(page.description)}"`);
+  if (s === before || !s.includes(main)) throw Error(`${p}: overlay page did not apply`);
+  writeFileSync(join(site, p), s);
+  files[p] = { ...files[p], written: sha(Buffer.from(s)), how: 'overlay' };
+  counts.overlay++;
+}
+
+writeFileSync(manifestFile, JSON.stringify({
+  about: 'This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.',
+  template: { repository, commit },
+  excluded: EXCLUDE,
+  files,
+}, null, 1) + '\n');
+console.log(`synced ${repository} @ ${commit.slice(0, 7)}: ${counts.copied} copied, ${counts.transformed} transformed, ${counts.overlay} overlay, ${counts.excluded} excluded`);

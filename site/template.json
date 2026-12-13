@@ -1,0 +1,604 @@
+{
+ "about": "This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.",
+ "template": {
+  "repository": "https://github.com/SovereignWebsite/Site__Template__Health-Check",
+  "commit": "40f60a058c922ae97c9a789cf83b8c394910658d"
+ },
+ "excluded": [
+  {
+   "path": "CNAME",
+   "why": "this site"
+  },
+  {
+   "path": "keys/",
+   "why": "this site: its own agents"
+  },
+  {
+   "path": "llms.txt",
+   "why": "this site"
+  },
+  {
+   "path": "admin/index.html",
+   "why": "this site: about this site (seed)"
+  },
+  {
+   "path": "admin/agents/",
+   "why": "the template's development activity"
+  },
+  {
+   "path": "agents/",
+   "why": "this site (seed)"
+  },
+  {
+   "path": "policy/",
+   "why": "this site (seed)"
+  },
+  {
+   "path": "start/",
+   "why": "this site (seed)"
+  },
+  {
+   "path": "data/agents.json",
+   "why": "this site"
+  },
+  {
+   "path": "doctor/",
+   "why": "phase one: no doctor view (Dinis, 13 Dec 2026)"
+  },
+  {
+   "path": "js/doctor-page.mjs",
+   "why": "phase one: used only by the doctor view"
+  },
+  {
+   "path": "assets/doctor.css",
+   "why": "phase one: used only by the doctor view"
+  }
+ ],
+ "files": {
+  "admin/digital-me/index.html": {
+   "template": "0b80d03ec7125ab594e69eca159be75d6dd9aaecd32a4428bb7c31e05b940a74",
+   "written": "b1ac7b6118101ee6e8e845de1c27f754c9eaeb4a87c009ba317b7b8b1a05df89",
+   "how": "transformed"
+  },
+  "assets/admin-mapping.css": {
+   "template": "094f9bf6a5b714642e85e76e12c3b8748a1515cdf52527b10306227527403cca",
+   "written": "094f9bf6a5b714642e85e76e12c3b8748a1515cdf52527b10306227527403cca",
+   "how": "copied"
+  },
+  "assets/agents.css": {
+   "template": "fa51eba8213542d00e8aa363bf9d9fc6837e48bdead541d2e17e7cf856b07cf9",
+   "written": "fa51eba8213542d00e8aa363bf9d9fc6837e48bdead541d2e17e7cf856b07cf9",
+   "how": "copied"
+  },
+  "assets/changes.css": {
+   "template": "1af7a267591710a179d29fe8dbd29d439648a3cfbe7879379606228849f04c37",
+   "written": "1af7a267591710a179d29fe8dbd29d439648a3cfbe7879379606228849f04c37",
+   "how": "copied"
+  },
+  "assets/check-workspace.css": {
+   "template": "c89d1e4e4748affa1448692f65fe165bbd47c27c2f47998e3b26de268707bff1",
+   "written": "c89d1e4e4748affa1448692f65fe165bbd47c27c2f47998e3b26de268707bff1",
+   "how": "copied"
+  },
+  "assets/digital-me-THIRD-PARTY.txt": {
+   "template": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+   "written": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+   "how": "copied"
+  },
+  "assets/digital-me-viewer.css": {
+   "template": "6426d1941bded202a8170af33ca5fe58a99f1b0932da58bfe9550f45e90b4d4f",
+   "written": "6426d1941bded202a8170af33ca5fe58a99f1b0932da58bfe9550f45e90b4d4f",
+   "how": "copied"
+  },
+  "assets/digital-me.css": {
+   "template": "24986151e8c38822b4aa111ae8a11920b33db51a756fa1a6ee5dd113f55b54ac",
+   "written": "24986151e8c38822b4aa111ae8a11920b33db51a756fa1a6ee5dd113f55b54ac",
+   "how": "copied"
+  },
+  "assets/doc.css": {
+   "template": "702a8c2f8c6100c95eb8047f345a1f7fd117ca841a7f512bcc93103595ec2460",
+   "written": "702a8c2f8c6100c95eb8047f345a1f7fd117ca841a7f512bcc93103595ec2460",
+   "how": "copied"
+  },
+  "assets/health.css": {
+   "template": "44a1459dcbc63aca8ab2e48f25227c626abd517140016c13d5be75d5b9c9c601",
+   "written": "44a1459dcbc63aca8ab2e48f25227c626abd517140016c13d5be75d5b9c9c601",
+   "how": "copied"
+  },
+  "assets/home.css": {
+   "template": "9761321021057d25ca892800d36571cbfbc02fd6eda0380be947a62a1114a943",
+   "written": "9761321021057d25ca892800d36571cbfbc02fd6eda0380be947a62a1114a943",
+   "how": "copied"
+  },
+  "assets/inspector.css": {
+   "template": "98f088a79b0274209c41ad0e61478386c826e1356ba39f480f6002a0feca5991",
+   "written": "98f088a79b0274209c41ad0e61478386c826e1356ba39f480f6002a0feca5991",
+   "how": "copied"
+  },
+  "assets/landing.css": {
+   "template": "0c808608a275bbe7e5d8b4f6a34e6b3756cfbf7a675f2ef3e2a6c8f5625561ad",
+   "written": "0c808608a275bbe7e5d8b4f6a34e6b3756cfbf7a675f2ef3e2a6c8f5625561ad",
+   "how": "copied"
+  },
+  "assets/meter.css": {
+   "template": "f9954ebe5df669be544d8160872e36243b50140747f8e6c10b5cfe03132166d2",
+   "written": "f9954ebe5df669be544d8160872e36243b50140747f8e6c10b5cfe03132166d2",
+   "how": "copied"
+  },
+  "assets/share/card-1200x630.jpg": {
+   "template": "2bdb7972f97d40445b96ae14ef1a96d195fb2ca8ed14b5080b55cd3bea13ba2c",
+   "written": "2bdb7972f97d40445b96ae14ef1a96d195fb2ca8ed14b5080b55cd3bea13ba2c",
+   "how": "copied"
+  },
+  "assets/visit.css": {
+   "template": "5f882607b07c0facf8e4184048f7266b40c8d4f90f56e4cf9068fedc987f526c",
+   "written": "5f882607b07c0facf8e4184048f7266b40c8d4f90f56e4cf9068fedc987f526c",
+   "how": "copied"
+  },
+  "changes/index.html": {
+   "template": "910b535321c991ffd1cbeb83f92767fc92c0a7ff854c19e817cd18981098fda1",
+   "written": "9d9c75dca62cd1644f60f2f2c002138f523f6920b6af0ff42c59c5f5728377d7",
+   "how": "transformed"
+  },
+  "check/index.html": {
+   "template": "376673127b413cad16572661003a39c2ce4a7b6d8f7c046c4154312b6eff2c60",
+   "written": "84452dfe479791bebbacd3cae7ecf0c9e1a451febaaba30961f1f8d697a9363f",
+   "how": "transformed"
+  },
+  "data/body-map.json": {
+   "template": "d7e39c04143b157234f3a4294e1e5f66f23c20f59428a9718f8b60132f37eda6",
+   "written": "d7e39c04143b157234f3a4294e1e5f66f23c20f59428a9718f8b60132f37eda6",
+   "how": "copied"
+  },
+  "data/questions.json": {
+   "template": "9591c813aa23d5603376d1d8e12df5d47330fc8cc957dec8f8cd1349ed2e8946",
+   "written": "9591c813aa23d5603376d1d8e12df5d47330fc8cc957dec8f8cd1349ed2e8946",
+   "how": "copied"
+  },
+  "data/questions.schema.json": {
+   "template": "1c1a87fa8d104f5044e9dd99c776f7a31774288dacc523235ea58636be4b21b8",
+   "written": "1c1a87fa8d104f5044e9dd99c776f7a31774288dacc523235ea58636be4b21b8",
+   "how": "copied"
+  },
+  "demo/index.html": {
+   "template": "04e970acc4b21401fb995a9e84d39916e68b402f5422836a7a447ce880abb473",
+   "written": "7773e259f643e16f2f1483a89d904b2f33f440c0e0ea6e2080d930fe688e6a84",
+   "how": "transformed"
+  },
+  "designs/feedback/envelope.mjs": {
+   "template": "e08fcf9476d00dc053adf73577a3fb76f6cf7158b32d63d72032d6393af8762d",
+   "written": "e08fcf9476d00dc053adf73577a3fb76f6cf7158b32d63d72032d6393af8762d",
+   "how": "copied"
+  },
+  "designs/feedback/feedback.css": {
+   "template": "d846991fb248e24066ea8019b53e7e5069e92b4f495be67b9e65b5609adffafe",
+   "written": "d846991fb248e24066ea8019b53e7e5069e92b4f495be67b9e65b5609adffafe",
+   "how": "copied"
+  },
+  "designs/feedback/feedback.mjs": {
+   "template": "74cf79ddef2ab0bb7e180d08fa913b35e6193e695eebf41ec26963c12e799f96",
+   "written": "74cf79ddef2ab0bb7e180d08fa913b35e6193e695eebf41ec26963c12e799f96",
+   "how": "copied"
+  },
+  "designs/feedback/index.html": {
+   "template": "355fe91ab0759b33828e188ddb8123c7b52504cbdbec8a97e5633dbd3aadb43d",
+   "written": "fe7760d30c2414a934e209dd3003eeeec7eb553a62459be19da3a1e1604fc26b",
+   "how": "transformed"
+  },
+  "designs/index.html": {
+   "template": "9a465ebeff9bc0e0402b9000ac1f404a9416914bba87725b04378b6e41e26418",
+   "written": "09c11884ef7b73d9e24799f1a10dea955146a585b4615591c382993d4424787a",
+   "how": "transformed"
+  },
+  "designs/lab/base.css": {
+   "template": "2d1229dbd2005886f8ae3d03d6d7447a02efbfbcf9d5fa61d7d8f223c59f333d",
+   "written": "2d1229dbd2005886f8ae3d03d6d7447a02efbfbcf9d5fa61d7d8f223c59f333d",
+   "how": "copied"
+  },
+  "designs/lab/briefs.js": {
+   "template": "f04faa7e391c9a27e2feeac540f9c514c720afc83067a9f43335eed676c6b2b7",
+   "written": "f04faa7e391c9a27e2feeac540f9c514c720afc83067a9f43335eed676c6b2b7",
+   "how": "copied"
+  },
+  "designs/lab/common.js": {
+   "template": "d1fd1efc981cb83aa39ed25eb844cbbc7ecfb4be803f6a91873140a8c40d8de9",
+   "written": "d1fd1efc981cb83aa39ed25eb844cbbc7ecfb4be803f6a91873140a8c40d8de9",
+   "how": "copied"
+  },
+  "designs/lab/garden.js": {
+   "template": "2986886151eef104baf8e9b915c765d64f3daba1f6cf952b9ff41a0ba7e8fd99",
+   "written": "2986886151eef104baf8e9b915c765d64f3daba1f6cf952b9ff41a0ba7e8fd99",
+   "how": "copied"
+  },
+  "designs/lab/health-data.js": {
+   "template": "fd214567c1bdc153ee70610fa551c2b222170834bee8b46f85f53bb7fb65ede5",
+   "written": "fd214567c1bdc153ee70610fa551c2b222170834bee8b46f85f53bb7fb65ede5",
+   "how": "copied"
+  },
+  "designs/lab/health.css": {
+   "template": "365080539a5f9d6f9d4cfd6ed76329a9987098f93f26ca032777cffba779e28f",
+   "written": "365080539a5f9d6f9d4cfd6ed76329a9987098f93f26ca032777cffba779e28f",
+   "how": "copied"
+  },
+  "designs/lab/health.js": {
+   "template": "31b22ed7ae870d8d9a9e080394d819329158481852dfc744f5aae03721f1275d",
+   "written": "31b22ed7ae870d8d9a9e080394d819329158481852dfc744f5aae03721f1275d",
+   "how": "copied"
+  },
+  "designs/lab/health1.svg": {
+   "template": "2387127ce14af74eaeed6c1370a5ead68a37f17fc2c3c184f1c183d3f3120373",
+   "written": "2387127ce14af74eaeed6c1370a5ead68a37f17fc2c3c184f1c183d3f3120373",
+   "how": "copied"
+  },
+  "designs/lab/health2.svg": {
+   "template": "a20b7aa94aa4a00a818a46ed2bc99ade8aa8d7d89b8fa4f483127a82f24d6407",
+   "written": "a20b7aa94aa4a00a818a46ed2bc99ade8aa8d7d89b8fa4f483127a82f24d6407",
+   "how": "copied"
+  },
+  "designs/lab/health4.svg": {
+   "template": "5d139c4f828b813b46dc954a7cb08578048e91c0dea94ce9ccd0ad155301b4a7",
+   "written": "5d139c4f828b813b46dc954a7cb08578048e91c0dea94ce9ccd0ad155301b4a7",
+   "how": "copied"
+  },
+  "designs/lab/health5.svg": {
+   "template": "328c45842d35a91a11002f73cd9c240d025853747a90e46f64ed8cb190163a5f",
+   "written": "328c45842d35a91a11002f73cd9c240d025853747a90e46f64ed8cb190163a5f",
+   "how": "copied"
+  },
+  "designs/lab/index.html": {
+   "template": "9bac4c4d97d1e39a34a1b4b90edd19695f79dfdb14deb39372e0813dfcdaa359",
+   "written": "8b060b5bc720b73feda1f5179f5084286c45e592f2d9150380dad22553c1258a",
+   "how": "transformed"
+  },
+  "designs/lab/orchard.webp": {
+   "template": "d738d263bbaaa0eaf886fc729b5e763d1d390829867253b583e7de510f6af04e",
+   "written": "d738d263bbaaa0eaf886fc729b5e763d1d390829867253b583e7de510f6af04e",
+   "how": "copied"
+  },
+  "designs/lab/packs.css": {
+   "template": "3e54af79cf6f1b33613e8814f7b95ffef565f23e5027fa6aac07f7c3ac8d7ff5",
+   "written": "3e54af79cf6f1b33613e8814f7b95ffef565f23e5027fa6aac07f7c3ac8d7ff5",
+   "how": "copied"
+  },
+  "designs/lab/packs.js": {
+   "template": "a77af35a6fdd5bfc7fa9f9ac161d49ce6df204a537257dfdb999573002edd671",
+   "written": "a77af35a6fdd5bfc7fa9f9ac161d49ce6df204a537257dfdb999573002edd671",
+   "how": "copied"
+  },
+  "designs/lab/start.js": {
+   "template": "1f996d238a506ca201033215cd301b425ec299c5bdbb2348213d1e8f2edc0a3d",
+   "written": "1f996d238a506ca201033215cd301b425ec299c5bdbb2348213d1e8f2edc0a3d",
+   "how": "copied"
+  },
+  "designs/lab/themes.css": {
+   "template": "837dfd12fae8c2d780619e080b68e5c35d5a935584e1f604f2f77291827968e9",
+   "written": "837dfd12fae8c2d780619e080b68e5c35d5a935584e1f604f2f77291827968e9",
+   "how": "copied"
+  },
+  "designs/lab/tokens.js": {
+   "template": "7e10ff434b7e079f02c827db3852601ea6ccfc946dde07ea5d3a659bef728117",
+   "written": "7e10ff434b7e079f02c827db3852601ea6ccfc946dde07ea5d3a659bef728117",
+   "how": "copied"
+  },
+  "designs/lab/worlds.webp": {
+   "template": "8636d47f043f02ace48a49790e83e82c672bfb29e1b32d5c70c1834dccb03658",
+   "written": "8636d47f043f02ace48a49790e83e82c672bfb29e1b32d5c70c1834dccb03658",
+   "how": "copied"
+  },
+  "google/index.html": {
+   "template": "af80c4f285e290c6abb01cfe253459adc99ac50e8ea7c2f9e081125d5da1ec1f",
+   "written": "a141ca32ce18614ebe6eb5f7812e78b1e9e773994499de1fa0abb1e0a5fa5a3f",
+   "how": "transformed"
+  },
+  "how-it-works/index.html": {
+   "template": "269f585a3ecb5bc02af0c3b3d894d7a9e95998dd5d3b4fcf63be11ec7b8d74e2",
+   "written": "7cf7b13e7ac20f7ae503edb58c4012e10e7fa46ba1ab57217d3c29764230a26c",
+   "how": "transformed"
+  },
+  "index.html": {
+   "template": "217e33d61f137854c30ef7fd961df445381f522ba559ae1218ef6702490e45db",
+   "written": "a411971eb6f272611a70f961c41259d65050aa9022eb9af0caff1c3dd7fac718",
+   "how": "transformed"
+  },
+  "js/adaptive.mjs": {
+   "template": "ad08852c1aca0b830eb18dc642c38db15aa5872f1197c788d90d7d8309c1309f",
+   "written": "ad08852c1aca0b830eb18dc642c38db15aa5872f1197c788d90d7d8309c1309f",
+   "how": "copied"
+  },
+  "js/admin-mapping.mjs": {
+   "template": "40f54c00a0c176079bd5347e6841a4b7c0e5ffe395b8e146d9c5e0f287d47655",
+   "written": "40f54c00a0c176079bd5347e6841a4b7c0e5ffe395b8e146d9c5e0f287d47655",
+   "how": "copied"
+  },
+  "js/body-figure.mjs": {
+   "template": "83f7f114a59a6cdf8ce7215ac87a7281bc568875bb47067de50fe9fadabf42d8",
+   "written": "83f7f114a59a6cdf8ce7215ac87a7281bc568875bb47067de50fe9fadabf42d8",
+   "how": "copied"
+  },
+  "js/body-score.mjs": {
+   "template": "dadb6c7ecf450800c0439e693069770e70be7a5cdc5664d28677797663b34beb",
+   "written": "dadb6c7ecf450800c0439e693069770e70be7a5cdc5664d28677797663b34beb",
+   "how": "copied"
+  },
+  "js/changes-page.mjs": {
+   "template": "335645769f97e3cc266ca6e7f16526c293d9eed16362247bde5adf9bb73ed56e",
+   "written": "335645769f97e3cc266ca6e7f16526c293d9eed16362247bde5adf9bb73ed56e",
+   "how": "copied"
+  },
+  "js/check-page.mjs": {
+   "template": "4c964d3ff79a81fb14db3c332ef54c1b8a0aed985e8a9c164e82d6607e4d644b",
+   "written": "4c964d3ff79a81fb14db3c332ef54c1b8a0aed985e8a9c164e82d6607e4d644b",
+   "how": "copied"
+  },
+  "js/config.js": {
+   "template": "b8af4c38798d0ce6d8d29dc4eb6ce2a5d4db9be277c60a2618a0ba8e1857cc71",
+   "written": "2f0d4dc7cd7d91d70580f21cedac378aa11cf5cf0c97f19cb35ae802a62eae47",
+   "how": "overlay"
+  },
+  "js/crypto.mjs": {
+   "template": "596aafcc268ec9d1b7e037e4fadf567ec9b8dd1bfc736d9a97c61b98f4f56484",
+   "written": "596aafcc268ec9d1b7e037e4fadf567ec9b8dd1bfc736d9a97c61b98f4f56484",
+   "how": "copied"
+  },
+  "js/dashboard.mjs": {
+   "template": "58bbe787e979c232aec94f33daeecf49a293da2dd7b747a64bd9e76dd2bb1ee6",
+   "written": "58bbe787e979c232aec94f33daeecf49a293da2dd7b747a64bd9e76dd2bb1ee6",
+   "how": "copied"
+  },
+  "js/demo-page.mjs": {
+   "template": "9579e071cdf298aed20f7243f500ebe3f65b9274631d36f90b1d78b4ffb07712",
+   "written": "9579e071cdf298aed20f7243f500ebe3f65b9274631d36f90b1d78b4ffb07712",
+   "how": "copied"
+  },
+  "js/device.mjs": {
+   "template": "f2d141c3f2a59934818fcad3a5c6415b9b85020028a0ced8c00d767526fbdddd",
+   "written": "f2d141c3f2a59934818fcad3a5c6415b9b85020028a0ced8c00d767526fbdddd",
+   "how": "copied"
+  },
+  "js/digital-me-adapter.mjs": {
+   "template": "80ed3c68ba0d2cd701bcf51b61a7133c08665f4ae60ad073689989e25c04fc93",
+   "written": "80ed3c68ba0d2cd701bcf51b61a7133c08665f4ae60ad073689989e25c04fc93",
+   "how": "copied"
+  },
+  "js/digital-me-receiver.js": {
+   "template": "d2f134383aaa6e41c805c34f4211e6d70337dfdc6bf8ffe6d48e1bdb8e6826fb",
+   "written": "d2f134383aaa6e41c805c34f4211e6d70337dfdc6bf8ffe6d48e1bdb8e6826fb",
+   "how": "copied"
+  },
+  "js/digital-me-selection.mjs": {
+   "template": "93c601f1b7edb49a77a6f605b3fa1761acba5819b731a9b4c5a3dc370742e8af",
+   "written": "93c601f1b7edb49a77a6f605b3fa1761acba5819b731a9b4c5a3dc370742e8af",
+   "how": "copied"
+  },
+  "js/digital-me-viewer.js": {
+   "template": "52f4a76a4688cd862b939277a9ca94760cedd1142b18aaf4b19cf309a4c99741",
+   "written": "52f4a76a4688cd862b939277a9ca94760cedd1142b18aaf4b19cf309a4c99741",
+   "how": "copied"
+  },
+  "js/digital-me.mjs": {
+   "template": "6c1eb554e076a25fe60bf678df9aeb74d649bf1ef233c6d6a4c79a05668a043d",
+   "written": "6c1eb554e076a25fe60bf678df9aeb74d649bf1ef233c6d6a4c79a05668a043d",
+   "how": "copied"
+  },
+  "js/doctor-link.mjs": {
+   "template": "d0f49a0ce309b16145140503b6dee53a731f6f03f657de21b559c4880648c368",
+   "written": "d0f49a0ce309b16145140503b6dee53a731f6f03f657de21b559c4880648c368",
+   "how": "copied"
+  },
+  "js/drive-store.mjs": {
+   "template": "a8be1553ce68d51dc92504dfc60639702694665c0d5dd8a7a70e334a990d1342",
+   "written": "a8be1553ce68d51dc92504dfc60639702694665c0d5dd8a7a70e334a990d1342",
+   "how": "copied"
+  },
+  "js/gis.mjs": {
+   "template": "871d115342e695e97672b32951a1d137cce8dea53375e3bba3319f557a69bd4f",
+   "written": "871d115342e695e97672b32951a1d137cce8dea53375e3bba3319f557a69bd4f",
+   "how": "copied"
+  },
+  "js/graph-canvas.mjs": {
+   "template": "0411c1d15f5ac09ac4d715035f7f36511e47696de83fa0b1853c93d407a6654d",
+   "written": "0411c1d15f5ac09ac4d715035f7f36511e47696de83fa0b1853c93d407a6654d",
+   "how": "copied"
+  },
+  "js/graph-model.mjs": {
+   "template": "15197cd0cd2012002bf8e0dc9bdce66e393255d4cd96194fb96c279baa24e40e",
+   "written": "15197cd0cd2012002bf8e0dc9bdce66e393255d4cd96194fb96c279baa24e40e",
+   "how": "copied"
+  },
+  "js/home.mjs": {
+   "template": "6fe8f8cf7c59728be76cee842146c124fc3f9a6caca2f5ca0b2bccb952841aef",
+   "written": "6fe8f8cf7c59728be76cee842146c124fc3f9a6caca2f5ca0b2bccb952841aef",
+   "how": "copied"
+  },
+  "js/inspector.mjs": {
+   "template": "a253ce50d663e76c9d5f8c469a5d772f002d8c4dab768d2fcdd49aa13b20917a",
+   "written": "a253ce50d663e76c9d5f8c469a5d772f002d8c4dab768d2fcdd49aa13b20917a",
+   "how": "copied"
+  },
+  "js/load-guard.js": {
+   "template": "b57a6fa6b3b5475cc329512d93e419ccbe719bb4cf7df951af239072f4186022",
+   "written": "b57a6fa6b3b5475cc329512d93e419ccbe719bb4cf7df951af239072f4186022",
+   "how": "copied"
+  },
+  "js/meter.mjs": {
+   "template": "fc30537190fd681d4186cd33ef715200a63cee14714f3f3c603f676c55f82039",
+   "written": "fc30537190fd681d4186cd33ef715200a63cee14714f3f3c603f676c55f82039",
+   "how": "copied"
+  },
+  "js/pain-store.mjs": {
+   "template": "7f242060327101995b410ffff5de1d1f2ef513ffae94c469c90be497beb238a2",
+   "written": "7f242060327101995b410ffff5de1d1f2ef513ffae94c469c90be497beb238a2",
+   "how": "copied"
+  },
+  "js/questionnaire.mjs": {
+   "template": "bf6060ef0d26837225c4da18a3f6d92e25c622855140a6d99dc9f9b1b17336d8",
+   "written": "bf6060ef0d26837225c4da18a3f6d92e25c622855140a6d99dc9f9b1b17336d8",
+   "how": "copied"
+  },
+  "js/reflection.mjs": {
+   "template": "c031d6c5d83041cc4ddf60bdb8126a27fb633d59c63aafb4077232a684805e92",
+   "written": "c031d6c5d83041cc4ddf60bdb8126a27fb633d59c63aafb4077232a684805e92",
+   "how": "copied"
+  },
+  "js/rehearsal.mjs": {
+   "template": "b6cbc9a856a391adad094ef5beb6ed4a12e5dad0aaa53e660d500a7625db795a",
+   "written": "b6cbc9a856a391adad094ef5beb6ed4a12e5dad0aaa53e660d500a7625db795a",
+   "how": "copied"
+  },
+  "js/report-file.mjs": {
+   "template": "97923af24bf045556467a7e4b3f16d8178a8ed3ae215609c815f501de77739fb",
+   "written": "97923af24bf045556467a7e4b3f16d8178a8ed3ae215609c815f501de77739fb",
+   "how": "copied"
+  },
+  "js/results.mjs": {
+   "template": "ab4be8d2604b787c4d00927a0705dde46edca41a948f9dea417b3c9e61885e5f",
+   "written": "ab4be8d2604b787c4d00927a0705dde46edca41a948f9dea417b3c9e61885e5f",
+   "how": "copied"
+  },
+  "js/sample-panel.mjs": {
+   "template": "35f33a68f6da82193ef17e2bb2404f98922144940a760465130b126874fc2a8b",
+   "written": "35f33a68f6da82193ef17e2bb2404f98922144940a760465130b126874fc2a8b",
+   "how": "copied"
+  },
+  "js/sample-profiles.mjs": {
+   "template": "936e69ce917958b8bf3edf5e16603d584d209eeff69c0cc3f0b0fb77f4f5501a",
+   "written": "936e69ce917958b8bf3edf5e16603d584d209eeff69c0cc3f0b0fb77f4f5501a",
+   "how": "copied"
+  },
+  "js/sheet-format.mjs": {
+   "template": "4ed0a3e3798379223855fe39a42d9d90cb2f026e2b3caf1e2fc2d12d84e4f7b3",
+   "written": "4ed0a3e3798379223855fe39a42d9d90cb2f026e2b3caf1e2fc2d12d84e4f7b3",
+   "how": "copied"
+  },
+  "js/store.mjs": {
+   "template": "9a1691ab8e1d304e52c8ade8ac86efe2b856a19e5cc68630b7ddec4c3df70a55",
+   "written": "9a1691ab8e1d304e52c8ade8ac86efe2b856a19e5cc68630b7ddec4c3df70a55",
+   "how": "copied"
+  },
+  "js/synthetic.mjs": {
+   "template": "515cade83f40f785d58df85999b340fcadee4116dc6d0b1466d47f179bb70884",
+   "written": "515cade83f40f785d58df85999b340fcadee4116dc6d0b1466d47f179bb70884",
+   "how": "copied"
+  },
+  "js/toc.mjs": {
+   "template": "7b2763347e1e134e739087dfe130a27b2125593768d9dcd4d9dc428d8ac01b7a",
+   "written": "7b2763347e1e134e739087dfe130a27b2125593768d9dcd4d9dc428d8ac01b7a",
+   "how": "copied"
+  },
+  "js/verify-release.mjs": {
+   "template": "b2ff0ee6ffdc146802ae1195d7ca842887895d6500939cb3fec2699e7d8d25d9",
+   "written": "b2ff0ee6ffdc146802ae1195d7ca842887895d6500939cb3fec2699e7d8d25d9",
+   "how": "copied"
+  },
+  "js/visit-body.mjs": {
+   "template": "09b6fe80387fcfc444b2420e37fe561bd9b5fb614254933d36713dc9d60d2321",
+   "written": "09b6fe80387fcfc444b2420e37fe561bd9b5fb614254933d36713dc9d60d2321",
+   "how": "copied"
+  },
+  "js/visit-config.mjs": {
+   "template": "efaa4eac6fd5100ae743cf93abb2d4c4031248dcca7c94a82021b958d7e35cb9",
+   "written": "efaa4eac6fd5100ae743cf93abb2d4c4031248dcca7c94a82021b958d7e35cb9",
+   "how": "copied"
+  },
+  "js/visit-layout.mjs": {
+   "template": "28e793fe8e01d1317a0f0806853f2f76ec1b683a2a9ad1f275d6a8c1c1df29b8",
+   "written": "28e793fe8e01d1317a0f0806853f2f76ec1b683a2a9ad1f275d6a8c1c1df29b8",
+   "how": "copied"
+  },
+  "js/visit-model.mjs": {
+   "template": "5a2ef2585d2e9319780647476cf885f39c8b436640f2bc81391cc1f9be0762a0",
+   "written": "5a2ef2585d2e9319780647476cf885f39c8b436640f2bc81391cc1f9be0762a0",
+   "how": "copied"
+  },
+  "js/visit-page.mjs": {
+   "template": "ee700c5a4eeda8bfd8fe62348c447cd7a8f2bd8e264ffe3007a84f1fd78b8b32",
+   "written": "ee700c5a4eeda8bfd8fe62348c447cd7a8f2bd8e264ffe3007a84f1fd78b8b32",
+   "how": "copied"
+  },
+  "js/visit.mjs": {
+   "template": "72c30cc1baa00aaab7138f2a36b7bfe4dd06b9f484440fbf8a90ecc830f70f61",
+   "written": "72c30cc1baa00aaab7138f2a36b7bfe4dd06b9f484440fbf8a90ecc830f70f61",
+   "how": "copied"
+  },
+  "privacy/index.html": {
+   "template": "e4d9007db2129b09d7e396989277181261d1d4fba1e8aae55db67626c1bc8b94",
+   "written": "28eb369b97ba6e046999cb5911d5d0857c4b8cdd0817ad182a17e3d9b7fb3e54",
+   "how": "overlay"
+  },
+  "terms/index.html": {
+   "template": "9fcbed068df1f2ad8ae0b04bd7aba7ecc889733805afb5513f4eef00dbb56940",
+   "written": "4ffc35d794466ca4e99fb9fa7ac1fe80b208ff3ecb8a009bdfc2755cdd28cb31",
+   "how": "transformed"
+  },
+  "vendor/g17/v0.7.0/README.md": {
+   "template": "a90f881946fac8b3838e0ec6d145d9b226b8dee75b10adf10792053039faac67",
+   "written": "a90f881946fac8b3838e0ec6d145d9b226b8dee75b10adf10792053039faac67",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/appdata.mjs": {
+   "template": "39efcb4cd0aa03add38d8286060cba4578fd5cc29e3ebb45ae3af68c7316090a",
+   "written": "39efcb4cd0aa03add38d8286060cba4578fd5cc29e3ebb45ae3af68c7316090a",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/errors.mjs": {
+   "template": "0248f58791671ae17d3bad72caa402b50cf57b4749fa52d65da44817eb74eb51",
+   "written": "0248f58791671ae17d3bad72caa402b50cf57b4749fa52d65da44817eb74eb51",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/gmail.mjs": {
+   "template": "876b50c9c9f9992179c7ddeec6c674956f24dc73b8e1969c5774296f4f834b52",
+   "written": "876b50c9c9f9992179c7ddeec6c674956f24dc73b8e1969c5774296f4f834b52",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/identity.mjs": {
+   "template": "08568aa7a2c8ed11251a4f4beb1c70b959bc204faedef38026ea91bbbab700d6",
+   "written": "08568aa7a2c8ed11251a4f4beb1c70b959bc204faedef38026ea91bbbab700d6",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/index.mjs": {
+   "template": "69230263544b51ca5e0d0a69a82c56f8161c359290a9b9e696de3191db64d6b7",
+   "written": "69230263544b51ca5e0d0a69a82c56f8161c359290a9b9e696de3191db64d6b7",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/keystore.mjs": {
+   "template": "a6e2c43dade94cde69ba3db67b97ecd748ed0973e59bbd4b7f3dbb800f7a61a0",
+   "written": "a6e2c43dade94cde69ba3db67b97ecd748ed0973e59bbd4b7f3dbb800f7a61a0",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/manifest.json": {
+   "template": "73068da2355a8d8003c0af7fe52f6eb15d0000b595734f079cf64588dc2dfc22",
+   "written": "73068da2355a8d8003c0af7fe52f6eb15d0000b595734f079cf64588dc2dfc22",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/notes/release.md": {
+   "template": "1e6100251fd6603d94c2eee032fe2b4b340c3370bf73ccec280f8362386fc8d4",
+   "written": "1e6100251fd6603d94c2eee032fe2b4b340c3370bf73ccec280f8362386fc8d4",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/notes/security.md": {
+   "template": "5c7cd80c0df635ef63dbe58856a56035dd7d7521cc99fcc18a66fd2bdc7f7a21",
+   "written": "5c7cd80c0df635ef63dbe58856a56035dd7d7521cc99fcc18a66fd2bdc7f7a21",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/sheets.mjs": {
+   "template": "1e57d662e4f2f552ae0c3284ddfc6c181a1ac5de28a6f5d106ede583357ec27f",
+   "written": "1e57d662e4f2f552ae0c3284ddfc6c181a1ac5de28a6f5d106ede583357ec27f",
+   "how": "copied"
+  },
+  "vendor/g17/v0.7.0/token.mjs": {
+   "template": "017f5d9b06793a3780a6161c07f85ca8db7226c509ca80b9c6ddb6e4dd3d2fd0",
+   "written": "017f5d9b06793a3780a6161c07f85ca8db7226c509ca80b9c6ddb6e4dd3d2fd0",
+   "how": "copied"
+  },
+  "visit/index.html": {
+   "template": "b3c9736de5e9b254c395cec882fbb514215b63622cf93cbd2eab8c461fd12b87",
+   "written": "b2fdc300c4ee1695f50707e7fc00852e6151b6d7b302d5123540fa42420f22e0",
+   "how": "transformed"
+  },
+  "assets/health-site.css": {
+   "template": null,
+   "written": "fe74eda549658ac86ad7293fdd9bf4d13fe0ee91d5d97938818a00290dc7344f",
+   "how": "overlay"
+  }
+ }
+}

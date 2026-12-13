@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Privacy: Health</title>
+<meta name="description" content="What this site stores and where: in your own browser or your own Google Drive, never on our servers. How to delete it.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Health">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://health.sovereignweb.site/privacy/">
+<meta property="og:title" content="Privacy: Health">
+<meta property="og:description" content="What this site stores and where: in your own browser or your own Google Drive, never on our servers. How to delete it.">
+<meta property="og:image" content="https://health.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Health, sponsored by OmKneeHealth">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Privacy: Health">
+<meta name="twitter:description" content="What this site stores and where: in your own browser or your own Google Drive, never on our servers. How to delete it.">
+<meta name="twitter:image" content="https://health.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://health.sovereignweb.site/privacy/">
+<link rel="stylesheet" href="../assets/visit.css">
+<link rel="stylesheet" href="../assets/home.css">
+<link rel="stylesheet" href="../assets/landing.css">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/meter.css">
+<script type="module" src="../js/meter.mjs"></script>
+<script type="module" src="../js/toc.mjs"></script>
+<link rel="stylesheet" href="/assets/health-site.css">
+</head>
+<body class="landing doc-page">
+<a class="skip" href="#main">Skip to content</a>
+<nav class="health-sites" aria-label="Health sites"><a href="https://health.sovereignweb.site/" aria-current="true">Health</a><a href="https://mykneescore.health.sovereignweb.site/">My Knee Score</a><a href="https://supplements.health.sovereignweb.site/">Supplements</a></nav>
+<header class="mast">
+  <a class="brand" href="../">
+    <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="currentColor"/><path d="M5 19h7l3-9 6 16 3-7h7" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    Health check
+  </a>
+  <nav aria-label="Health check"><a href="../visit/?example=1">Try an example</a><a href="../designs/">Designs</a><a href="../admin/digital-me/">Admin</a><a href="../privacy/" aria-current="page">Privacy</a></nav>
+  <div id="hc-credit" data-page="privacy"></div>
+</header>
+<main id="main" class="doc">
+  <header class="doc-head">
+    <p class="eyebrow">Your data</p>
+    <h1>Privacy</h1>
+    <p class="lede">This site keeps nothing about you on any server of ours. What you enter stays in your own browser, or in your own Google Drive if you sign in with Google.</p>
+    <p class="doc-note">Information, not medical advice. If you are worried about your health, talk to a doctor or another qualified professional.</p>
+  </header>
+  <div class="doc-body">
+    <nav class="toc" aria-labelledby="toc-title">
+      <details class="toc-fold">
+      <summary class="toc-title" id="toc-title">On this page</summary>
+      <ol>
+        <li><a href="#where">What is stored, and where</a></li>
+        <li><a href="#device">What stays in this browser</a></li>
+        <li><a href="#google">In your Google Drive</a></li>
+        <li><a href="#sharing">Sharing</a></li>
+        <li><a href="#law">Health data and the law</a></li>
+        <li><a href="#delete">Deleting your data</a></li>
+        <li><a href="#advice">Not medical advice</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ol>
+      </details>
+    </nav>
+    <article class="prose">
+<h2 id="where">What is stored, and where</h2>
+<ul>
+<li>The site is a set of static pages served by GitHub Pages. It has no database, no accounts of its own, no cookies, no analytics and no advertising.</li>
+<li>The <a href="/visit/?example=1">example</a>, the <a href="/visit/">rehearsal</a> and the <a href="/demo/">storage demo</a> keep everything in the page's memory. Reloading clears it. They make no Google calls.</li>
+<li>Saving to Google Drive needs this site's own Google sign-in, which is not set up yet. Until it is, signing in with Google on this site stops with a message and nothing is sent to Google.</li>
+</ul>
+<h2 id="device">What stays in this browser</h2>
+<ul>
+<li><code>health.signed-in.v1</code>: the time you last signed in with Google, and nothing else (no email address, name, token, key or answer).</li>
+<li><code>health.layout.v1</code>: whether the visit page's left column is collapsed and how wide it is.</li>
+<li><code>health.mapping.v1</code>: changes you make on the Digital Me mapping page for administrators, if you use it.</li>
+<li>The credit counter's simulated totals. It receives no answers or account details.</li>
+</ul>
+<p>Access tokens stay in page memory and are gone when the tab closes. Clearing this site's data in your browser removes the items above.</p>
+<h2 id="google">In your Google Drive</h2>
+<p>Once Google sign-in is set up here, signing in asks once for who you are and for access to the files this site creates in your Drive and its hidden app data folder. Your check-ups go to a spreadsheet in your Drive, with your answers encrypted in your browser before they are saved; the key is kept in the site's app data folder in your Drive. The spreadsheet's title, column headings, identifiers, times and labels stay readable.</p>
+<ul>
+<li>Anyone who can sign in to your Google account can read your check-ups with this site. On a shared computer, sign out of Google when you finish.</li>
+<li>Google can read what is in your Drive, including the key and the answers.</li>
+<li>We cannot read it: nothing you save is sent to us.</li>
+</ul>
+<h2 id="sharing">Sharing</h2>
+<p>In this first phase the site does not share your data with a doctor or anyone else. The rehearsal still shows the template's simulated sharing step; it sends nothing. Sharing will come only after a security review.</p>
+<h2 id="law">Health data and the law</h2>
+<p>Information about your health is special category data under UK GDPR. It stays special category data when it is kept in your own Google Drive. Keeping it there means you, not us, hold it and decide what happens to it.</p>
+<h2 id="delete">Deleting your data</h2>
+<ul>
+<li>In Google Drive, delete the spreadsheets this site created (their titles start with “Health”), then empty Drive's bin.</li>
+<li>In Google Drive's settings, under Manage apps, delete this site's hidden app data. Without the key in it, encrypted answers can no longer be read, and the site cannot recover them.</li>
+<li>In your Google account's security settings, remove this site's access if you no longer use it.</li>
+<li>In your browser, clear this site's data to remove the items listed above.</li>
+</ul>
+<h2 id="advice">Not medical advice</h2>
+<p>The questions, scores, charts and articles on this site are information, not medical advice, diagnosis or treatment.</p>
+<h2 id="contact">Contact</h2>
+<p><a href="mailto:agent@riskmandate.ai">Contact us</a> about this site. Leave out your answers, health details and passwords.</p>
+    </article>
+  </div>
+</main>
+<footer class="site-foot">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="../">
+        <svg width="28" height="28" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="currentColor"/><path d="M5 19h7l3-9 6 16 3-7h7" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        Health check
+      </a>
+      <p>A personal wellbeing check you keep in your own Google Drive.</p>
+      <p class="notice-line">Information, not medical advice. Your data stays in your own browser or your own Google Drive, never on our servers.</p>
+    </div>
+    <nav aria-labelledby="foot-product">
+      <h2 id="foot-product">Product</h2>
+      <ul><li><a href="../how-it-works/">How it works</a></li><li><a href="../privacy/" aria-current="page">Privacy</a></li><li><a href="../terms/">Terms</a></li><li><a href="mailto:agent@riskmandate.ai">Contact us</a></li><li><a href="../designs/">Designs</a></li></ul>
+    </nav>
+    <nav aria-labelledby="foot-try">
+      <h2 id="foot-try">Try it</h2>
+      <ul><li><a href="../visit/?example=1">Example visits</a></li><li><a href="../visit/">Rehearsal</a></li><li><a href="../demo/">Encryption demo</a></li><li><a href="../check/">Original check</a></li></ul>
+    </nav>
+    <nav aria-labelledby="foot-about">
+      <h2 id="foot-about">About</h2>
+      <ul><li><a href="/start/">Sovereign Website</a></li><li><a href="/admin/">About this site</a></li><li><a href="/admin/digital-me/">Digital Me mapping (admin)</a></li><li><a href="/agents/">For agents</a></li><li><a href="/policy/">Governance</a></li><li><a href="https://github.com/SovereignWebsite/Site__Health">Source code</a></li></ul>
+    </nav>
+  </div>
+  <div class="health-credit">
+    <p>Sponsored by <a href="https://www.omkneehealth.com">OmKneeHealth</a>. Technology by RiskMandate.</p>
+    <p>Information, not medical advice. <a href="/privacy/">Privacy</a></p>
+  </div>
+</footer>
+</body>
+</html>

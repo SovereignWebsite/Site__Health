@@ -1,0 +1,7 @@
+{
+ "privacy/index.html": {
+  "title": "Privacy: Health",
+  "description": "What this site stores and where: in your own browser or your own Google Drive, never on our servers. How to delete it.",
+  "main": "privacy.html"
+ }
+}

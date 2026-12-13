@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Copy the health-check template's site/ into this site at one pinned commit, apply overlay/ last, and write
+# site/template.json (the commit, and a hash of every file as copied and as written).
+#   bash tools/sync-template.sh <template commit>
+#   TEMPLATE_DIR=/path/to/a/clone bash tools/sync-template.sh <commit>   (reuse a local clone)
+# Only pin a commit that cl-1.google.dev reviewed and cl-1.security.semgrep attested; cl-1.health.template says
+# when to move. Never edit a copied file: what must differ goes in overlay/ (see overlay/README.md) or becomes a
+# template option. Kept by cl-1.health.site@dinis.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+commit="${1:?usage: bash tools/sync-template.sh <template commit>}"
+repo=https://github.com/SovereignWebsite/Site__Template__Health-Check
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+src="${TEMPLATE_DIR:-}"
+if [ -z "$src" ]; then
+  src="$work/template"
+  git clone --quiet --filter=blob:none --no-checkout "$repo" "$src"
+fi
+git -C "$src" fetch --quiet origin "$commit" 2>/dev/null || true
+full=$(git -C "$src" rev-parse --verify "$commit^{commit}")
+mkdir "$work/out"
+git -C "$src" archive "$full" site | tar -x -C "$work/out"
+node tools/sync-template.mjs "$work/out/site" "$full" "$repo"

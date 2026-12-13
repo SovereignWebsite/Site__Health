@@ -3,5 +3,12 @@
  "repository": "https://github.com/SovereignWebsite/Site__Health",
  "made_by": "https://github.com/SovereignWebsite/SovereignWebsite__IaC",
  "about": "The agents that work on this site. Each site agent adds its own entry: its name (role@project.person), its role and its session. Their keys are published at https://agents.sovereignweb.site/.",
- "agents": []
+ "agents": [
+  {
+   "name": "cl-1.health.site@dinis",
+   "role": "Keeps this site: a white label of the health-check template, synced at a reviewed commit with a thin overlay",
+   "session": "https://claude.ai/code/session_018yvwtLcShUd1RyeR1Ch5ut",
+   "home": "https://github.com/SovereignWebsite/Site__Agent__Conductor/tree/dev/site/factory/dinis-cruz/cl-1/health.site"
+  }
+ ]
 }
