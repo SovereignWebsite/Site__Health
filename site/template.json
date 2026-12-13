@@ -2,7 +2,7 @@
  "about": "This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.",
  "template": {
   "repository": "https://github.com/SovereignWebsite/Site__Template__Health-Check",
-  "commit": "7d249d9c0fc5b59859d7bfe0904ee66b245bbeaf"
+  "commit": "8646e94be1c3faea5c50d507af561b8ad14463be"
  },
  "excluded": [
   {
@@ -507,8 +507,8 @@
    "how": "copied"
   },
   "js/store.mjs": {
-   "template": "d8f8afcc063a1358447feb2099322ccaa377bcd5f578dcaea49c2ef471337ed5",
-   "written": "d8f8afcc063a1358447feb2099322ccaa377bcd5f578dcaea49c2ef471337ed5",
+   "template": "529b8a6fdd3dc8f35d03509190142bd7f2ee33ed225f944e881b5b47b5aeed25",
+   "written": "529b8a6fdd3dc8f35d03509190142bd7f2ee33ed225f944e881b5b47b5aeed25",
    "how": "copied"
   },
   "js/synthetic.mjs": {
@@ -522,8 +522,8 @@
    "how": "copied"
   },
   "js/verify-release.mjs": {
-   "template": "b2ff0ee6ffdc146802ae1195d7ca842887895d6500939cb3fec2699e7d8d25d9",
-   "written": "b2ff0ee6ffdc146802ae1195d7ca842887895d6500939cb3fec2699e7d8d25d9",
+   "template": "f0bb98870753686000b94c55406cdcf9fcd09d99fe199e8874d9abb1c40300de",
+   "written": "f0bb98870753686000b94c55406cdcf9fcd09d99fe199e8874d9abb1c40300de",
    "how": "copied"
   },
   "js/visit-body.mjs": {
@@ -561,64 +561,64 @@
    "written": "2ee8d98b8743c5d43f2828c3691b67b784c5fb6f0dd4ece426e4820a730a639f",
    "how": "overlay"
   },
-  "vendor/g17/v0.7.0/README.md": {
-   "template": "a90f881946fac8b3838e0ec6d145d9b226b8dee75b10adf10792053039faac67",
-   "written": "a90f881946fac8b3838e0ec6d145d9b226b8dee75b10adf10792053039faac67",
+  "vendor/g17/v0.8.0/README.md": {
+   "template": "043efa7786d2622437637a9632daa0f2b166a20b91a6659b0e4f28c2bde49e45",
+   "written": "043efa7786d2622437637a9632daa0f2b166a20b91a6659b0e4f28c2bde49e45",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/appdata.mjs": {
+  "vendor/g17/v0.8.0/appdata.mjs": {
    "template": "39efcb4cd0aa03add38d8286060cba4578fd5cc29e3ebb45ae3af68c7316090a",
    "written": "39efcb4cd0aa03add38d8286060cba4578fd5cc29e3ebb45ae3af68c7316090a",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/errors.mjs": {
-   "template": "0248f58791671ae17d3bad72caa402b50cf57b4749fa52d65da44817eb74eb51",
-   "written": "0248f58791671ae17d3bad72caa402b50cf57b4749fa52d65da44817eb74eb51",
+  "vendor/g17/v0.8.0/errors.mjs": {
+   "template": "d3bb0299a8c09cc27235ba64e4642d949cb6795c3c714b580d6bc92844db117a",
+   "written": "d3bb0299a8c09cc27235ba64e4642d949cb6795c3c714b580d6bc92844db117a",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/gmail.mjs": {
+  "vendor/g17/v0.8.0/gmail.mjs": {
    "template": "876b50c9c9f9992179c7ddeec6c674956f24dc73b8e1969c5774296f4f834b52",
    "written": "876b50c9c9f9992179c7ddeec6c674956f24dc73b8e1969c5774296f4f834b52",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/identity.mjs": {
-   "template": "08568aa7a2c8ed11251a4f4beb1c70b959bc204faedef38026ea91bbbab700d6",
-   "written": "08568aa7a2c8ed11251a4f4beb1c70b959bc204faedef38026ea91bbbab700d6",
+  "vendor/g17/v0.8.0/identity.mjs": {
+   "template": "1d077f84035368bdc2a3f65c35bd063736b87ec04bd693899e238dc0b8b3e926",
+   "written": "1d077f84035368bdc2a3f65c35bd063736b87ec04bd693899e238dc0b8b3e926",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/index.mjs": {
-   "template": "69230263544b51ca5e0d0a69a82c56f8161c359290a9b9e696de3191db64d6b7",
-   "written": "69230263544b51ca5e0d0a69a82c56f8161c359290a9b9e696de3191db64d6b7",
+  "vendor/g17/v0.8.0/index.mjs": {
+   "template": "8e1f50d4e8494646e43d9711b49cd3e215af3b423133afd62c24c691b51b15d1",
+   "written": "8e1f50d4e8494646e43d9711b49cd3e215af3b423133afd62c24c691b51b15d1",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/keystore.mjs": {
+  "vendor/g17/v0.8.0/keystore.mjs": {
    "template": "a6e2c43dade94cde69ba3db67b97ecd748ed0973e59bbd4b7f3dbb800f7a61a0",
    "written": "a6e2c43dade94cde69ba3db67b97ecd748ed0973e59bbd4b7f3dbb800f7a61a0",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/manifest.json": {
-   "template": "73068da2355a8d8003c0af7fe52f6eb15d0000b595734f079cf64588dc2dfc22",
-   "written": "73068da2355a8d8003c0af7fe52f6eb15d0000b595734f079cf64588dc2dfc22",
+  "vendor/g17/v0.8.0/manifest.json": {
+   "template": "1967dc0d49158cee770fc59c6717f3b987290550f7ad5fcea368074d631ca90a",
+   "written": "1967dc0d49158cee770fc59c6717f3b987290550f7ad5fcea368074d631ca90a",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/notes/release.md": {
-   "template": "1e6100251fd6603d94c2eee032fe2b4b340c3370bf73ccec280f8362386fc8d4",
-   "written": "1e6100251fd6603d94c2eee032fe2b4b340c3370bf73ccec280f8362386fc8d4",
+  "vendor/g17/v0.8.0/notes/release.md": {
+   "template": "fbd3cc9fa61d9e2130a73569340032a4ffdb09a2c3abbe496bdc3f8eab33dae3",
+   "written": "fbd3cc9fa61d9e2130a73569340032a4ffdb09a2c3abbe496bdc3f8eab33dae3",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/notes/security.md": {
-   "template": "5c7cd80c0df635ef63dbe58856a56035dd7d7521cc99fcc18a66fd2bdc7f7a21",
-   "written": "5c7cd80c0df635ef63dbe58856a56035dd7d7521cc99fcc18a66fd2bdc7f7a21",
+  "vendor/g17/v0.8.0/notes/security.md": {
+   "template": "9b1ab1fc2cb7c490ac8bf69dd88b2dd7c6727018246b3befadab3bb3355325d4",
+   "written": "9b1ab1fc2cb7c490ac8bf69dd88b2dd7c6727018246b3befadab3bb3355325d4",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/sheets.mjs": {
+  "vendor/g17/v0.8.0/sheets.mjs": {
    "template": "1e57d662e4f2f552ae0c3284ddfc6c181a1ac5de28a6f5d106ede583357ec27f",
    "written": "1e57d662e4f2f552ae0c3284ddfc6c181a1ac5de28a6f5d106ede583357ec27f",
    "how": "copied"
   },
-  "vendor/g17/v0.7.0/token.mjs": {
-   "template": "017f5d9b06793a3780a6161c07f85ca8db7226c509ca80b9c6ddb6e4dd3d2fd0",
-   "written": "017f5d9b06793a3780a6161c07f85ca8db7226c509ca80b9c6ddb6e4dd3d2fd0",
+  "vendor/g17/v0.8.0/token.mjs": {
+   "template": "6bf68272738e238d52e022595796f9646d64a8672e8f968c9d49dfedebb0156d",
+   "written": "6bf68272738e238d52e022595796f9646d64a8672e8f968c9d49dfedebb0156d",
    "how": "copied"
   },
   "visit/index.html": {
