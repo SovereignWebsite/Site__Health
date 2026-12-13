@@ -13,3 +13,6 @@
 .google-login.start::before { content:none }
 .cta p a { color:#fff; text-decoration:underline; text-underline-offset:.2em }
 .site-foot > .health-credit { width:min(75rem,100% - 2rem); margin-inline:auto; padding-bottom:1rem }
+/* This repository's own seed pages (start, agents, admin, policy): the family bar sits above their top-right
+   Sovereign Website pop-up, so the pop-up moves down below the bar. */
+.health-sites ~ .family-credit { --family-top:4rem }

@@ -77,3 +77,12 @@ test('no Google client id while any synced script still names the template domai
     assert.match(config, /storePrefix: 'health'/);
   }
 });
+
+test("this repository's own seed pages carry the family bar and footer", () => {
+  for (const p of ['start', 'agents', 'admin', 'policy']) {
+    const s = readFileSync(`site/${p}/index.html`, 'utf8');
+    assert.match(s, /<nav class="health-sites" aria-label="Health family">/, p);
+    assert.match(s, /Technology by <a href="https:\/\/riskmandate\.ai\/">RiskMandate<\/a>/, p);
+    assert.match(s, /\/assets\/health-site\.css/, p);
+  }
+});
