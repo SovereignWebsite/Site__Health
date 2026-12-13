@@ -3,5 +3,15 @@
   "title": "Privacy: Health",
   "description": "What this site stores and where: in your own browser or your own Google Drive, never on our servers. How to delete it.",
   "main": "privacy.html"
+ },
+ "index.html": {
+  "title": "Health | Record how you are, and see it change over time",
+  "description": "A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.",
+  "main": "home.html"
+ },
+ "how-it-works/index.html": {
+  "title": "How it works: Health",
+  "description": "Check in, compare your check-ups, and keep your record in your own Google Drive.",
+  "main": "how-it-works.html"
  }
 }

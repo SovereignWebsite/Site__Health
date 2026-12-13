@@ -35,7 +35,19 @@ const EXCLUDE = [
   { path: 'assets/doctor.css', why: 'phase one: used only by the doctor view' },
   { path: 'articles/', why: 'doctor and sharing material (Dinis, 13 Dec 2026 ~19:11Z: tight site, no doctor article or presentation)' },
   { path: 'presentations/', why: 'doctor and sharing material (Dinis, 13 Dec 2026 ~19:11Z)' },
+  // Tight go-to-market site, capture first (Dinis ~19:11Z; trim agreed by cl-1.health.conductor 19:13Z).
+  { path: 'demo/', why: 'tight site: the encryption demo is a template exercise' },
+  { path: 'js/demo-page.mjs', why: 'tight site: used only by demo/' },
+  { path: 'check/', why: 'tight site: the original check is a template exercise' },
+  { path: 'js/check-page.mjs', why: 'tight site: used only by check/' },
+  { path: 'assets/check-workspace.css', why: 'tight site: used only by check/' },
+  { path: 'admin/digital-me/', why: 'tight site: an administrator tool' },
+  { path: 'js/admin-mapping.mjs', why: 'tight site: used only by admin/digital-me/' },
+  { path: 'assets/admin-mapping.css', why: 'tight site: used only by admin/digital-me/' },
+  { path: 'terms/', why: 'says test data only; no live terms until Dinis gives their substance' },
 ];
+// Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
+const GONE = 'doctor|admin\\/agents|admin\\/digital-me|articles|presentations|demo|check|terms';
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -64,7 +76,10 @@ const topBar = partial('top-bar.html');
 const credit = partial('footer-credit.html');
 const footAbout = partial('foot-about.html');
 const notice = partial('notice-line.html');
+const mastNav = partial('masthead-nav.html');
 const style = '<link rel="stylesheet" href="/assets/health-site.css">';
+const pages = JSON.parse(read(join(overlay, 'pages.json')));
+const overlaid = new Set(Object.keys(pages));
 
 function transform(html, path) {
   let s = html.split(DOMAIN_FROM).join(DOMAIN_TO);
@@ -77,7 +92,14 @@ function transform(html, path) {
   if (mast) {
     s = s.replace(/<\/head>/, `${style}\n</head>`).replace(/<header class="mast">/, `${topBar}\n<header class="mast">`);
     s = s.replace('<p class="notice-line">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>', notice);
+    s = s.replace('<p class="footnote">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>',
+      notice.replace('class="notice-line"', 'class="footnote"'));
     s = s.replace(/<nav aria-labelledby="foot-about">[\s\S]*?<\/nav>/, footAbout);
+    // No simulated credit meter in a live site's masthead (meter.mjs does nothing without #hc-credit).
+    s = s.replace(/\s*<div id="hc-credit"[^>]*><\/div>/, '');
+    // The masthead's own links: the capture journey and Privacy (designs only in the footer, until Dinis answers).
+    const here = '/' + path.replace(/index\.html$/, '');
+    s = s.replace(/<nav aria-label="Health check">[\s\S]*?<\/nav>/, mastNav.replace(`href="${here}"`, `href="${here}" aria-current="page"`));
     s = s.replace(/<a href="https:\/\/github\.com\/SovereignWebsite\/Site__Template__Health-Check">Source code<\/a>/g,
       '<a href="https://github.com/SovereignWebsite/Site__Health">Source code</a>');
     // The credit goes inside the page's last footer (one contentinfo landmark), or in a new one if it has none.
@@ -86,12 +108,16 @@ function transform(html, path) {
   }
   // Phase one has no sharing (config.sharing false), so the rehearsal's banner names only Drive.
   s = s.replace('<span>Drive and the test doctor’s view are simulated. Reloading clears the visit.</span>', '<span>Drive is simulated. Reloading clears the visit.</span>');
-  // Footer list items for the articles and presentations this site leaves out.
-  s = s.replace(/<li><a href="(?:\.\.\/)*(?:articles|presentations)\/">[^<]*<\/a><\/li>/g, '');
-  // Links to pages this site leaves out.
-  const gone = /<a [^>]*href="(?:\.\.\/)*(?:doctor|admin\/agents|articles|presentations)\/[^"]*"[^>]*>/g;
-  if (gone.test(s)) throw Error(`${path}: a link to a page left out; add a rule to overlay/README.md and here`);
+  // List items and footer links for pages this site leaves out.
+  s = s.replace(new RegExp(`<li><a href="(?:\\.\\.\\/|\\/)*(?:${GONE})\\/[^"]*">[^<]*<\\/a><\\/li>`, 'g'), '');
+  s = s.replace(/<footer>([\s\S]*?)<\/footer>/g, (m) => m.replace(new RegExp(`<a href="(?:\\.\\.\\/)*(?:${GONE})\\/[^"]*">[^<]*<\\/a>`, 'g'), ''));
+  // Links to pages this site leaves out fail the sync (checked after the overlay for overlaid pages).
+  if (!overlaid.has(path)) refuseGone(s, path);
   return s;
+}
+function refuseGone(s, path) {
+  const gone = new RegExp(`<a [^>]*href="(?:\\.\\.\\/|\\/)*(?:${GONE})\\/[^"]*"[^>]*>`);
+  if (gone.test(s)) throw Error(`${path}: a link to a page left out; add a rule to overlay/README.md and here`);
 }
 
 for (const p of walk(from)) {
@@ -118,7 +144,7 @@ for (const p of walk(join(overlay, 'files'))) {
   files[p] = { template: files[p]?.template ?? null, written: sha(buf), how: 'overlay' };
   counts.overlay++;
 }
-const pages = JSON.parse(read(join(overlay, 'pages.json')));
+
 for (const [p, page] of Object.entries(pages)) {
   if (!files[p]) throw Error(`${p}: overlay page has no template shell`);
   let s = read(join(site, p));
@@ -130,6 +156,7 @@ for (const [p, page] of Object.entries(pages)) {
     .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, `$1${esc(page.title)}"`)
     .replace(/(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")[^"]*"/g, `$1${esc(page.description)}"`);
   if (s === before || !s.includes(main)) throw Error(`${p}: overlay page did not apply`);
+  refuseGone(s, p);
   writeFileSync(join(site, p), s);
   files[p] = { ...files[p], written: sha(Buffer.from(s)), how: 'overlay' };
   counts.overlay++;

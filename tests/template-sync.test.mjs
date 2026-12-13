@@ -44,6 +44,7 @@ test('the overlay applied: config, domain, credit', () => {
     if (/<header class="mast">/.test(s)) {
       assert.match(s, /Technology by <a href="https:\/\/riskmandate\.ai\/">RiskMandate<\/a>/, p);
       assert.match(s, /aria-current="page">Health</, p);
+      assert.doesNotMatch(s, /Please enter test data only/, p);
       assert.match(s, /OmKneeHealth/, p);
       assert.match(s, /<nav class="health-sites"/, p);
       assert.equal((s.match(/<footer\b/g) || []).length, 1, `${p}: one footer`);

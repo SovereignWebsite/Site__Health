@@ -60,19 +60,45 @@
   {
    "path": "presentations/",
    "why": "doctor and sharing material (Dinis, 13 Dec 2026 ~19:11Z)"
+  },
+  {
+   "path": "demo/",
+   "why": "tight site: the encryption demo is a template exercise"
+  },
+  {
+   "path": "js/demo-page.mjs",
+   "why": "tight site: used only by demo/"
+  },
+  {
+   "path": "check/",
+   "why": "tight site: the original check is a template exercise"
+  },
+  {
+   "path": "js/check-page.mjs",
+   "why": "tight site: used only by check/"
+  },
+  {
+   "path": "assets/check-workspace.css",
+   "why": "tight site: used only by check/"
+  },
+  {
+   "path": "admin/digital-me/",
+   "why": "tight site: an administrator tool"
+  },
+  {
+   "path": "js/admin-mapping.mjs",
+   "why": "tight site: used only by admin/digital-me/"
+  },
+  {
+   "path": "assets/admin-mapping.css",
+   "why": "tight site: used only by admin/digital-me/"
+  },
+  {
+   "path": "terms/",
+   "why": "says test data only; no live terms until Dinis gives their substance"
   }
  ],
  "files": {
-  "admin/digital-me/index.html": {
-   "template": "0b80d03ec7125ab594e69eca159be75d6dd9aaecd32a4428bb7c31e05b940a74",
-   "written": "c69705c4c1fffb0640f5d6e2c6f2195c815d284160ba54c932e3ee4462f37c24",
-   "how": "transformed"
-  },
-  "assets/admin-mapping.css": {
-   "template": "094f9bf6a5b714642e85e76e12c3b8748a1515cdf52527b10306227527403cca",
-   "written": "094f9bf6a5b714642e85e76e12c3b8748a1515cdf52527b10306227527403cca",
-   "how": "copied"
-  },
   "assets/agents.css": {
    "template": "fa51eba8213542d00e8aa363bf9d9fc6837e48bdead541d2e17e7cf856b07cf9",
    "written": "fa51eba8213542d00e8aa363bf9d9fc6837e48bdead541d2e17e7cf856b07cf9",
@@ -81,11 +107,6 @@
   "assets/changes.css": {
    "template": "1af7a267591710a179d29fe8dbd29d439648a3cfbe7879379606228849f04c37",
    "written": "1af7a267591710a179d29fe8dbd29d439648a3cfbe7879379606228849f04c37",
-   "how": "copied"
-  },
-  "assets/check-workspace.css": {
-   "template": "c89d1e4e4748affa1448692f65fe165bbd47c27c2f47998e3b26de268707bff1",
-   "written": "c89d1e4e4748affa1448692f65fe165bbd47c27c2f47998e3b26de268707bff1",
    "how": "copied"
   },
   "assets/digital-me-THIRD-PARTY.txt": {
@@ -145,12 +166,7 @@
   },
   "changes/index.html": {
    "template": "910b535321c991ffd1cbeb83f92767fc92c0a7ff854c19e817cd18981098fda1",
-   "written": "700e45bbac853a7f9f845466847cf2b7650bb885df7a4bf472546643de7ea9f6",
-   "how": "transformed"
-  },
-  "check/index.html": {
-   "template": "376673127b413cad16572661003a39c2ce4a7b6d8f7c046c4154312b6eff2c60",
-   "written": "8bcfc9395dba0536e4aa9ca7daf5d8b8cb1dd0512c63345b9c178958bf0d6e9b",
+   "written": "646cf18221e4e2ba262dc85f463f40fcfa76847993a667b61a7c134d2696be63",
    "how": "transformed"
   },
   "data/body-map.json": {
@@ -167,11 +183,6 @@
    "template": "1c1a87fa8d104f5044e9dd99c776f7a31774288dacc523235ea58636be4b21b8",
    "written": "1c1a87fa8d104f5044e9dd99c776f7a31774288dacc523235ea58636be4b21b8",
    "how": "copied"
-  },
-  "demo/index.html": {
-   "template": "3d9704b913b83d454482818405fc266a5450553ddc9f74e36daf1745b24b2a8c",
-   "written": "bc8121fa1285964f18ac9aef6733d501ce9e69b57a01f2e16736af20952e138d",
-   "how": "transformed"
   },
   "designs/feedback/envelope.mjs": {
    "template": "e08fcf9476d00dc053adf73577a3fb76f6cf7158b32d63d72032d6393af8762d",
@@ -195,7 +206,7 @@
   },
   "designs/index.html": {
    "template": "9a465ebeff9bc0e0402b9000ac1f404a9416914bba87725b04378b6e41e26418",
-   "written": "334869af2c78cac6a3d9ba1cf64c0baaf7b2cd0c4f89478da6d20d18e04197e7",
+   "written": "3e80d6209bbdae3cb95cdef5a1fe235f076438c4e21286cd0b103ec16a94b9d7",
    "how": "transformed"
   },
   "designs/lab/base.css": {
@@ -295,27 +306,22 @@
   },
   "google/index.html": {
    "template": "af80c4f285e290c6abb01cfe253459adc99ac50e8ea7c2f9e081125d5da1ec1f",
-   "written": "216314be7fda1382e828b6dfe14556f17dedc1ea6ad59cae2c4ae0815059cc09",
+   "written": "30c0c296141042b0177587d3ac532fec4d1fac193519454db961c45f697e56df",
    "how": "transformed"
   },
   "how-it-works/index.html": {
    "template": "1a48066e4ab22c2fde4f2bd57c1e0a18e70d437dc5f1928d78fc2891c421ffd5",
-   "written": "73eab902df23585e0158cce1d6d34319c09628f72dffe5ee2c587323992e90c9",
-   "how": "transformed"
+   "written": "81e0fb5af5869090af5d9963d461659ecb5297efe83312c3025376b345a91e22",
+   "how": "overlay"
   },
   "index.html": {
    "template": "1d2c51aa014b0f28367b3d58c96c831db9bcf388f176de0c9ea7992c13a5e9c9",
-   "written": "4cb6cab2bad5b9d321ad2c03c0053e6c345ae8cf0fa0cd6bfdf1980eb3c27cb7",
-   "how": "transformed"
+   "written": "b37c44226c550c3cf9f5ab648ce07761c52dbb0236220ba5fe98c9b83c161728",
+   "how": "overlay"
   },
   "js/adaptive.mjs": {
    "template": "ad08852c1aca0b830eb18dc642c38db15aa5872f1197c788d90d7d8309c1309f",
    "written": "ad08852c1aca0b830eb18dc642c38db15aa5872f1197c788d90d7d8309c1309f",
-   "how": "copied"
-  },
-  "js/admin-mapping.mjs": {
-   "template": "df2a11dbd423d5a8a2d91be9dc2cc889e6e24e3f927318ed76a262828dc99671",
-   "written": "df2a11dbd423d5a8a2d91be9dc2cc889e6e24e3f927318ed76a262828dc99671",
    "how": "copied"
   },
   "js/body-figure.mjs": {
@@ -333,11 +339,6 @@
    "written": "335645769f97e3cc266ca6e7f16526c293d9eed16362247bde5adf9bb73ed56e",
    "how": "copied"
   },
-  "js/check-page.mjs": {
-   "template": "d61c05e4b6825b4afe18e01b6edc7bf0c34aef5b2b5b63b9e6344c42b766e44a",
-   "written": "d61c05e4b6825b4afe18e01b6edc7bf0c34aef5b2b5b63b9e6344c42b766e44a",
-   "how": "copied"
-  },
   "js/config.js": {
    "template": "3b43ab4eedf934edb72c23e5dea03eaaa93e8ab8895c3768ebe81c1f42135beb",
    "written": "048d555cbbd63f0a5c8e9674c0f5eebc7470e6f6e924ea01535eae96e5093364",
@@ -351,11 +352,6 @@
   "js/dashboard.mjs": {
    "template": "58bbe787e979c232aec94f33daeecf49a293da2dd7b747a64bd9e76dd2bb1ee6",
    "written": "58bbe787e979c232aec94f33daeecf49a293da2dd7b747a64bd9e76dd2bb1ee6",
-   "how": "copied"
-  },
-  "js/demo-page.mjs": {
-   "template": "9579e071cdf298aed20f7243f500ebe3f65b9274631d36f90b1d78b4ffb07712",
-   "written": "9579e071cdf298aed20f7243f500ebe3f65b9274631d36f90b1d78b4ffb07712",
    "how": "copied"
   },
   "js/device.mjs": {
@@ -550,13 +546,8 @@
   },
   "privacy/index.html": {
    "template": "ee9eeeab954302b66a28595875a24afda1aa33c4e77628607afc0fbc1c4fce6c",
-   "written": "ed854aa6b40a141b00d92e6e9bef826e96eaa29b4b3a8c86904fd260ae4c6bb2",
+   "written": "e5301bb4b16f5d51cc9e000ea23e998d7ca6e08c15088800d6fb46636c0ce958",
    "how": "overlay"
-  },
-  "terms/index.html": {
-   "template": "39da3aeeee696409fccfbef4af774460dc81f361cda84b93bbdcc6234337be53",
-   "written": "52b450a533459818453c7a368f537327f4f507f7c73511c389d2492ecfe434c5",
-   "how": "transformed"
   },
   "vendor/g17/v0.7.0/README.md": {
    "template": "a90f881946fac8b3838e0ec6d145d9b226b8dee75b10adf10792053039faac67",
@@ -620,12 +611,12 @@
   },
   "visit/index.html": {
    "template": "b3c9736de5e9b254c395cec882fbb514215b63622cf93cbd2eab8c461fd12b87",
-   "written": "1e3b9a6a7e5f9a70806afb5711b1d4d07c95fd222fe2fb90f799ea941f1fffcf",
+   "written": "23db056b6301bf646464fd9f87d85d363bdf4217c4e441af86ff89d83f9f5757",
    "how": "transformed"
   },
   "assets/health-site.css": {
    "template": null,
-   "written": "fe74eda549658ac86ad7293fdd9bf4d13fe0ee91d5d97938818a00290dc7344f",
+   "written": "5d4df8c9ba56376799c05e98bc9f0ab3875e49f2012744f75711b3b9c135f90a",
    "how": "overlay"
   }
  }

@@ -8,3 +8,8 @@
 .health-credit a { color:#006956 }
 .health-foot { width:min(75rem,100% - 2rem); margin:2rem auto 1.5rem }
 @media print { .health-sites { display:none } }
+/* Home page (overlay pages/home.html): the start button reuses the template's button without its Google "G" badge;
+   links in the dark call-to-action band are white. */
+.google-login.start::before { content:none }
+.cta p a { color:#fff; text-decoration:underline; text-underline-offset:.2em }
+.site-foot > .health-credit { width:min(75rem,100% - 2rem); margin-inline:auto; padding-bottom:1rem }
