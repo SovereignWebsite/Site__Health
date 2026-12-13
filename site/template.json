@@ -323,12 +323,12 @@
   },
   "how-it-works/index.html": {
    "template": "1a48066e4ab22c2fde4f2bd57c1e0a18e70d437dc5f1928d78fc2891c421ffd5",
-   "written": "81e0fb5af5869090af5d9963d461659ecb5297efe83312c3025376b345a91e22",
+   "written": "46dc7cb2da6565dee4c87c0726bc14cfcb990cb1d981c30a5c4c6231644e4781",
    "how": "overlay"
   },
   "index.html": {
    "template": "1d2c51aa014b0f28367b3d58c96c831db9bcf388f176de0c9ea7992c13a5e9c9",
-   "written": "b37c44226c550c3cf9f5ab648ce07761c52dbb0236220ba5fe98c9b83c161728",
+   "written": "b97d1ac80eb69ae0283260e8e6be451aedebf826ffd3d9aad42cb371d9c6f02d",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -353,7 +353,7 @@
   },
   "js/config.js": {
    "template": "3b43ab4eedf934edb72c23e5dea03eaaa93e8ab8895c3768ebe81c1f42135beb",
-   "written": "9e901d9202c774f79fb403b7adbad970c49eb045896babfe833062b9efafc927",
+   "written": "f962dddf0b8ab6c3f879b8be7a6ec18996c7112704bac42837c0262568782915",
    "how": "overlay"
   },
   "js/crypto.mjs": {
@@ -558,7 +558,7 @@
   },
   "privacy/index.html": {
    "template": "ee9eeeab954302b66a28595875a24afda1aa33c4e77628607afc0fbc1c4fce6c",
-   "written": "e5301bb4b16f5d51cc9e000ea23e998d7ca6e08c15088800d6fb46636c0ce958",
+   "written": "08c745a54d5b54371194ef249cb4aa09177792af072a1319ee61511cd84b1831",
    "how": "overlay"
   },
   "vendor/g17/v0.7.0/README.md": {
