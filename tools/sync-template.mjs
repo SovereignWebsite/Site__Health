@@ -44,10 +44,13 @@ const EXCLUDE = [
   { path: 'admin/digital-me/', why: 'tight site: an administrator tool' },
   { path: 'js/admin-mapping.mjs', why: 'tight site: used only by admin/digital-me/' },
   { path: 'assets/admin-mapping.css', why: 'tight site: used only by admin/digital-me/' },
+  { path: 'admin/questions/', why: 'tight site: an administrator tool (test data only)' },
+  { path: 'js/admin-questions.mjs', why: 'tight site: used only by admin/questions/' },
+  { path: 'assets/admin-questions.css', why: 'tight site: used only by admin/questions/' },
   { path: 'terms/', why: 'says test data only; no live terms until Dinis gives their substance' },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
-const GONE = 'doctor|admin\\/agents|admin\\/digital-me|articles|presentations|demo|check|terms';
+const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|articles|presentations|demo|check|terms';
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -148,14 +151,14 @@ for (const p of walk(join(overlay, 'files'))) {
 for (const [p, page] of Object.entries(pages)) {
   if (!files[p]) throw Error(`${p}: overlay page has no template shell`);
   let s = read(join(site, p));
-  const main = read(join(overlay, 'pages', page.main)).trimEnd();
+  const main = page.main ? read(join(overlay, 'pages', page.main)).trimEnd() : null;
   const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const before = s;
-  s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, main)
-    .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
+  if (main) s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, main);
+  s = s.replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, `$1${esc(page.title)}"`)
     .replace(/(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")[^"]*"/g, `$1${esc(page.description)}"`);
-  if (s === before || !s.includes(main)) throw Error(`${p}: overlay page did not apply`);
+  if (s === before || (main && !s.includes(main))) throw Error(`${p}: overlay page did not apply`);
   refuseGone(s, p);
   writeFileSync(join(site, p), s);
   files[p] = { ...files[p], written: sha(Buffer.from(s)), how: 'overlay' };

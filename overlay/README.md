@@ -5,7 +5,7 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 ## Left out (tools/sync-template.mjs, EXCLUDE)
 - This repository's own: CNAME, keys/, llms.txt, data/agents.json, and the seeded admin/index.html, agents/, policy/, start/.
 - admin/agents/ (the template's own development activity).
-- Tight go-to-market site (Dinis ~19:11Z): articles/, presentations/ (doctor and sharing material), demo/, check/, admin/digital-me/ and their scripts and styles, terms/ (test-data terms; no live terms until Dinis gives their substance).
+- Tight go-to-market site (Dinis ~19:11Z): articles/, presentations/ (doctor and sharing material), demo/, check/, admin/digital-me/, admin/questions/ and their scripts and styles, terms/ (test-data terms; no live terms until Dinis gives their substance).
 - Phase one, no sharing with a doctor: doctor/, js/doctor-page.mjs, assets/doctor.css. The visit page's simulated sharing step is inside the template's visit.mjs; turning it off needs a template option (asked).
 
 ## Rewritten in every copied page (transform)
@@ -18,4 +18,4 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 ## Replaced (files/ and pages/)
 - files/js/config.js: this site's domain, client id (empty until Dinis creates it), titles and store prefix "health".
 - files/assets/health-site.css: the top bar and credit.
-- pages.json and pages/: the main content, title and description of the home page (capture first), how-it-works (check in, compare, keep it in your Drive) and the privacy page, inside the template's own page shells.
+- pages.json and pages/: the main content, title and description of the home page (capture first), how-it-works (check in, compare, keep it in your Drive) and the privacy page, inside the template's own page shells; the visit and Google pages' titles and descriptions only (no main section).

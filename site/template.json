@@ -2,7 +2,7 @@
  "about": "This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.",
  "template": {
   "repository": "https://github.com/SovereignWebsite/Site__Template__Health-Check",
-  "commit": "c3697185967be94db7b7c7c0d4cb4a89970ac1b0"
+  "commit": "53bd0dd60ef4e3a57cea10c9ddb48ec8a3ec146b"
  },
  "excluded": [
   {
@@ -92,6 +92,18 @@
   {
    "path": "assets/admin-mapping.css",
    "why": "tight site: used only by admin/digital-me/"
+  },
+  {
+   "path": "admin/questions/",
+   "why": "tight site: an administrator tool (test data only)"
+  },
+  {
+   "path": "js/admin-questions.mjs",
+   "why": "tight site: used only by admin/questions/"
+  },
+  {
+   "path": "assets/admin-questions.css",
+   "why": "tight site: used only by admin/questions/"
   },
   {
    "path": "terms/",
@@ -306,8 +318,8 @@
   },
   "google/index.html": {
    "template": "af80c4f285e290c6abb01cfe253459adc99ac50e8ea7c2f9e081125d5da1ec1f",
-   "written": "30c0c296141042b0177587d3ac532fec4d1fac193519454db961c45f697e56df",
-   "how": "transformed"
+   "written": "fd40e033f60d84561c9c39540d07cad7fac07b67e0ab4e054c3095a046095dd8",
+   "how": "overlay"
   },
   "how-it-works/index.html": {
    "template": "1a48066e4ab22c2fde4f2bd57c1e0a18e70d437dc5f1928d78fc2891c421ffd5",
@@ -520,8 +532,8 @@
    "how": "copied"
   },
   "js/visit-config.mjs": {
-   "template": "7ca05b0271bcc82578ca3ac70f6abdbc99fb469005d004d17ef38dc6c8e31981",
-   "written": "7ca05b0271bcc82578ca3ac70f6abdbc99fb469005d004d17ef38dc6c8e31981",
+   "template": "0ef27a98d5bdc73430fbe10f85716cf03d6caec90403e8ba04647e4cd2ae9d6c",
+   "written": "0ef27a98d5bdc73430fbe10f85716cf03d6caec90403e8ba04647e4cd2ae9d6c",
    "how": "copied"
   },
   "js/visit-layout.mjs": {
@@ -540,8 +552,8 @@
    "how": "copied"
   },
   "js/visit.mjs": {
-   "template": "a0579c90d00cd8f839606410beb7209820dc26ca4b8e5f75d548da3165b2d355",
-   "written": "a0579c90d00cd8f839606410beb7209820dc26ca4b8e5f75d548da3165b2d355",
+   "template": "a6229c915e00bc35a5fa2e5fd8bbd89511cac271b7487c0622a08bd93808f174",
+   "written": "a6229c915e00bc35a5fa2e5fd8bbd89511cac271b7487c0622a08bd93808f174",
    "how": "copied"
   },
   "privacy/index.html": {
@@ -611,8 +623,8 @@
   },
   "visit/index.html": {
    "template": "b3c9736de5e9b254c395cec882fbb514215b63622cf93cbd2eab8c461fd12b87",
-   "written": "23db056b6301bf646464fd9f87d85d363bdf4217c4e441af86ff89d83f9f5757",
-   "how": "transformed"
+   "written": "7976d550d8a997a74e5b6695a7230941bd2034511352bc9132c5c2e87c8535da",
+   "how": "overlay"
   },
   "assets/health-site.css": {
    "template": null,

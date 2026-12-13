@@ -13,5 +13,13 @@
   "title": "How it works: Health",
   "description": "Check in, compare your check-ups, and keep your record in your own Google Drive.",
   "main": "how-it-works.html"
+ },
+ "visit/index.html": {
+  "title": "Check-up: Health",
+  "description": "Answer a short check-up, compare it with earlier ones, and keep your record in your own browser or Google Drive."
+ },
+ "google/index.html": {
+  "title": "Sign in: Health",
+  "description": "Sign in with Google to keep your check-ups in your own Google Drive, encrypted in your browser first."
  }
 }
