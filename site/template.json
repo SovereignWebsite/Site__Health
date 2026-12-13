@@ -2,7 +2,7 @@
  "about": "This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.",
  "template": {
   "repository": "https://github.com/SovereignWebsite/Site__Template__Health-Check",
-  "commit": "53bd0dd60ef4e3a57cea10c9ddb48ec8a3ec146b"
+  "commit": "7d249d9c0fc5b59859d7bfe0904ee66b245bbeaf"
  },
  "excluded": [
   {
@@ -178,7 +178,7 @@
   },
   "changes/index.html": {
    "template": "910b535321c991ffd1cbeb83f92767fc92c0a7ff854c19e817cd18981098fda1",
-   "written": "646cf18221e4e2ba262dc85f463f40fcfa76847993a667b61a7c134d2696be63",
+   "written": "d03e2c986f19465e8d7c37ebb9f2ecea493ca8e4164b3977a4ef2e4d0837a0a6",
    "how": "transformed"
   },
   "data/body-map.json": {
@@ -218,7 +218,7 @@
   },
   "designs/index.html": {
    "template": "9a465ebeff9bc0e0402b9000ac1f404a9416914bba87725b04378b6e41e26418",
-   "written": "3e80d6209bbdae3cb95cdef5a1fe235f076438c4e21286cd0b103ec16a94b9d7",
+   "written": "f1f57f835ab2b0e096012070455832f891e32a057328f7aced744f6557911418",
    "how": "transformed"
   },
   "designs/lab/base.css": {
@@ -318,17 +318,17 @@
   },
   "google/index.html": {
    "template": "af80c4f285e290c6abb01cfe253459adc99ac50e8ea7c2f9e081125d5da1ec1f",
-   "written": "fd40e033f60d84561c9c39540d07cad7fac07b67e0ab4e054c3095a046095dd8",
+   "written": "c2da8e96e070bea20593a21a9582701fcbd4753dccbe970ab9e0d49fef2428c7",
    "how": "overlay"
   },
   "how-it-works/index.html": {
    "template": "1a48066e4ab22c2fde4f2bd57c1e0a18e70d437dc5f1928d78fc2891c421ffd5",
-   "written": "46dc7cb2da6565dee4c87c0726bc14cfcb990cb1d981c30a5c4c6231644e4781",
+   "written": "fd82750cc1f9181f7f574498a19fe4abb0e08a27bfaef41f11b7eb9d768bfdb7",
    "how": "overlay"
   },
   "index.html": {
    "template": "1d2c51aa014b0f28367b3d58c96c831db9bcf388f176de0c9ea7992c13a5e9c9",
-   "written": "b97d1ac80eb69ae0283260e8e6be451aedebf826ffd3d9aad42cb371d9c6f02d",
+   "written": "9b2f80e856f1047e657d3d48a60b1fb99ed7e37b4d817f428077176e8100d498",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -532,8 +532,8 @@
    "how": "copied"
   },
   "js/visit-config.mjs": {
-   "template": "0ef27a98d5bdc73430fbe10f85716cf03d6caec90403e8ba04647e4cd2ae9d6c",
-   "written": "0ef27a98d5bdc73430fbe10f85716cf03d6caec90403e8ba04647e4cd2ae9d6c",
+   "template": "7d415db3e4b56959208fdb2e85d924876357a57e227fc2440e9c9b8a7a0f5e04",
+   "written": "7d415db3e4b56959208fdb2e85d924876357a57e227fc2440e9c9b8a7a0f5e04",
    "how": "copied"
   },
   "js/visit-layout.mjs": {
@@ -552,13 +552,13 @@
    "how": "copied"
   },
   "js/visit.mjs": {
-   "template": "a6229c915e00bc35a5fa2e5fd8bbd89511cac271b7487c0622a08bd93808f174",
-   "written": "a6229c915e00bc35a5fa2e5fd8bbd89511cac271b7487c0622a08bd93808f174",
+   "template": "705e990b33fdccc116d407a755a1e1bb656f6c53be12f1039326ef0588360e2d",
+   "written": "705e990b33fdccc116d407a755a1e1bb656f6c53be12f1039326ef0588360e2d",
    "how": "copied"
   },
   "privacy/index.html": {
    "template": "ee9eeeab954302b66a28595875a24afda1aa33c4e77628607afc0fbc1c4fce6c",
-   "written": "08c745a54d5b54371194ef249cb4aa09177792af072a1319ee61511cd84b1831",
+   "written": "2ee8d98b8743c5d43f2828c3691b67b784c5fb6f0dd4ece426e4820a730a639f",
    "how": "overlay"
   },
   "vendor/g17/v0.7.0/README.md": {
@@ -623,7 +623,7 @@
   },
   "visit/index.html": {
    "template": "b3c9736de5e9b254c395cec882fbb514215b63622cf93cbd2eab8c461fd12b87",
-   "written": "7976d550d8a997a74e5b6695a7230941bd2034511352bc9132c5c2e87c8535da",
+   "written": "5a4e2926897d0102b592dabc43361834b62a1593849fea287ae7988c5ca83035",
    "how": "overlay"
   },
   "assets/health-site.css": {
