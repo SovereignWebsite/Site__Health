@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const manifest = JSON.parse(readFileSync('site/template.json', 'utf8'));
+const walkJs = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walkJs(`${dir}/${e.name}`) : /\.m?js$/.test(e.name) ? [`${dir}/${e.name}`] : []);
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 
 test('the manifest pins one full template commit', () => {
@@ -184,4 +185,51 @@ test('the privacy page names every browser key this site can write', () => {
     const key = (f.name.match(/"([^"]+)"/) || [])[1].split('<')[0];
     assert.ok(privacy.includes(key), `privacy page names ${key} (written by ${by})`);
   }
+});
+
+// The visit timeline (health.timeline.v1) never leaves the browser (cl-1.health.conductor, 14 Dec 2026, review check 2).
+// Only the recorder and its page read it; neither makes a request of its own; the recorder passes each request through
+// unchanged and adds none.
+test('the visit timeline is read only by its recorder and page, and neither sends anything', () => {
+  const code = [...walkJs('site/js'), ...walkJs(`site${manifest.api.path}`)];
+  const touching = code.filter((p) => /health\.timeline|timeline-recorder\.mjs/.test(readFileSync(p, 'utf8'))).map((p) => p.replace(/^site\//, ''));
+  assert.deepEqual(touching.sort(), ['js/timeline-page.mjs', 'js/timeline-recorder.mjs', 'js/visit-page.mjs', 'js/visit.mjs']);
+  assert.match(readFileSync('site/js/visit.mjs', 'utf8'), /^import \{ clearTimeline \} from '\.\/timeline-recorder\.mjs';$/m);
+  assert.match(readFileSync('site/js/visit-page.mjs', 'utf8'), /^import \{ start as startTimeline, mark \} from '\.\/timeline-recorder\.mjs';$/m);
+  const strip = (s) => s.replace(/^\s*\/\/.*$/gm, '');
+  const page = strip(readFileSync('site/js/timeline-page.mjs', 'utf8'));
+  assert.deepEqual([...page.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]), ['./timeline-recorder.mjs']);
+  const recorder = strip(readFileSync('site/js/timeline-recorder.mjs', 'utf8'));
+  assert.doesNotMatch(recorder, /^import /m, 'the recorder imports nothing');
+  for (const [name, s] of [['page', page], ['recorder', recorder]]) {
+    assert.doesNotMatch(s, /sendBeacon|WebSocket|EventSource|new Image|\.src\s*=|postMessage|import\(/, name);
+  }
+  assert.doesNotMatch(page, /fetch\s*\(|XMLHttpRequest/, 'the page makes no request (it only shows the kinds "fetch" and "xhr")');
+});
+
+test('the recorder adds no request and passes each one through unchanged', async () => {
+  const { createRecorder, readTimeline } = await import(new URL('../site/js/timeline-recorder.mjs', import.meta.url));
+  const calls = [];
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const g = {
+    fetch(...args) { calls.push(args); return Promise.resolve(new Response('{}', { status: 200 })); },
+    performance: { now: () => 1, getEntriesByType: () => [] },
+    location: { href: 'https://health.sovereignweb.site/visit/#history', hash: '#history' },
+    setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {}, addEventListener() {},
+  };
+  const rec = createRecorder({ g, storage, id: 1 }).start();
+  const init = { method: 'POST', body: 'fictional' };
+  await g.fetch('https://www.googleapis.com/drive/v3/files/abc123?fields=id', init);
+  await g.fetch('https://sheets.googleapis.com/v4/spreadsheets/xyz');
+  rec.mark('history read', 3);
+  rec.flush();
+  rec.stop();
+  assert.equal(calls.length, 2, 'only the two requests the page made');
+  assert.deepEqual(calls[0], ['https://www.googleapis.com/drive/v3/files/abc123?fields=id', init]);
+  assert.deepEqual(calls[1], ['https://sheets.googleapis.com/v4/spreadsheets/xyz']);
+  const stored = mem.get('health.timeline.v1');
+  assert.ok(stored && readTimeline(storage).length === 1, 'kept in this browser');
+  assert.ok(!calls.flat().some((a) => typeof a === 'string' && a.includes('timeline')), 'the timeline is in no request');
+  assert.doesNotMatch(stored, /fictional|abc123|fields=/, 'no body, id or query kept');
 });
