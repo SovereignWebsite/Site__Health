@@ -178,7 +178,7 @@
   },
   "changes/index.html": {
    "template": "910b535321c991ffd1cbeb83f92767fc92c0a7ff854c19e817cd18981098fda1",
-   "written": "d03e2c986f19465e8d7c37ebb9f2ecea493ca8e4164b3977a4ef2e4d0837a0a6",
+   "written": "4b86811a08f9aa8ed84a4c93750437193bba49f8f6d9a7f3b111ba24b378ea32",
    "how": "transformed"
   },
   "data/body-map.json": {
@@ -218,7 +218,7 @@
   },
   "designs/index.html": {
    "template": "9a465ebeff9bc0e0402b9000ac1f404a9416914bba87725b04378b6e41e26418",
-   "written": "f1f57f835ab2b0e096012070455832f891e32a057328f7aced744f6557911418",
+   "written": "c8b655e531654d37b2ddc39618225fc182933768f154c13f713bd413607f29b3",
    "how": "transformed"
   },
   "designs/lab/base.css": {
@@ -318,17 +318,17 @@
   },
   "google/index.html": {
    "template": "af80c4f285e290c6abb01cfe253459adc99ac50e8ea7c2f9e081125d5da1ec1f",
-   "written": "c2da8e96e070bea20593a21a9582701fcbd4753dccbe970ab9e0d49fef2428c7",
+   "written": "1085bee82fe55f133eb43b575f5268596c81a96be8e751b813a3895cf7c29b08",
    "how": "overlay"
   },
   "how-it-works/index.html": {
    "template": "1a48066e4ab22c2fde4f2bd57c1e0a18e70d437dc5f1928d78fc2891c421ffd5",
-   "written": "fd82750cc1f9181f7f574498a19fe4abb0e08a27bfaef41f11b7eb9d768bfdb7",
+   "written": "cf88223c8836640a41282e238966e341ceb8deeb3294e14978a5d54da31939d6",
    "how": "overlay"
   },
   "index.html": {
    "template": "1d2c51aa014b0f28367b3d58c96c831db9bcf388f176de0c9ea7992c13a5e9c9",
-   "written": "9b2f80e856f1047e657d3d48a60b1fb99ed7e37b4d817f428077176e8100d498",
+   "written": "e6560fb426e7c9c15ba80609f865c92dc4ca9a3866c3fa92e5528479da40a08b",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -558,7 +558,7 @@
   },
   "privacy/index.html": {
    "template": "ee9eeeab954302b66a28595875a24afda1aa33c4e77628607afc0fbc1c4fce6c",
-   "written": "2ee8d98b8743c5d43f2828c3691b67b784c5fb6f0dd4ece426e4820a730a639f",
+   "written": "c46ec112c4ef57d970bb94f40ceeb6831bd1844346d5b002071690d6c7a9d31c",
    "how": "overlay"
   },
   "vendor/g17/v0.8.0/README.md": {
@@ -623,7 +623,7 @@
   },
   "visit/index.html": {
    "template": "b3c9736de5e9b254c395cec882fbb514215b63622cf93cbd2eab8c461fd12b87",
-   "written": "5a4e2926897d0102b592dabc43361834b62a1593849fea287ae7988c5ca83035",
+   "written": "b05f03121950a1f3f002d7023875328577d44df92d8660b5c64e218a7a540f19",
    "how": "overlay"
   },
   "assets/health-site.css": {
