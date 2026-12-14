@@ -136,22 +136,6 @@
    "why": "the template's page for businesses that want their own version"
   },
   {
-   "path": "example-digital-me/",
-   "why": "example twin; the example here is /visit/?example=1"
-  },
-  {
-   "path": "example-history/",
-   "why": "example twin; the example here is /visit/?example=1"
-  },
-  {
-   "path": "example-my-data/",
-   "why": "example twin; the example here is /visit/?example=1"
-  },
-  {
-   "path": "example-review/",
-   "why": "example twin; the example here is /visit/?example=1"
-  },
-  {
    "path": "assets/family-bar.css",
    "why": "the template's SovereignWeb bar style (bar removed here)"
   },
@@ -457,6 +441,26 @@
   "digital-me/index.html": {
    "template": "cf76948bafc58c15d66e0d1b606ce409a913c27706aa0608a798191b75305501",
    "written": "bc3e829683857fede871d4f77b951b3a6f880a67cdc94f1612c2c87bef08779c",
+   "how": "transformed"
+  },
+  "example-digital-me/index.html": {
+   "template": "d61f292e1a936d68b60be935e16c3dc8ebe8a352884fded8552f4f99fc38cb8d",
+   "written": "df598691e88340a23139953a84f213b0edbe8658d18a4c51646c3d85cfe71615",
+   "how": "transformed"
+  },
+  "example-history/index.html": {
+   "template": "eff65b2fa5d5a479af26abee79fcb7fcf12ca0bb2ac8cf928ee18b97d30c311e",
+   "written": "5f18537163a24519fc8e14664ae2d7f9563d4144eb3a01741515aa9a6b2f9676",
+   "how": "transformed"
+  },
+  "example-my-data/index.html": {
+   "template": "6a067be5e8262bbd9e375cfe7615ed842d5b376b1632efd848bc82f93ad9e932",
+   "written": "540c2f3293c5dea5c41388e3c968d4b44b9bbc0c5724abcd113545b96d746210",
+   "how": "transformed"
+  },
+  "example-review/index.html": {
+   "template": "f635c0004efa100cd8efe039a055a0e0f3875b00bd3ba00bed79ed8f8fcdbc47",
+   "written": "b624ac381c42f9e50fb198393ccfbcbf9930fa4d6b00eba6a5dc1e778a037ab8",
    "how": "transformed"
   },
   "google/index.html": {

@@ -125,3 +125,12 @@ test('page code reaches the API only through js/api.mjs, pinned and configured',
   }
   for (const [p, f] of Object.entries(manifest.tools)) assert.equal(sha(p), f.written, p);
 });
+
+// The visit routes its steps to these pages (js/visit-pages.mjs entryName): each must be here, live and example,
+// except the sharing step, which the visit hides while sharing is off (cl-1.health.mykneescore's round 7).
+test('every page the visit routes to is on the site, apart from sharing', async () => {
+  const { destinations } = await import('../site/js/visit-pages.mjs');
+  for (const d of destinations.filter((x) => x !== 'sharing')) {
+    for (const p of [d, `example-${d}`]) assert.ok(existsSync(`site/${p}/index.html`), `${p}/ is routed to by the visit`);
+  }
+});
