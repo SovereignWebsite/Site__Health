@@ -111,6 +111,15 @@ function transform(html, path) {
     s = foot >= 0 ? s.slice(0, s.lastIndexOf('</footer>')) + `${credit}\n</footer>` + s.slice(s.lastIndexOf('</footer>') + 9)
       : s.replace(/<\/body>/, `<footer class="health-foot">\n${credit}\n</footer>\n</body>`);
   }
+  // The design pages (designs/lab/, designs/feedback/; no masthead): the family bar after the skip link or <body>,
+  // and the credit inside the page's own footer or, where a script builds the footer, in a plain block after it
+  // (one contentinfo landmark either way). Their own design is otherwise untouched.
+  if (!mast && /^designs\/(lab|feedback)\/index\.html$/.test(path)) {
+    s = s.replace(/<\/head>/, `${style}\n</head>`);
+    s = /<a [^>]*class="skip"[^>]*>[^<]*<\/a>/.test(s) ? s.replace(/(<a [^>]*class="skip"[^>]*>[^<]*<\/a>)/, `$1\n${topBar}`) : s.replace(/<body>/, `<body>\n${topBar}`);
+    s = /<footer>[\s\S]*?<\/footer>/.test(s) ? s.replace(/<\/footer>/, `${credit}\n</footer>`)
+      : s.replace(/<\/body>/, `<aside class="health-foot" aria-label="Health family">\n${credit}\n</aside>\n</body>`);
+  }
   // Phase one has no sharing (config.sharing false), so the rehearsal's banner names only Drive.
   s = s.replace('<span>Drive and the test doctor’s view are simulated. Reloading clears the visit.</span>', '<span>Drive is simulated. Reloading clears the visit.</span>');
   // List items and footer links for pages this site leaves out.
@@ -135,6 +144,12 @@ for (const p of walk(from)) {
   if (p.endsWith('.html')) {
     const t = transform(buf.toString('utf8'), p);
     if (t !== buf.toString('utf8')) { written = Buffer.from(t); how = 'transformed'; }
+  } else if (p === 'designs/lab/common.js') {
+    // This script writes the design lab's footer: the same rule as for page footers (list items to pages left out).
+    const src = buf.toString('utf8');
+    const t = src.replace(new RegExp(`<li><a href="(?:\\.\\.\\/)*(?:${GONE})\\/[^"]*">[^<]*<\\/a><\\/li>`, 'g'), '');
+    refuseGone(t, p);
+    if (t !== src) { written = Buffer.from(t); how = 'transformed'; }
   }
   writeFileSync(out, written);
   files[p] = { template: sha(buf), written: sha(written), how };

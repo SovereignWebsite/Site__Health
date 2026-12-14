@@ -221,7 +221,7 @@
   },
   "designs/feedback/index.html": {
    "template": "355fe91ab0759b33828e188ddb8123c7b52504cbdbec8a97e5633dbd3aadb43d",
-   "written": "fe7760d30c2414a934e209dd3003eeeec7eb553a62459be19da3a1e1604fc26b",
+   "written": "b398de970949f7c6290859408cd07e1ff946ce0c27bb1cb39dd8bd637b963d2a",
    "how": "transformed"
   },
   "designs/index.html": {
@@ -241,8 +241,8 @@
   },
   "designs/lab/common.js": {
    "template": "d1fd1efc981cb83aa39ed25eb844cbbc7ecfb4be803f6a91873140a8c40d8de9",
-   "written": "d1fd1efc981cb83aa39ed25eb844cbbc7ecfb4be803f6a91873140a8c40d8de9",
-   "how": "copied"
+   "written": "6bebf52d8f4fde1b0df115be1cab8fec701dba43346427d50347879351440cd4",
+   "how": "transformed"
   },
   "designs/lab/garden.js": {
    "template": "2986886151eef104baf8e9b915c765d64f3daba1f6cf952b9ff41a0ba7e8fd99",
@@ -286,7 +286,7 @@
   },
   "designs/lab/index.html": {
    "template": "9bac4c4d97d1e39a34a1b4b90edd19695f79dfdb14deb39372e0813dfcdaa359",
-   "written": "8b060b5bc720b73feda1f5179f5084286c45e592f2d9150380dad22553c1258a",
+   "written": "1cc9d8c8bdf2c065845592667701b16d2a2aa31ba3ebca35ebf9ee5ed9544547",
    "how": "transformed"
   },
   "designs/lab/orchard.webp": {

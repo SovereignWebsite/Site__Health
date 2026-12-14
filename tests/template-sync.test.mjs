@@ -86,3 +86,14 @@ test("this repository's own seed pages carry the family bar and footer", () => {
     assert.match(s, /\/assets\/health-site\.css/, p);
   }
 });
+
+test('the design pages carry the family bar and credit, with one footer landmark', () => {
+  for (const p of ['designs/lab/index.html', 'designs/feedback/index.html']) {
+    const s = readFileSync(`site/${p}`, 'utf8');
+    assert.match(s, /<nav class="health-sites" aria-label="Health family">/, p);
+    assert.match(s, /Information, not medical advice/, p);
+    assert.match(s, /Based on the <a href="https:\/\/health-check\.template\.sovereignweb\.site\/">health check template<\/a>/, p);
+    assert.ok((s.match(/<footer\b/g) || []).length <= 1, `${p}: one footer`);
+  }
+  assert.doesNotMatch(readFileSync('site/designs/lab/common.js', 'utf8'), /terms\//);
+});
