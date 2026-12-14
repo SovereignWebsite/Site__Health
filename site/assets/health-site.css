@@ -20,6 +20,6 @@
 /* The seed pages follow the system's dark mode (the template pages do not): the credit's colours follow them there.
    Offsets and dark colours aligned with cl-1.health.metrics (Site__Health__Metrics ccbb3e9). */
 @media (prefers-color-scheme: dark) {
-  body:has(.family-credit) .health-credit { color:#a8a69e; border-top-color:#3a3a36 }
-  body:has(.family-credit) .health-credit a { color:#7fc3a0 }
+  body:has(header.top) .health-credit { color:#a8a69e; border-top-color:#3a3a36 }
+  body:has(header.top) .health-credit a { color:#7fc3a0 }
 }
