@@ -28,6 +28,6 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - The design pages (designs/lab/, designs/feedback/) have no masthead and are copied as they are: the multiple-design experiment stays the template's.
 
 ## Replaced (files/ and pages/)
-- files/js/health-config.mjs: this site's settings (origin, client id, titles, store prefix "health", product name, sharing off, label rule lifted, stay signed in). js/api.mjs passes them to the pinned API's configure(), locked.
+- files/js/health-config.mjs: this site's settings (origin, client id, titles, store prefix "health", product name, sharing off, label rule lifted, stay signed in). agentAccess is never set here (off until Dinis decides; a test refuses it). js/api.mjs passes them to the pinned API's configure(), locked.
 - files/assets/health-site.css: the top bar and credit.
 - pages.json and pages/: the main content, title and description of the home page (capture first), how-it-works (check in, compare, keep it in your Drive) and the privacy page, inside the template's own page shells; the visit and Google pages' titles and descriptions only (no main section).

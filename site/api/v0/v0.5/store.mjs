@@ -15,6 +15,8 @@
 //   loadKey()           -> blob or null
 //   GoogleStore only, for the Google visit (no passphrase): loadDataKey() -> non-extractable key or null,
 //   saveDataKey(record) writes the data key record once, retireWrappedKey() removes the older wrapped key after migration
+//   loadDataKeyBytes() -> the data key's 32 bytes, only for a grant to an agent (B6; config.agentAccess true only);
+//   readGrants / writeGrants / grantsExist (B6; with agent access off the file is read and replaced, never made)
 //   openSheet(name, questions, { title })  a further encrypted spreadsheet beside the answers, under the same sign-in
 //                       and the same key (B13): -> { name, file, title, questions, find(), save(resp), append([resp]),
 //                       list(), remove(ids), reopen(), former() } (append: several rows in one request, B14;
@@ -31,7 +33,8 @@
 
 import { formatting } from './sheet-format.mjs';
 import { validateAnswers } from './questionnaire.mjs';
-import { encryptField, sealField, decryptField, isEncrypted, importDataKey, SEALED_CELL_PREFIX } from './crypto.mjs';
+import { encryptField, sealField, decryptField, isEncrypted, importDataKey, fromBase64, SEALED_CELL_PREFIX } from './crypto.mjs';
+import { checkPersonKeysRecord } from './person-keys.mjs';
 import { createSession, createIdentity, createAppData, createSheets, GoogleApiError as G17Error, VERSION as G17_VERSION } from './g17/v0.10.0/index.mjs';
 
 const DRIVE_APPDATA = 'https://www.googleapis.com/auth/drive.appdata';
@@ -121,7 +124,14 @@ export function storeFiles(prefix = STORE_PREFIX) {
   if (typeof prefix !== 'string' || prefix.length > 40 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(prefix) || /(?:^|-)(?:data|pains)$/.test(prefix)) {
     throw new StoreError('the store prefix must be lower case letters, digits and single hyphens, at most 40, not ending in data or pains', { code: 'configuration' });
   }
-  return Object.freeze({ key: `${prefix}-key.json`, dataKey: `${prefix}-data-key.json`, config: `${prefix}-config.json`, painConfig: `${prefix}-pains-config.json` });
+  // questions (v0.4, B10): the person's own questions and changes (question-overrides.mjs), <prefix>.questions.json. A
+  // prefix has no dot, so no other prefix's name, and no sheet pointer (<prefix>.sheet.<name>.json), can equal it.
+  // personKeys and devices (v0.4, B2): the person's key pairs (person-keys.mjs), written once, and their device list
+  // (device-key.mjs), replaced as the questions file is. Dotted like it, so no other prefix's name can equal them.
+  return Object.freeze({ key: `${prefix}-key.json`, dataKey: `${prefix}-data-key.json`, config: `${prefix}-config.json`, painConfig: `${prefix}-pains-config.json`,
+    questions: `${prefix}.questions.json`, personKeys: `${prefix}.person-keys.json`, devices: `${prefix}.devices.json`,
+    // grants (v0.4, B6): the person's list of agents given the data key (agent-grants.mjs), replaced as the device list is.
+    grants: `${prefix}.grants.json` });
 }
 const DEFAULT_FILES = storeFiles();
 export const KEY_FILE = DEFAULT_FILES.key;
@@ -135,6 +145,11 @@ export const FIXED_COLUMNS = Object.freeze(['response_id', 'saved_at', 'label'])
 // G17 makes one tab ("data") per spreadsheet, so the entries live in their own file rather than a second tab.
 export const PAIN_CONFIG_FILE = DEFAULT_FILES.painConfig;
 export const PAIN_TITLE = 'Health check pains';
+export const ANSWERS_TITLE = 'Health check responses';
+// The titles this store gives the spreadsheets it makes (v0.5; data/storage.json lists them, and a test holds the two
+// together): the answers (config.spreadsheetTitle), the pains (config.painTitle) and a further sheet (sheetTitle).
+export const answersTitle = (config) => config?.spreadsheetTitle || ANSWERS_TITLE;
+export const painsTitle = (config) => config?.painTitle || PAIN_TITLE;
 export const PAIN_COLUMNS = Object.freeze(['check_id', 'saved_at', 'entry', 'area', 'level', 'kind']);
 
 export const headerRow = (questions) => [...FIXED_COLUMNS, ...questions.map((q) => q.id)];
@@ -172,7 +187,7 @@ export function sheetQuestions(questions) {
   }
   return Object.freeze(questions.map((q) => Object.freeze({ ...q })));
 }
-function sheetTitle(name, title, config) {
+export function sheetTitle(name, title, config) {
   const t = title ?? `${config?.productName || 'Health check'} ${name}`;
   if (typeof t !== 'string' || !t.trim() || t.length > 100) throw new StoreError('a sheet title must be 1 to 100 characters', { code: 'configuration' });
   return t;
@@ -275,6 +290,47 @@ export async function fromRow(questions, header, row, key, sheet) {
   }
   return resp;
 }
+
+// The questions file's content (B10): a JSON object of version 1, at most QUESTIONS_MAX_BYTES of UTF-8. The full check of what it
+// holds is question-overrides.mjs validateOverrides, which needs the template's questions and the body map.
+export const QUESTIONS_MAX_BYTES = 64 * 1024;
+// A questions file written elsewhere since this page read it (review HC62-1): the caller reads it again and merges.
+const questionsChanged = () => {
+  throw new StoreError('Your questions file was changed in another tab or on another device since it was read.', { code: 'changed' });
+};
+function questionsText(doc) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.version !== 1) throw new StoreError('the questions file must be a JSON object with version 1', { code: 'invalid_questions' });
+  const text = JSON.stringify(doc);
+  if (new TextEncoder().encode(text).length > QUESTIONS_MAX_BYTES) throw new StoreError('the questions file is too large', { code: 'invalid_questions' });
+  return text;
+}
+// The person's keys file (B2): checked by shape on every read and write (person-keys.mjs checkPersonKeysRecord), at most
+// KEYS_MAX_BYTES. The device list: a JSON object of version 1, at most KEYS_MAX_BYTES; device-key.mjs checkDevices does
+// the full check.
+export const KEYS_MAX_BYTES = 64 * 1024;
+function keysRecord(record) {
+  try { checkPersonKeysRecord(record); } catch { throw new StoreError('not a person keys record', { code: 'invalid_record' }); }
+  return record;
+}
+function devicesText(doc) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.version !== 1 || !Array.isArray(doc.devices)) throw new StoreError('the device list must be a JSON object with version 1', { code: 'invalid_record' });
+  const text = JSON.stringify(doc);
+  if (new TextEncoder().encode(text).length > KEYS_MAX_BYTES) throw new StoreError('the device list is too large', { code: 'invalid_record' });
+  return text;
+}
+// The grants list (B6): the same limits; agent-grants.mjs checkGrants does the full check.
+function grantsText(doc) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.version !== 1 || !Array.isArray(doc.grants)) throw new StoreError('the grants list must be a JSON object with version 1', { code: 'invalid_record' });
+  const text = JSON.stringify(doc);
+  if (new TextEncoder().encode(text).length > KEYS_MAX_BYTES) throw new StoreError('the grants list is too large', { code: 'invalid_record' });
+  return text;
+}
+const grantsChanged = () => {
+  throw new StoreError('Your grants list was changed in another tab or on another device since it was read.', { code: 'changed' });
+};
+const devicesChanged = () => {
+  throw new StoreError('Your device list was changed in another tab or on another device since it was read.', { code: 'changed' });
+};
 
 export class DemoStore {
   // storePrefix: the site's app data prefix (config.storePrefix), as GoogleStore takes it; it names a further sheet's
@@ -402,6 +458,71 @@ export class DemoStore {
       reopen: async () => { this.#needDrive(); return { id: table()?.id ?? null, changed: false }; },
       former: async () => { this.#needDrive(); return []; },
     });
+  }
+  // The twin of GoogleStore's questions file (B10): the same name, size limit and version check, in this page's memory.
+  #questionsVersion = null;
+  #questionsWrites = 0;
+  async readQuestionOverrides({ withVersion = false } = {}) {
+    this.#needDrive();
+    const s = this.appData.get(storeFiles(this.storePrefix).questions);
+    const doc = s ? JSON.parse(s) : null;
+    return withVersion ? { doc, version: s ? this.#questionsVersion : null } : doc;
+  }
+  async writeQuestionOverrides(doc, { expect } = {}) {
+    this.#needDrive();
+    const text = questionsText(doc);
+    const file = storeFiles(this.storePrefix).questions;
+    if (expect !== undefined && expect !== (this.appData.has(file) ? this.#questionsVersion : null)) questionsChanged();
+    this.appData.set(file, text);
+    this.#questionsVersion = `demo-${++this.#questionsWrites}`;
+    return { saved: true };
+  }
+  // The twins of GoogleStore's person keys and device list (B2), in this page's memory.
+  async readPersonKeys() {
+    this.#needDrive();
+    const s = this.appData.get(storeFiles(this.storePrefix).personKeys);
+    return s ? keysRecord(JSON.parse(s)) : null;
+  }
+  async writePersonKeys(record) {
+    this.#needDrive();
+    keysRecord(record);
+    const file = storeFiles(this.storePrefix).personKeys;
+    if (!this.appData.has(file)) this.appData.set(file, JSON.stringify(record));
+    return this.readPersonKeys();
+  }
+  #devicesVersion = null;
+  #devicesWrites = 0;
+  async readDevices({ withVersion = false } = {}) {
+    this.#needDrive();
+    const s = this.appData.get(storeFiles(this.storePrefix).devices);
+    const doc = s ? JSON.parse(s) : null;
+    return withVersion ? { doc, version: s ? this.#devicesVersion : null } : doc;
+  }
+  async writeDevices(doc, { expect } = {}) {
+    this.#needDrive();
+    const text = devicesText(doc);
+    const file = storeFiles(this.storePrefix).devices;
+    if (expect !== undefined && expect !== (this.appData.has(file) ? this.#devicesVersion : null)) devicesChanged();
+    this.appData.set(file, text);
+    this.#devicesVersion = `demo-${++this.#devicesWrites}`;
+    return { saved: true };
+  }
+  #grantsVersion = null;
+  #grantsWrites = 0;
+  async readGrants({ withVersion = false } = {}) {
+    this.#needDrive();
+    const s = this.appData.get(storeFiles(this.storePrefix).grants);
+    const doc = s ? JSON.parse(s) : null;
+    return withVersion ? { doc, version: s ? this.#grantsVersion : null } : doc;
+  }
+  async writeGrants(doc, { expect } = {}) {
+    this.#needDrive();
+    const text = grantsText(doc);
+    const file = storeFiles(this.storePrefix).grants;
+    if (expect !== undefined && expect !== (this.appData.has(file) ? this.#grantsVersion : null)) grantsChanged();
+    this.appData.set(file, text);
+    this.#grantsVersion = `demo-${++this.#grantsWrites}`;
+    return { saved: true };
   }
   // For the demo page: a copy of the twin sheet and app data, exactly as stored.
   snapshot() {
@@ -553,11 +674,13 @@ function inspection(questions, sheetId, values, hasKey, demo = false, keyFile = 
 // at once (two tabs or devices) can each write one, so several such files may share a name (review HC53-1): the list
 // is then narrowed to the oldest (oldestFirst), so G17's find, read and write all use that one, never Google's files[0].
 // Any other name (a key, the answers pointer) with more than one file is still refused.
-function guardedData(session, { remove = false, pointer = () => false } = {}) {
+// update: replace a file's content (PATCH). Only the person's questions file is ever replaced (B10), through its own
+// instance of this guard (GoogleStore #questionsData), used with that one name; every other instance refuses it.
+function guardedData(session, { remove = false, pointer = () => false, update = false } = {}) {
   return createAppData({
     has: session.has,
     async fetch(url, init = {}) {
-      if (init.method === 'PATCH' || (init.method === 'DELETE' && !remove)) invalidRecord();
+      if ((init.method === 'PATCH' && !update) || (init.method === 'DELETE' && !remove)) invalidRecord();
       const u = new URL(url);
       const list = u.pathname === '/drive/v3/files';
       if (list) u.searchParams.set('fields', LIST_FIELDS);
@@ -577,11 +700,13 @@ function guardedData(session, { remove = false, pointer = () => false } = {}) {
     },
   });
 }
-// The app data list: Drive's createdTime is metadata every app data file has, readable under drive.appdata.
-const LIST_FIELDS = 'nextPageToken,incompleteSearch,files(id,name,createdTime)';
+// The app data list: Drive's createdTime and modifiedTime are metadata every app data file has, readable under
+// drive.appdata. modifiedTime tells a questions file written elsewhere since it was read (review HC62-1).
+const LIST_FIELDS = 'nextPageToken,incompleteSearch,files(id,name,createdTime,modifiedTime)';
+const timeOrNone = t => t === undefined || typeof t === 'string';
 function listedFiles(data, name) {
   if (!Array.isArray(data?.files) || data.nextPageToken || data.incompleteSearch ||
-      data.files.some(f => !validId(f?.id) || f.name !== name || (f.createdTime !== undefined && typeof f.createdTime !== 'string'))) invalidRecord();
+      data.files.some(f => !validId(f?.id) || f.name !== name || !timeOrNone(f.createdTime) || !timeOrNone(f.modifiedTime))) invalidRecord();
   return data.files;
 }
 // Oldest first: by createdTime, then by id, so every tab and device picks the same file. A file without a readable
@@ -640,7 +765,7 @@ export class GoogleStore {
     this.config = { ...config };
     // Per-site names (storeFiles), the pains spreadsheet's title and the stored label rule; defaults: the health check's.
     this.files = storeFiles(config.storePrefix ?? STORE_PREFIX);
-    this.painTitle = config.painTitle || PAIN_TITLE;
+    this.painTitle = painsTitle(config);
     // responseLabel null: any label (a live site where people keep their own real data, Dinis 13 Dec 2026 ~18:46Z in
     // cl-1.health.conductor's session); the template, its tests and demos keep the synthetic-only default.
     this.responseLabel = config.responseLabel === undefined ? RESPONSE_LABEL : config.responseLabel;
@@ -888,7 +1013,7 @@ export class GoogleStore {
     if (await this.loadKey() || await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
     // Every column is clear to G17: confidential cells arrive already encrypted by the site (see the top of this part).
     const cols = headerRow(this.questions).map((name) => ({ name }));
-    const made = await this.#g17(() => this.#sheets.create(this.config.spreadsheetTitle || 'Health check responses', cols));
+    const made = await this.#g17(() => this.#sheets.create(answersTitle(this.config), cols));
     if (!validId(made?.id)) throw new StoreError('Google did not return the new spreadsheet', { code: 'no_spreadsheet' });
     await this.#g17(() => this.#appData.write(this.files.config, { version: 1, spreadsheetId: made.id, g17: G17_VERSION }));
     await this.refreshSpreadsheet();
@@ -994,6 +1119,146 @@ export class GoogleStore {
     await this.#g17(() => this.#appData.write(this.files.dataKey, record));
     const stored = await this.#g17(() => this.#appData.read(this.files.dataKey));
     if (stored?.raw !== record.raw) invalidRecord();
+  }
+  // The person's own questions and changes (B10, question-overrides.mjs): one JSON file in app data, this.files.questions
+  // (<prefix>.questions.json), plain JSON like the spreadsheet pointers and the Digital Me admin's mapping file: app data
+  // is hidden, and only this site's sign-in can read it (the data key that opens the sheets is kept there too, so
+  // encrypting this file with it would keep it from no one who could read it). It holds question wording, ranges and
+  // body areas, never an answer; the wording the person writes can itself be health information (review HC62-3). Read: the object, or null when there is none. Write: create it, or replace its content
+  // (the only app data file ever replaced); two first writes at once (two tabs) may make two, and the oldest is used.
+  #questionsData() {
+    const name = this.files.questions;
+    return guardedData(this.#guarded, { update: true, pointer: (n) => n === name });
+  }
+  // withVersion: -> { doc, version }, version the file's Drive modifiedTime (null: no file; undefined: Drive gave none),
+  // taken before the content is read, so a write in between makes the version older, never newer, than the content.
+  async readQuestionOverrides({ withVersion = false } = {}) {
+    this.#needDrive();
+    const data = this.#questionsData();
+    const version = withVersion ? await this.#questionsVersion(data) : undefined;
+    const doc = await this.#g17(() => data.read(this.files.questions));
+    if (doc !== null && (typeof doc !== 'object' || Array.isArray(doc))) invalidRecord();
+    return withVersion ? { doc, version: doc === null ? null : version } : doc;
+  }
+  // expect: the version readQuestionOverrides({ withVersion }) gave. When it is given and the file's modifiedTime is not
+  // that any more (or a file now exists where there was none), nothing is written: code 'changed' (review HC62-1). Drive
+  // has no conditional write for app data, so the check is made just before G17's write; the moment between the two
+  // remains, and every save merges with a fresh read in any case (question-overrides.mjs).
+  async writeQuestionOverrides(doc, { expect } = {}) {
+    this.#needDrive();
+    const value = JSON.parse(questionsText(doc));
+    const data = this.#questionsData();
+    if (expect !== undefined) {
+      const now = await this.#questionsVersion(data);
+      if (now !== undefined && now !== expect) questionsChanged();
+    }
+    await this.#g17(() => data.write(this.files.questions, value));
+    return { saved: true };
+  }
+  async #questionsVersion(data) {
+    const file = await this.#g17(() => data.find(this.files.questions));
+    if (!file) return null;
+    return typeof file.modifiedTime === 'string' ? file.modifiedTime : undefined;
+  }
+  // The person's key pairs (B2, person-keys.mjs): one file in app data, this.files.personKeys (<prefix>.person-keys.json),
+  // written once and never replaced: the public halves and fingerprints in clear, the private halves sealed (enc3) with
+  // the data key. Two first writes at once (two tabs or devices) may make two files: every read, and so this write's
+  // read-back, uses the oldest (as for the sheet pointers), so both tabs end up with the same keys.
+  // readPersonKeys() -> the record or null; writePersonKeys(record) -> the record kept (the oldest), which may be
+  // another tab's, not the one given: use what it returns.
+  async readPersonKeys() {
+    this.#needDrive();
+    const record = await this.#g17(() => this.#appData.read(this.files.personKeys));
+    return record === null ? null : keysRecord(record);
+  }
+  async writePersonKeys(record) {
+    this.#needDrive();
+    keysRecord(record);
+    if (!await this.#g17(() => this.#appData.find(this.files.personKeys))) {
+      await this.#g17(() => this.#appData.write(this.files.personKeys, record));
+    }
+    const kept = await this.readPersonKeys();
+    if (!kept) invalidRecord();
+    return kept;
+  }
+  // The person's device list (B2, device-key.mjs): one plain JSON file, this.files.devices (<prefix>.devices.json),
+  // public keys only, replaced on each change with the same version check as the questions file (Drive's
+  // modifiedTime; code 'changed'); the caller merges (device-key.mjs mergeDevices) and tries again.
+  #devicesData() {
+    const name = this.files.devices;
+    return guardedData(this.#guarded, { update: true, pointer: (n) => n === name });
+  }
+  async readDevices({ withVersion = false } = {}) {
+    this.#needDrive();
+    const data = this.#devicesData();
+    const file = withVersion ? await this.#g17(() => data.find(this.files.devices)) : undefined;
+    const doc = await this.#g17(() => data.read(this.files.devices));
+    if (doc !== null && (typeof doc !== 'object' || Array.isArray(doc))) invalidRecord();
+    if (!withVersion) return doc;
+    return { doc, version: doc === null || !file ? null : (typeof file.modifiedTime === 'string' ? file.modifiedTime : undefined) };
+  }
+  async writeDevices(doc, { expect } = {}) {
+    this.#needDrive();
+    const value = JSON.parse(devicesText(doc));
+    const data = this.#devicesData();
+    if (expect !== undefined) {
+      const file = await this.#g17(() => data.find(this.files.devices));
+      const now = file ? (typeof file.modifiedTime === 'string' ? file.modifiedTime : undefined) : null;
+      if (now !== undefined && now !== expect) devicesChanged();
+    }
+    await this.#g17(() => data.write(this.files.devices, value));
+    return { saved: true };
+  }
+  // The person's grants list (B6, agent-grants.mjs): one plain JSON file, this.files.grants (<prefix>.grants.json),
+  // public keys and names only, replaced on each change with the device list's version check (code 'changed').
+  // With config.agentAccess anything but true (v0.5, review HC68-1): the file is never made (writeGrants refuses, code
+  // 'agent_access_off', when there is none), but one made while access was on is still read and may be replaced, so the
+  // person can see and mark revoked a grant given before. drive-store.mjs checks first; this is the second check.
+  #grantsData() {
+    const name = this.files.grants;
+    return guardedData(this.#guarded, { update: true, pointer: (n) => n === name });
+  }
+  // Whether the grants file exists: one search, nothing read.
+  async grantsExist() {
+    this.#needDrive();
+    const data = this.#grantsData();
+    return Boolean(await this.#g17(() => data.find(this.files.grants)));
+  }
+  async readGrants({ withVersion = false } = {}) {
+    this.#needDrive();
+    const data = this.#grantsData();
+    const file = withVersion ? await this.#g17(() => data.find(this.files.grants)) : undefined;
+    const doc = await this.#g17(() => data.read(this.files.grants));
+    if (doc !== null && (typeof doc !== 'object' || Array.isArray(doc))) invalidRecord();
+    if (!withVersion) return doc;
+    return { doc, version: doc === null || !file ? null : (typeof file.modifiedTime === 'string' ? file.modifiedTime : undefined) };
+  }
+  async writeGrants(doc, { expect } = {}) {
+    this.#needDrive();
+    const value = JSON.parse(grantsText(doc));
+    const data = this.#grantsData();
+    const off = this.config.agentAccess !== true;
+    if (expect !== undefined || off) {
+      const file = await this.#g17(() => data.find(this.files.grants));
+      if (off && !file) throw new StoreError('agent access is off on this site', { code: 'agent_access_off' });
+      const now = file ? (typeof file.modifiedTime === 'string' ? file.modifiedTime : undefined) : null;
+      if (expect !== undefined && now !== undefined && now !== expect) grantsChanged();
+    }
+    await this.#g17(() => data.write(this.files.grants, value));
+    return { saved: true };
+  }
+  // The data key's 32 bytes, for a grant to an agent (B6) and nothing else: read from its record in app data (where it
+  // is kept in clear), checked as loadDataKey checks it. Never kept by the store. Refused (code 'agent_access_off')
+  // before any request unless config.agentAccess is true (review HC68-6): no new grant is made with access off.
+  async loadDataKeyBytes() {
+    if (this.config.agentAccess !== true) throw new StoreError('agent access is off on this site', { code: 'agent_access_off' });
+    this.#needDrive();
+    const record = await this.#g17(() => this.#appData.read(this.files.dataKey));
+    if (!record) return null;
+    try { await importDataKey(record); } catch { invalidRecord(); }
+    const bytes = fromBase64(record.raw);
+    if (bytes.length !== 32) invalidRecord();
+    return bytes;
   }
   // After a verified migration only: delete the older passphrase-wrapped key, so no copy of it remains to unlock.
   async retireWrappedKey() {
@@ -1126,7 +1391,8 @@ export class GoogleStore {
     return this.#pointedSheet(this.files.painConfig, this.painTitle, PAIN_COLUMNS, create, {}, { checkTitle: true, orHeader: true });
   }
   // The pointers of spreadsheets made on first use: the pains and every further sheet of this site's prefix.
-  #isPointer = (name) => name === this.files.painConfig || (name.startsWith(`${this.storePrefix}.sheet.`) && name.endsWith('.json'));
+  // The person keys file too (B2): two first writes at once may make two, and the oldest is used.
+  #isPointer = (name) => name === this.files.painConfig || name === this.files.personKeys || (name.startsWith(`${this.storePrefix}.sheet.`) && name.endsWith('.json'));
   get storePrefix() { return this.config.storePrefix ?? STORE_PREFIX; }
   // Spreadsheets this store made on a first save that another tab or device had already made: their pointers lost to
   // an older one, so nothing was written to them. Nothing is trashed: they are listed here, { file, spreadsheetId },

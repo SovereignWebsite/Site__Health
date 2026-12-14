@@ -1,4 +1,4 @@
-# v0.3: security notes
+# v0.5: security notes
 
 Released 2026-12-14.
 

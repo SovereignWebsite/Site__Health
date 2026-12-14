@@ -23,7 +23,7 @@ const manifestFile = join(site, 'template.json');
 const DOMAIN_FROM = 'https://health-check.template.sovereignweb.site';
 const DOMAIN_TO = 'https://health.sovereignweb.site';
 // The pinned API version and its manifest's sha256, as cl-1.health.template released it (reviewed and attested).
-const API = { version: 'v0.3', line: 'v0', manifestSha256: 'f7eeda179918db71ce2c35446ccff838b14e068b5e1e851ed8b818a00f950303' };
+const API = { version: 'v0.5', line: 'v0', manifestSha256: '89a6e354ae0dc37a35fb0d74cf861f923f60ed36f7bc70131565b61d480441bc' };
 const API_DIR = `api/${API.line}/${API.version}/`;
 
 // Owned by this repository (seeded by SovereignWebsite__IaC or kept here), or left out in phase one.

@@ -134,3 +134,22 @@ test('every page the visit routes to is on the site, apart from sharing', async 
     for (const p of [d, `example-${d}`]) assert.ok(existsSync(`site/${p}/index.html`), `${p}/ is routed to by the visit`);
   }
 });
+
+// Agent access hands the data key to an AI provider: off on this live site until Dinis decides (cl-1.health.conductor,
+// 14 Dec 2026, rule 4). site-config.mjs treats anything but exactly true as off.
+test('agent access is off: health-config.mjs does not set agentAccess', () => {
+  const config = readFileSync('site/js/health-config.mjs', 'utf8');
+  assert.doesNotMatch(config.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'), /agentAccess/);
+});
+
+// Every app data file the pinned API writes with this site's settings is named on the privacy page
+// (data/storage.json; cl-1.health.conductor's rule 3).
+test('the privacy page names every app data file the API writes here', () => {
+  const storage = JSON.parse(readFileSync(`site${manifest.api.path}data/storage.json`, 'utf8'));
+  const privacy = readFileSync('site/privacy/index.html', 'utf8');
+  const notHere = /agentAccess true|original check page|drive\.sheet\(name\) for a name of its own|config\.sharing not false/;
+  for (const f of storage.files.filter((f) => f.where === 'app data' && !notHere.test(f.turnedOnBy))) {
+    const name = f.name.replace('<prefix>', 'health');
+    assert.ok(privacy.includes(name), `privacy page names ${name}`);
+  }
+});
