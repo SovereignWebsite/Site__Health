@@ -49,6 +49,7 @@ test('the overlay applied: config, domain, credit', () => {
       assert.match(s, /OmKneeHealth/, p);
       assert.match(s, /<nav class="health-sites"/, p);
       assert.doesNotMatch(s, /<nav class="family-bar"/, `${p}: the template's own bar gives way to the health family bar`);
+      assert.match(s, /<script type="module" src="\/js\/health-nav\.mjs"><\/script>/, `${p}: the signed-in navigation`);
       assert.equal((s.match(/<footer\b/g) || []).length, 1, `${p}: one footer`);
     }
     assert.notEqual(f.how, undefined);

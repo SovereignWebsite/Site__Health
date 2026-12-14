@@ -60,18 +60,13 @@ const EXCLUDE = [
   { path: 'sharing/', why: 'phase one: no sharing with a doctor or anyone (Dinis, 13 Dec 2026)' },
   { path: 'example-sharing/', why: 'phase one: no sharing, not even as an example' },
   { path: 'customise/', why: "the template's page for businesses that want their own version" },
-  // From 8fd6e02 the template's own SovereignWeb bar (removed here, family.md) is the only link to these pages; the
-  // journey here starts at /google/ (and /visit/ without an account). Back if the family sites take that bar.
-  { path: 'digital-me/', why: 'reached only from the template\'s SovereignWeb bar, which this site does not carry' },
-  { path: 'history/', why: 'reached only from the template\'s own pages (see digital-me/)' },
-  { path: 'my-data/', why: 'reached only from the template\'s own pages (see digital-me/)' },
-  { path: 'review/', why: 'reached only from the template\'s own pages (see digital-me/)' },
-  { path: 'example-digital-me/', why: 'the example twin of a page left out' },
-  { path: 'example-history/', why: 'the example twin of a page left out' },
-  { path: 'example-my-data/', why: 'the example twin of a page left out' },
-  { path: 'example-review/', why: 'the example twin of a page left out' },
+  // The signed-in pages (digital-me/, history/, my-data/, review/) stay; their example twins are left out (the site's
+  // own example is /visit/?example=1). js/health-nav.mjs links them when signed in (cl-1.health.conductor, HS3-2).
+  { path: 'example-digital-me/', why: 'example twin; the example here is /visit/?example=1' },
+  { path: 'example-history/', why: 'example twin; the example here is /visit/?example=1' },
+  { path: 'example-my-data/', why: 'example twin; the example here is /visit/?example=1' },
+  { path: 'example-review/', why: 'example twin; the example here is /visit/?example=1' },
   // Shipped by the template but never loaded here (cl-1.google.dev, review HS3-3).
-  { path: 'js/family-bar.mjs', why: "the template's SovereignWeb bar script (bar removed here)" },
   { path: 'assets/family-bar.css', why: "the template's SovereignWeb bar style (bar removed here)" },
   { path: 'assets/customise.css', why: 'used only by customise/' },
   { path: 'js/observatory.mjs', why: 'used only by template pages left out' },
@@ -79,7 +74,7 @@ const EXCLUDE = [
   { path: 'api/', why: `the template's API: every version but the pinned ${API_DIR} (latest moves; a version in progress is not for a live site)`, keep: API_DIR },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
-const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs|sharing|example-sharing|customise';
+const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs|sharing|example-sharing|customise|example-digital-me|example-history|example-my-data|example-review';
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) && !(e.keep && p.startsWith(e.keep)) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -127,7 +122,7 @@ function transform(html, path) {
   const mast = /<header class="mast">/.test(s);
   const foot = s.lastIndexOf('</footer>');
   if (mast) {
-    s = s.replace(/<\/head>/, `${style}\n</head>`).replace(/<header class="mast">/, `${topBar}\n<header class="mast">`);
+    s = s.replace(/<\/head>/, `${style}\n<script type="module" src="/js/health-nav.mjs"></script>\n</head>`).replace(/<header class="mast">/, `${topBar}\n<header class="mast">`);
     s = s.replace('<p class="notice-line">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>', notice);
     s = s.replace('<p class="footnote">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>',
       notice.replace('class="notice-line"', 'class="footnote"'));

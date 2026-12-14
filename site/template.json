@@ -136,40 +136,20 @@
    "why": "the template's page for businesses that want their own version"
   },
   {
-   "path": "digital-me/",
-   "why": "reached only from the template's SovereignWeb bar, which this site does not carry"
-  },
-  {
-   "path": "history/",
-   "why": "reached only from the template's own pages (see digital-me/)"
-  },
-  {
-   "path": "my-data/",
-   "why": "reached only from the template's own pages (see digital-me/)"
-  },
-  {
-   "path": "review/",
-   "why": "reached only from the template's own pages (see digital-me/)"
-  },
-  {
    "path": "example-digital-me/",
-   "why": "the example twin of a page left out"
+   "why": "example twin; the example here is /visit/?example=1"
   },
   {
    "path": "example-history/",
-   "why": "the example twin of a page left out"
+   "why": "example twin; the example here is /visit/?example=1"
   },
   {
    "path": "example-my-data/",
-   "why": "the example twin of a page left out"
+   "why": "example twin; the example here is /visit/?example=1"
   },
   {
    "path": "example-review/",
-   "why": "the example twin of a page left out"
-  },
-  {
-   "path": "js/family-bar.mjs",
-   "why": "the template's SovereignWeb bar script (bar removed here)"
+   "why": "example twin; the example here is /visit/?example=1"
   },
   {
    "path": "assets/family-bar.css",
@@ -471,22 +451,32 @@
   },
   "changes/index.html": {
    "template": "53f6abf86ae59c3ab79d8217ba4a13eb2f32f5cc8a68cf060c1d1af22633d83a",
-   "written": "406988162e302ac278c02ac27196090062e568f5d85c875ab2f6ec27f24bef3c",
+   "written": "dc98ecf9df1b36091d0867e8b9d9e741e5eb0af2de14132d573b980f6d2f8577",
+   "how": "transformed"
+  },
+  "digital-me/index.html": {
+   "template": "cf76948bafc58c15d66e0d1b606ce409a913c27706aa0608a798191b75305501",
+   "written": "bc3e829683857fede871d4f77b951b3a6f880a67cdc94f1612c2c87bef08779c",
    "how": "transformed"
   },
   "google/index.html": {
    "template": "a557665557bab96d9f6583ac5cab49d04e862c5bce6267c52e06ad99e717b590",
-   "written": "3b8716b37d207661b286e703cc4d7162c383c1aeee81590006b709e7e69d5dca",
+   "written": "26711b4f0904c3fe35b733a4e169031410b402f15ca09ed2810c602bc95c402c",
    "how": "overlay"
+  },
+  "history/index.html": {
+   "template": "ff9a8501b7d6948dac362334a00aca9c9fe2310f24060244ef61dc5ba06489e2",
+   "written": "436f215ada29dafefe7319c4294d11706bc8382ed755e4762e5043aaa64fa600",
+   "how": "transformed"
   },
   "how-it-works/index.html": {
    "template": "1d09685493c244ddeedde9e9a9b8034dac2ec1573ce115f49d7115827ed07575",
-   "written": "9a31520ddc964fe77053223f69c25b60b051f7a4c904255427f1b8814e6b2b7a",
+   "written": "eacf8bee8b929e1c3d7bc3629a7bdf82a3a1297d8f5c87a9b563a523cec42f24",
    "how": "overlay"
   },
   "index.html": {
    "template": "522b32b743f76b802273cdb83e31648956003fab42d4d43d60f9ab94027c6d93",
-   "written": "f4bf9b56adf94c7e6c99e24c6655db96c22d4431d5719510b01b5bea45eeb6da",
+   "written": "80add3aec4ccb79cef789a0bacc22089a5ad2ad220b24c06344ea4a8b97c730f",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -547,6 +537,11 @@
   "js/entry-view.mjs": {
    "template": "8fa031618eb2bc4336d76f9a67f657c874161aed362ea02dd53a794f126292cc",
    "written": "8fa031618eb2bc4336d76f9a67f657c874161aed362ea02dd53a794f126292cc",
+   "how": "copied"
+  },
+  "js/family-bar.mjs": {
+   "template": "1ec80ce4cccac6ab3768aad0c90dc6a5943053e56dc25a981bea0f40a2b4a936",
+   "written": "1ec80ce4cccac6ab3768aad0c90dc6a5943053e56dc25a981bea0f40a2b4a936",
    "how": "copied"
   },
   "js/graph-canvas.mjs": {
@@ -669,14 +664,24 @@
    "written": "9064f67b9c9bb965de92ca5a44ca2eba07c3b78f52becbedfaa3884f8e50a711",
    "how": "copied"
   },
+  "my-data/index.html": {
+   "template": "00ee0dc924389a1e4801b9c6aa69faeafe7783b105c0f27711b10455001c2047",
+   "written": "e2b00f1fe5c8a679550bbaf8c024eb163372c4d9b91c2b48005e72f8d358738a",
+   "how": "transformed"
+  },
   "privacy/index.html": {
    "template": "19bc614e7159c083bd94350ef920bd40a991c69a2c0cbc898ba2db200cdc8651",
-   "written": "c7f1f06706dea7b20b44190d62e0a17f73b96dd3a23cc315454e782fbdd12ac3",
+   "written": "96b50af948a6428b9665ddcfcf4da7d51a46597db99db73bbd75a1eaaa43fc1a",
    "how": "overlay"
+  },
+  "review/index.html": {
+   "template": "1342ce7cf6a92a74712beb2d8666bf39de430776ff02a83c9720e355a7ac64a3",
+   "written": "b5091216fb55e81efdc3b14942d8031b4b41345acc56859182ad3bf5ae8c244c",
+   "how": "transformed"
   },
   "terms/index.html": {
    "template": "18e15a8bdf7003adedfbfbe44c6ff1d45ff408371a5383829f89c2210aac34cb",
-   "written": "65f658a01656163013d7f0c0c2940027a15d9bb1dddf80d1095205677557c17f",
+   "written": "68a41a51a542edc3d906c9c7edfe036e7360f53c3a0fd934ce1845484277e262",
    "how": "overlay"
   },
   "vendor/g17/v0.10.0/README.md": {
@@ -811,7 +816,7 @@
   },
   "visit/index.html": {
    "template": "40ff73b93868d8f81b928d66d9db34bfd70d1f10c3a194227e7fd77c7b47ca9f",
-   "written": "03357c9670d00b965e285fa8e5a08a2a4c4ffa95001a7ef3a530edb4b39ca992",
+   "written": "89921ebb66bbe89517f3b12109e56dad0b836310d5e0f78279423da7d112195a",
    "how": "overlay"
   },
   "assets/health-site.css": {
@@ -822,6 +827,11 @@
   "js/health-config.mjs": {
    "template": null,
    "written": "08885ead75a544c294ccdda56744c227cc73f70d3c6680c1c50630d51bf68ced",
+   "how": "overlay"
+  },
+  "js/health-nav.mjs": {
+   "template": null,
+   "written": "24e23d844fdaaac823188409b88ddd661d0e85cf0025d766eb43294aa21c1289",
    "how": "overlay"
   }
  },
