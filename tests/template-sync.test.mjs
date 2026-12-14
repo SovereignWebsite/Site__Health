@@ -153,3 +153,21 @@ test('the privacy page names every app data file the API writes here', () => {
     assert.ok(privacy.includes(name), `privacy page names ${name}`);
   }
 });
+
+// Every key this site's code can write in the browser is named on the privacy page (data/storage.json, "this browser";
+// review PS1). The credit meter's keys are written only where a page has #hc-credit, which no page here has.
+test('the privacy page names every browser key this site can write', () => {
+  const storage = JSON.parse(readFileSync(`site${manifest.api.path}data/storage.json`, 'utf8'));
+  const privacy = readFileSync('site/privacy/index.html', 'utf8');
+  const pages = Object.keys(manifest.files).filter((p) => p.endsWith('.html')).map((p) => readFileSync(`site/${p}`, 'utf8'));
+  for (const f of storage.files.filter((f) => f.where === 'this browser')) {
+    const by = (f.by || '').replace(/^api\/latest\//, manifest.api.path.slice(1));
+    if (!existsSync(`site/${by}`)) continue;
+    if (by === 'js/meter.mjs') {
+      assert.ok(pages.every((s) => !s.includes('id="hc-credit"')), `${f.name}: no page here has the credit meter`);
+      continue;
+    }
+    const key = (f.name.match(/"([^"]+)"/) || [])[1].split('<')[0];
+    assert.ok(privacy.includes(key), `privacy page names ${key} (written by ${by})`);
+  }
+});

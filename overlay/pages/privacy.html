@@ -47,7 +47,7 @@
 <p>End session removes the sign-in from this browser but does not withdraw it at Google: the access already given stays valid there until it expires, at most an hour. To cut it off at once, remove this site's access in your Google account (Security, Third-party apps and services).</p>
 <h2 id="device">On this device</h2>
 <ul>
-<li>The sealed sign-in, in this browser's local storage (<code>g17.device.v1.</code> followed by this site's Google client ID): the access token, its permissions, when it ends and your email address, none of it readable without the key. The key is kept in this browser's storage (IndexedDB), cannot be read out, and is deleted when you end the session; a copy of the sealed item on another browser opens nothing.</li>
+<li>The sealed sign-in, in this browser's local storage (<code>g17.device.v1.</code> followed by this site's Google client ID): the access token, its permissions, when it ends and your email address, none of it readable without the key. The key is kept in this browser's storage (IndexedDB, <code>g17-tabseal</code>), cannot be read out, and is deleted when you end the session; a copy of the sealed item on another browser opens nothing.</li>
 <li><code>health.signed-in.v1</code>: the time you last signed in, and nothing else.</li>
 <li><code>health.layout.v1</code>: how the check-up page's left column is laid out.</li>
 <li>This device's own key pair (its private half cannot be read out), in this browser's storage (IndexedDB, <code>health-check-device-keys</code>), with what this browser has seen of your device list. No token, email address, answer or data key. It stays after End session; choose Forget this device in My data to remove it.</li>
