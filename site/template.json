@@ -186,7 +186,7 @@
   },
   "changes/index.html": {
    "template": "910b535321c991ffd1cbeb83f92767fc92c0a7ff854c19e817cd18981098fda1",
-   "written": "8a0dd693105968ca4c0eeb6b82906db36d4538a2109bd329a02581cea0417e75",
+   "written": "406988162e302ac278c02ac27196090062e568f5d85c875ab2f6ec27f24bef3c",
    "how": "transformed"
   },
   "data/body-map.json": {
@@ -206,17 +206,17 @@
   },
   "google/index.html": {
    "template": "4639432ed8f0c81021f0b1b4acd21a93ca93883ff3a9e25a3a3b5773a7ec02c3",
-   "written": "7390cfa5fb9f9e304a7e89e7affb0ae6aaa7f33dfc39d305c03d06c729a5663a",
+   "written": "c489c53613d84e5acc98125e3393d03be1ae7b794151131eda3a35c4a7680c4b",
    "how": "overlay"
   },
   "how-it-works/index.html": {
    "template": "1a48066e4ab22c2fde4f2bd57c1e0a18e70d437dc5f1928d78fc2891c421ffd5",
-   "written": "613a2c70829956f159128d165a1c13b3a9c87f277e1fe9ea8a188c21262d6f41",
+   "written": "9a31520ddc964fe77053223f69c25b60b051f7a4c904255427f1b8814e6b2b7a",
    "how": "overlay"
   },
   "index.html": {
    "template": "1c737293fc33b3535d7f86035be8645b694c7f46d5c53ab0295eb0d4ec764301",
-   "written": "57db26e5e73eb22a993d5b2cc97d3bde00a3ab4ead747bf58147507d2b078b8a",
+   "written": "ab4cb42b5b141a214eca811221ed1e3b6027a48308207a4b32a00ecd46a46d18",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -446,12 +446,12 @@
   },
   "privacy/index.html": {
    "template": "46f55599f43f8184855c85288d069c2c935415ccf99e2a0cab16dc54890a5981",
-   "written": "87b9f742b3b72d47ed165b31fb0dfbf0bbeaf4861ba7d8a392b887a7971aba4b",
+   "written": "a88b5111d5910e1f13118c82c4fc6dba983fe7821a44556010d98c14d4a94ac0",
    "how": "overlay"
   },
   "terms/index.html": {
    "template": "39da3aeeee696409fccfbef4af774460dc81f361cda84b93bbdcc6234337be53",
-   "written": "a149825ceb1b8c3cc770a643c8212e871a744a57969692d50fc4e8f4fc1b3b0a",
+   "written": "65f658a01656163013d7f0c0c2940027a15d9bb1dddf80d1095205677557c17f",
    "how": "overlay"
   },
   "vendor/g17/v0.9.0/README.md": {
@@ -521,7 +521,7 @@
   },
   "visit/index.html": {
    "template": "b3c9736de5e9b254c395cec882fbb514215b63622cf93cbd2eab8c461fd12b87",
-   "written": "89b432ebe58595d01799aefe74262f38e2ddffdc66a2c51be2df1a9e538e2db7",
+   "written": "b580da220ab04434d950a0495fe4067f455512904e172ae9ace29d52bd3853b0",
    "how": "overlay"
   },
   "assets/health-site.css": {
