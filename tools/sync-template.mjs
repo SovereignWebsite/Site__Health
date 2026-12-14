@@ -23,7 +23,7 @@ const manifestFile = join(site, 'template.json');
 const DOMAIN_FROM = 'https://health-check.template.sovereignweb.site';
 const DOMAIN_TO = 'https://health.sovereignweb.site';
 // The pinned API version and its manifest's sha256, as cl-1.health.template released it (reviewed and attested).
-const API = { version: 'v0.2', line: 'v0', manifestSha256: '94edd54635c473775213155c67ecdeeb72423499628b04eeea841cad00c85a8d' };
+const API = { version: 'v0.3', line: 'v0', manifestSha256: 'f7eeda179918db71ce2c35446ccff838b14e068b5e1e851ed8b818a00f950303' };
 const API_DIR = `api/${API.line}/${API.version}/`;
 
 // Owned by this repository (seeded by SovereignWebsite__IaC or kept here), or left out in phase one.
@@ -57,10 +57,13 @@ const EXCLUDE = [
   { path: 'admin/decisions/', why: "tight site: the template's own decisions record (an administrator page)" },
   { path: 'assets/admin-decisions.css', why: 'tight site: used only by admin/decisions/' },
   { path: 'designs/', why: 'the design experiments stay on the template (Dinis, 14 Dec 2026 ~00:56Z)' },
+  { path: 'sharing/', why: 'phase one: no sharing with a doctor or anyone (Dinis, 13 Dec 2026)' },
+  { path: 'example-sharing/', why: 'phase one: no sharing, not even as an example' },
+  { path: 'customise/', why: "the template's page for businesses that want their own version" },
   { path: 'api/', why: `the template's API: every version but the pinned ${API_DIR} (latest moves; a version in progress is not for a live site)`, keep: API_DIR },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
-const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs';
+const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs|sharing|example-sharing|customise';
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) && !(e.keep && p.startsWith(e.keep)) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -100,6 +103,11 @@ function transform(html, path) {
     .replace(/(<meta property="og:image:alt" content=")Health check template(")/, '$1Health, sponsored by OmKneeHealth$2')
     .replace(/(<title>[^<]*): Health check template<\/title>/, '$1: Health</title>')
     .replace(/(<meta (?:property="og:title"|name="twitter:title") content="[^"]*): Health check template"/g, '$1: Health"');
+  // The template's own SovereignWeb bar (family-bar, from 8fd6e02) gives way to the health family bar
+  // (AgileCell__Service__Health family.md): one bar at the top, and the deploy's quality check refuses a second strip.
+  s = s.replace(/<nav class="family-bar"[\s\S]*?<\/nav>\n?/, '')
+    .replace(/<link rel="stylesheet" href="[^"]*assets\/family-bar\.css">\n?/, '')
+    .replace(/<script type="module" src="[^"]*js\/family-bar\.mjs"><\/script>\n?/, '');
   const mast = /<header class="mast">/.test(s);
   const foot = s.lastIndexOf('</footer>');
   if (mast) {
@@ -119,6 +127,8 @@ function transform(html, path) {
     s = foot >= 0 ? s.slice(0, s.lastIndexOf('</footer>')) + `${credit}\n</footer>` + s.slice(s.lastIndexOf('</footer>') + 9)
       : s.replace(/<\/body>/, `<footer class="health-foot">\n${credit}\n</footer>\n</body>`);
   }
+  // The visit pages' data switch: "Example" reads better on a live site than "Synthetic data" (it opens the example).
+  s = s.replace(/(<nav aria-label="Choose data" class="mode-switch">\s*<a [^>]*>)Synthetic data(<\/a>)/, '$1Example$2');
   // Phase one has no sharing (config.sharing false), so the rehearsal's banner names only Drive.
   s = s.replace('<span>Drive and the test doctor’s view are simulated. Reloading clears the visit.</span>', '<span>Drive is simulated. Reloading clears the visit.</span>');
   // List items and footer links for pages this site leaves out.

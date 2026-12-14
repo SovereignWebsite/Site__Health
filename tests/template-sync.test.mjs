@@ -27,9 +27,10 @@ test('phase one: no doctor view, articles or presentations, no link to them', ()
   assert.equal(existsSync('site/doctor/index.html'), false);
   assert.equal(existsSync('site/articles'), false);
   assert.equal(existsSync('site/presentations'), false);
+  for (const d of ['sharing', 'example-sharing', 'customise']) assert.equal(existsSync(`site/${d}`), false, d);
   assert.equal(existsSync('site/js/doctor-page.mjs'), false);
   for (const p of Object.keys(manifest.files).filter((p) => p.endsWith('.html'))) {
-    assert.doesNotMatch(readFileSync(`site/${p}`, 'utf8'), /<a [^>]*href="[^"]*(doctor|articles|presentations)\/[^"]*"/, p);
+    assert.doesNotMatch(readFileSync(`site/${p}`, 'utf8'), /<a [^>]*href="[^"]*(doctor|articles|presentations|sharing|customise)\/[^"]*"/, p);
   }
 });
 
@@ -47,6 +48,7 @@ test('the overlay applied: config, domain, credit', () => {
       assert.doesNotMatch(s, /Please enter test data only/, p);
       assert.match(s, /OmKneeHealth/, p);
       assert.match(s, /<nav class="health-sites"/, p);
+      assert.doesNotMatch(s, /<nav class="family-bar"/, `${p}: the template's own bar gives way to the health family bar`);
       assert.equal((s.match(/<footer\b/g) || []).length, 1, `${p}: one footer`);
     }
     assert.notEqual(f.how, undefined);

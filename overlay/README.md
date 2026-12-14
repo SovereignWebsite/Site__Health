@@ -5,7 +5,8 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 ## Left out (tools/sync-template.mjs, EXCLUDE)
 - This repository's own: CNAME, keys/, llms.txt, data/agents.json, and the seeded admin/index.html, agents/, policy/, start/.
 - admin/agents/ (the template's own development activity).
-- Tight go-to-market site (Dinis ~19:11Z): articles/, presentations/ (doctor and sharing material), demo/, check/, admin/digital-me/, admin/questions/, admin/decisions/ and their scripts and styles, terms/ (test-data terms; no live terms until Dinis gives their substance).
+- Tight go-to-market site (Dinis ~19:11Z): articles/, presentations/ (doctor and sharing material), demo/, check/, admin/digital-me/, admin/questions/, admin/decisions/, customise/ (the template's page for businesses) and their scripts and styles, terms/ (test-data terms; no live terms until Dinis gives their substance).
+- Phase one, no sharing: sharing/ and example-sharing/ (template 8fd6e02 on).
 - Phase one, no sharing with a doctor: doctor/, js/doctor-page.mjs, assets/doctor.css. The visit page's simulated sharing step is inside the template's visit.mjs; turning it off needs a template option (asked).
 
 ## The template's API (docs/api-guide.md in the template)
@@ -14,6 +15,8 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - The template's tools/stamp-assets.mjs comes with the sync, so the build leaves the frozen folder and its G17 copy byte for byte.
 
 ## Rewritten in every copied page (transform)
+- The template's own SovereignWeb bar (nav.family-bar, with its stylesheet and script) is removed: the health family bar is the one bar at the top (family.md).
+- The visit pages' data switch says "Example" instead of "Synthetic data".
 - The template's address becomes https://health.sovereignweb.site (canonical, og:url, og:image, twitter:image).
 - og:site_name "Health"; titles ending ": Health check template" end ": Health".
 - Pages with the template's masthead also get: partials/top-bar.html above it (the other health sites), assets/health-site.css, partials/footer-credit.html in the footer (OmKneeHealth as sponsor, "Technology by RiskMandate", information not medical advice), partials/foot-about.html for the footer's About column, partials/notice-line.html for the template's test-data notice (also its footnote form on the visit, Google and changes pages); partials/masthead-nav.html for the masthead's links (Start a check-up, How it works, Privacy). Links to pages left out are removed from lists and footers; any left elsewhere stop the sync.

@@ -23,7 +23,8 @@ export function adaptNote({ entry, gone, n }, areaLabel, covers) {
 }
 
 // opts.answers() gives the draft's answers (kept when a pain goes); opts.onAdapt() runs when the quick check's added
-// questions change (body-score.mjs adaptQuick).
+// questions change (body-score.mjs adaptQuick); opts.onChange(before, after) runs when the person rates, changes or
+// clears an entry for where it hurts (the visit saves each change as an entry, B14), never on reset().
 export function mountBody(doc, questions, opts = {}) {
   let panel = null, pending = null, pains = [], areaIds = [], quick = null, map = null, added = [], line = null;
   const label = id => map?.areas.find(a => a.id === id)?.label ?? id;
@@ -48,17 +49,19 @@ export function mountBody(doc, questions, opts = {}) {
   const paper = doc.querySelector?.('.paper');
   const fetcher = doc.defaultView?.fetch;
   const api = {
-    // saved: a saved check's entries for where it hurts, shown with its answers.
-    show(answers, text, mine, saved) {
-      pending = [answers, text, mine, saved];
-      panel?.update(answers, text, mine, mine ? pains : saved);
+    // saved: a saved check's entries for where it hurts, shown with its answers. base: with mine, the latest ratings
+    // drawn under the draft's own (Review: where the person is now); the draft's rating of an area and kind wins.
+    show(answers, text, mine, saved, base) {
+      pending = [answers, text, mine, saved, base];
+      panel?.update(answers, text, mine, mine ? pains : saved, base);
     },
     get map() { return map; },
     setPains(list) {
       const previous = pains;
       pains = list;
+      opts.onChange?.(previous, list);
       adapt(previous);
-      if (pending?.[2]) panel?.update(pending[0], pending[1], true, pains);
+      if (pending?.[2]) panel?.update(pending[0], pending[1], true, pains, pending[4]);
     },
     get areaIds() { return areaIds; },
     // The quick check's questions (body-score.mjs quickSet), or null until the map has loaded.
@@ -76,8 +79,9 @@ export function mountBody(doc, questions, opts = {}) {
       map = loaded;
       areaIds = map.areas.map(a => a.id);
       quick = quickSet(questions, map, 8);
-      panel = bodyPanel(doc, { questions, map, onPains: list => { const was = pains; pains = list; adapt(was); },
-        onChoose: () => setLine('') });
+      panel = bodyPanel(doc, { questions, map, onPains: list => { const was = pains; pains = list; opts.onChange?.(was, list); adapt(was); },
+        unified: !!doc.defaultView?.SVGSVGElement && opts.unified !== false, previousRating: opts.previousRating,
+        previous: opts.previous, onQuestion: opts.onQuestion, onChoose: () => setLine('') });
       panel.root.querySelector('#pain-area')?.addEventListener('change', () => setLine(''));
       line = doc.createElement('p');
       line.className = 'note adapt-line';
@@ -87,7 +91,7 @@ export function mountBody(doc, questions, opts = {}) {
       panel.root.open = doc.defaultView.matchMedia?.('(min-width: 64rem)').matches ?? true;
       paper.prepend(panel.root);
       paper.classList.add('with-body');
-      if (pending) panel.update(pending[0], pending[1], pending[2], pending[2] ? pains : pending[3]);
+      if (pending) panel.update(pending[0], pending[1], pending[2], pending[2] ? pains : pending[3], pending[4]);
       opts.onReady?.();
     }).catch(() => { /* The visit works without the body map. */ });
   return api;
