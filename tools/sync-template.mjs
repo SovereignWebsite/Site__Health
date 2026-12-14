@@ -118,7 +118,7 @@ function transform(html, path) {
     s = s.replace(/<\/head>/, `${style}\n</head>`);
     s = /<a [^>]*class="skip"[^>]*>[^<]*<\/a>/.test(s) ? s.replace(/(<a [^>]*class="skip"[^>]*>[^<]*<\/a>)/, `$1\n${topBar}`) : s.replace(/<body>/, `<body>\n${topBar}`);
     s = /<footer>[\s\S]*?<\/footer>/.test(s) ? s.replace(/<\/footer>/, `${credit}\n</footer>`)
-      : s.replace(/<\/body>/, `<aside class="health-foot" aria-label="Health family">\n${credit}\n</aside>\n</body>`);
+      : s.replace(/<\/body>/, `<aside class="health-foot" aria-label="Health family credit">\n${credit}\n</aside>\n</body>`);
   }
   // Phase one has no sharing (config.sharing false), so the rehearsal's banner names only Drive.
   s = s.replace('<span>Drive and the test doctor’s view are simulated. Reloading clears the visit.</span>', '<span>Drive is simulated. Reloading clears the visit.</span>');
