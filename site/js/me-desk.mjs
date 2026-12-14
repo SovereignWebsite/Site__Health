@@ -55,8 +55,6 @@ export function meDesk(doc, h, { body, state, saved, live, load, next, initialAr
   const press = (b, active) => b.setAttribute('aria-pressed',String(active));
   const title = id => body.map.areas.find(a=>a.id===id)?.label || id || '';
   const map = portrait(doc, select);
-  const signalsKey=h('p',{class:'me-caption me-signals'});
-  const icon={pain:'●',stiff:'◆',weak:'▲'};
   // A tap on the figure that is not on an area clears the choice (Dinis, 14 Dec 2026: "click other places in the thing
   // and lose the selection"). An area's own tap reaches its region first.
   map.figure.addEventListener?.('click', e => {
@@ -106,7 +104,7 @@ export function meDesk(doc, h, { body, state, saved, live, load, next, initialAr
   const score = h('strong',{}), question=h('h3',{}), trend=h('p',{class:'me-change',role:'status'});
   // Show the latest matching saved visit or entry beside the current answer. A sample
   // or a missing value must never be labelled as saved.
-  const nowLabel=h('span',{class:'me-origin'});
+  const nowLabel=h('span',{class:'me-origin'}), where=h('span',{class:'me-where',hidden:true});
   const savedLabel=button('',()=>{
     const series=history(), current=latestEntry(series);
     const i=series.findLastIndex(p=>(p.source==='Visit'||p.source==='Entry') && p.level!=null && p!==current);
@@ -173,6 +171,17 @@ export function meDesk(doc, h, { body, state, saved, live, load, next, initialAr
     const last=series.at(-1);
     return entry && last?.source==='Entry' && last.level===entry.level ? last : null;
   }
+  // The latest saved value of this area and symptom (T-18 point 3): from latest() (saved checks and every entry, a
+  // cleared rating included) when the visit gives it, else from the readings. null when nothing is saved: never 0.
+  function savedNow(series) {
+    if (latest) {
+      const list=latest().filter(p=>p.kind===state.kind);
+      const p=list.find(p=>p.area===state.area) ?? list.find(p=>p.area!==state.area && areasFor(body.map,p.area).includes(state.area));
+      return p?.level!=null ? { level:p.level, at:p.at } : null;
+    }
+    const p=series.findLast(p=>(p.source==='Visit'||p.source==='Entry') && p.level!=null);
+    return p ? { level:p.level, at:p.at } : null;
+  }
   function paint() {
     const {area,kind,view}=state;
     const series=history(), draft=valueAt(body.pains,state);
@@ -191,35 +200,34 @@ export function meDesk(doc, h, { body, state, saved, live, load, next, initialAr
       values.set(id, n);
       references.add(id);
     }
-    const signals=new Map();
-    const set=(id,k,level,saved)=>{
-      if(level==null||!kindsFor(body.map,id).includes(k))return;
-      if(!signals.has(id))signals.set(id,new Map());
-      signals.get(id).set(k,{level,saved});
-    };
-    if(!past){
-      for(const [k,regions] of baseline)for(const [id,n] of regions)set(id,k,n,true);
-      for(const p of body.pains)for(const id of areasFor(body.map,p.area))set(id,p.kind,p.level,false);
-    }
-    map.render(view,area,past ? new Map([[area,past.level]]) : values,title(area),references,signals);
-    signalsKey.hidden=!!past||!signals.size;
-    signalsKey.textContent=Object.entries(kinds).filter(([k])=>area==null||allowed.includes(k)).map(([k,label])=>{
-      const item=signals.get(area)?.get(k);
-      return icon[k]+' '+label+(item?' '+item.level+'/10'+(item.saved?' saved':''):area==null?'':' unrated');
-    }).join(' · ');
+    // One mark per area carrying its value for the chosen symptom (Dinis, 14 Dec 2026: "those dots above are weird":
+    // the extra symptom marks of PR #23 above each ring were removed; the ring keeps its colour and the dashed ring for
+    // the last saved rating).
+    map.render(view,area,past ? new Map([[area,past.level]]) : values,title(area),references);
     linked?.show(past ? null : area, typeof answers === 'function' ? answers() : answers);
-    summary.textContent=area==null ? 'No area chosen' : (past ? day(past.at)+' · ' : '')+title(area)+' · '+kinds[kind]+' · '+(active==null?'Unrated':active+'/10');
+    // T-18 point 3: a saved value leads ("Right knee · 3/10 · 12 Dec"), with a smaller "Add a rating" when the draft has
+    // none; only an area with nothing saved says "No rating yet". Pain is the default symptom, so only others are named.
+    const now=area==null || past ? null : savedNow(series);
+    const valueText=n=>(kind==='pain' ? '' : kinds[kind]+' ')+n+'/10';
+    const dated=at=>Number.isFinite(Date.parse(at)) ? ' · '+day(at) : '';
+    summary.replaceChildren(area==null ? 'No area chosen' : past ? day(past.at)+' · '+title(area)+' · '+kinds[kind]+' · '+active+'/10' :
+      draft!=null ? title(area)+' · '+(logged ? valueText(draft)+dated(logged.at) : kinds[kind]+' · '+draft+'/10') :
+      now ? title(area)+' · '+valueText(now.level)+dated(now.at) : title(area)+' · '+kinds[kind]+' · No rating yet');
+    if (area!=null && !past && draft==null && now) summary.append(h('small',{class:'me-add'},'Add a rating'));
     question.textContent=area==null ? 'Tap a body area to rate it.' : past ? past.source+' · '+day(past.at)+(past.source==='Sample'?'':' · '+time(past.at)) :
       kind==='pain' ? 'How much does it hurt?' : 'How much '+kinds[kind].toLowerCase()+' do you feel?';
     score.textContent=active ?? '–';
-    nowLabel.textContent=past ? 'Earlier reading' : logged ? 'Saved entry' : 'Draft';
+    // T-18 point 4: the rating just saved is the Latest, and says where it is saved.
+    nowLabel.textContent=past ? 'Earlier reading' : logged ? 'Latest' : 'Draft';
+    where.textContent=!past && logged ? (live ? 'saved in your Drive' : 'saved in this tab') : '';
+    where.hidden=!where.textContent;
     const visit=series.findLast(p=>(p.source==='Visit'||p.source==='Entry') && p.level!=null && p!==logged);
     // Its space is kept when there is nothing to show, so the scale never moves between areas (Dinis, 14 Dec 2026).
     const noPrior=!!past || !visit;
     savedLabel.setAttribute('data-empty',String(noPrior));
     savedLabel.disabled=noPrior;
     savedLabel.setAttribute('aria-hidden',String(noPrior));
-    savedLabel.textContent=visit ? 'Last saved · '+visit.level+'/10 · '+new Date(visit.at).toLocaleDateString(
+    savedLabel.textContent=visit ? (logged ? (visit.source==='Entry' ? 'Previous entry · ' : 'Previous check · ') : 'Last saved · ')+visit.level+'/10 · '+new Date(visit.at).toLocaleDateString(
       'en-GB',{day:'numeric',month:'short',year:'numeric'})+' ↗' : 'Last saved';
     context.textContent=
       (references.size ? 'Dashed rings show the last saved rating for each area. A solid ring shows a new rating.' :
@@ -267,16 +275,18 @@ export function meDesk(doc, h, { body, state, saved, live, load, next, initialAr
       prev.hidden=more.hidden=true;
       range.textContent='';
       nowLabel.textContent='';
+      where.textContent='';
+      where.hidden=true;
     }
   }
   const root=h('section',{class:'me-desk','aria-label':'Digital Me'},
     div('me-top',div('me-intro',h('h2',{},'Digital Me'),h('p',{class:'me-caption'},'Tap a body area, then choose a number.')),next),
     div('me-columns',
-      div('me-portrait',div('me-views',views),map.figure,summary,signalsKey),
+      div('me-portrait',div('me-views',views),map.figure,summary),
       div('me-recording',
         div('me-field',field,div('me-symptoms',symptoms)),
         context,
-        div('me-heading',question,div('me-score',nowLabel,score,h('span',{},' / 10'))),
+        div('me-heading',question,div('me-score',nowLabel,score,h('span',{},' / 10'),where)),
         savedLabel,
         scaleBox,div('me-ends','None',h('span',{},'Most intense')),
         linked?.root,

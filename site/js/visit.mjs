@@ -3,7 +3,7 @@ import { getConfig } from './api.mjs';
 import { visitPages, examples } from './visit-pages.mjs';
 import { visitTrends } from './visit-trends.mjs';
 import { dashboard, samples, checkSummary } from './dashboard.mjs';
-import { forgetDevice, rememberSignIn, signInRemembered } from './api.mjs';
+import { forgetDevice, rememberSignIn, signInRemembered, resumeWithin } from './api.mjs';
 // The rehearsal passes an in-memory Google service to the shared store.
 import { sections, validateAnswers, rangeHint } from './api.mjs';
 import { formatValue, download, toJSON, checkDate } from './api.mjs';
@@ -11,9 +11,10 @@ import { syntheticUsers } from './api.mjs';
 import { loadDriveStore, DriveStoreError } from './api.mjs';
 import { createRehearsal } from './api.mjs';
 import { reportText, recipientEmail, byVisitDate } from './visit-model.mjs';
-import { buildPayload, doctorLink, decodePayload, describePayload, fromHash, AREA_MAP, doctorUrl, KINDS } from './api.mjs';
+import { fitPayload, doctorLink, decodePayload, describePayload, earlierChecks, fromHash, AREA_MAP, doctorUrl, KINDS, MAX_CHECKS, MAX_CHARS } from './api.mjs';
 import { driveClientId, liveOrigin, shareOn, visitLabel, SYNTHETIC_LABEL, liveStoreOptions, realData } from './visit-config.mjs';
 import { renderInspector } from './inspector.mjs';
+import { clearTimeline } from './timeline-recorder.mjs';
 // Test data panel (sample profiles, past dates, series): see the block after sample() below.
 import { PROFILES, profileAnswers, backdate, generateSeries } from './sample-profiles.mjs';
 import { samplePanel } from './sample-panel.mjs';
@@ -51,7 +52,12 @@ export const visitLogs = new WeakMap();
 export const visitQuestions = new WeakMap();
 // The change log each window saves when it closes (one set of listeners per window, even when the visit mounts again).
 const unloadLogs = new WeakMap();
-export function mountVisit(doc, questions, live = false) {
+// The visit's moments for the timeline (B20, admin/timeline/): visit-page.mjs passes timeline-recorder.mjs's mark;
+// absent (the tests, another page), nothing is recorded. Only these names, and as detail only a count or one of
+// TIMELINE_PAGES: never an answer, a rating, an email or a name.
+export const TIMELINE_PAGES = ['digital-me', 'review', 'history', 'sharing', 'my-data', 'other'];
+export function mountVisit(doc, questions, live = false, { mark = () => {} } = {}) {
+  const moment = (name, detail) => { try { mark(name, detail); } catch { /* the timeline never stops the visit */ } };
   const screen = doc.getElementById('screen');
   const steps = doc.getElementById('steps');
   const session = doc.getElementById('session');
@@ -99,7 +105,8 @@ export function mountVisit(doc, questions, live = false) {
     if (rating) return { level: rating.level, at: rating.at };
   }
   const body = mountBody(doc, asked, { answers: () => answers, onAdapt: () => adapted(), onReady: mountDesk,
-    previous, previousRating, unified: useDesk, onQuestion, onChange: painsChanged });
+    previous, previousRating, unified: useDesk, onQuestion, onChange: painsChanged,
+    onDated: useDesk ? () => choose(0, start, 'Digital Me') : null });
   // Every change saved as an entry (plan item B14, Dinis, 14 Dec 2026: "As soon as the user make a change, we should
   // save it ... a log of every single entry"). Each rating on Digital Me and each answer the person changes is recorded
   // at once, and saved after a short pause (one append for a burst of taps) as an encrypted row of the "entries"
@@ -189,8 +196,13 @@ export function mountVisit(doc, questions, live = false) {
   const sessionStart = new Date().toISOString();
   const points = () => timeline(entryLog.list(), rows, { pains: savedPains, since: sessionStart });
   const latestAnswers = () => Object.fromEntries(Object.entries(folded().answers).map(([id, a]) => [id, a.value]));
+  // "No entries yet" on the first page (T-18 point 3) is true only until the first entry: then it says so no more.
+  let emptyWords = [];
   function remember(entry) {
-    try { return entryLog.record(entry); } catch { return null; } // an entry the log refuses is not a change it keeps
+    let made = null;
+    try { made = entryLog.record(entry); } catch { return null; } // an entry the log refuses is not a change it keeps
+    if (made && emptyWords.length) { for (const [el, text] of emptyWords) el.textContent = text; emptyWords = []; }
+    return made;
   }
   // One answer the person changed (a value the question accepts, and not the value it already has).
   // confirm: the same value given again counts when the one held is old enough for Review to ask again (it is dated now).
@@ -272,7 +284,7 @@ export function mountVisit(doc, questions, live = false) {
   }
   // R10-06: once a question is on screen the check has started, so the map no longer asks the patient to start one.
   let asking = false;
-  const idleText = () => asking ? 'Answer a question to see it change.' : 'Start a check and watch it change as you answer.';
+  const idleText = () => asking ? 'Answer a question to see it change.' : 'Add information and watch it change as you answer.';
   // Review draws where the person is now (Dinis, 14 Dec 2026: "my digital me should represent where I am now"): the
   // latest value of every answer and rating, with the draft over them. Tapping an area there shows its answers and rating.
   let latestView = false;
@@ -302,11 +314,21 @@ export function mountVisit(doc, questions, live = false) {
   function meter(id, kind) {
     if (doc.dispatchEvent) doc.dispatchEvent(new CustomEvent('hc-view', { detail: { id, kind } }));
   }
+  // The credit activity (meter.mjs): only the name of what was done, from its fixed list, never what it held.
+  function activity(id) {
+    if (doc.dispatchEvent) doc.dispatchEvent(new CustomEvent('hc-activity', { detail: { id } }));
+  }
   let busy = false, page = 0, index = 0, answers = {}, pending, current;
   let drive, owner, granted = false, exists = false, legacy = false;
   // olderRows: checks saved with a passphrase before it was removed, listed as locked (older format) and kept out of
   // everything else.
   let reportProblem = null, rows = [], olderRows = [], shares = [], selected = new Set(), recipient = sim?.recipient || '';
+  // What the doctor link carries besides the ticked answers: the history (earlier checks) and the ratings for where it
+  // hurts. The history goes with Select all (Dinis, 14 Dec 2026: "select all should include the saved checks since it
+  // is important for the doctor to have the history"), so it is off until Select all, or the person, ticks it (review
+  // HC71-2: one ticked answer does not send the history). Back to the default whenever a check is chosen to share.
+  const SHARE_DEFAULT = { earlier: false, pains: true };
+  let include = { ...SHARE_DEFAULT };
   // Only describe completed actions in this tab. Keep values, addresses and credentials out of the timeline.
   const events = [];
   function record(action) {
@@ -343,9 +365,12 @@ export function mountVisit(doc, questions, live = false) {
   const OPEN_STEPS = ['Connecting to Google Drive', 'Opening saved checks', 'Loading body map entries', 'Loading your change log'];
   function stage(label, hint, at) {
     const step = Number.isInteger(at);
-    progress = step && layout?.classList.contains('welcome') ? loadingCard(doc, { steps: OPEN_STEPS, at, label, hint }) :
-      h('span', { class: 'visit-progress' }, h('strong', {}, (step ? 'Step ' + (at + 1) + ' of ' + OPEN_STEPS.length + ' · ' : '') + label),
-        hint && h('span', {}, hint));
+    const line = () => h('span', { class: 'visit-progress' }, h('strong', {}, (step ? 'Step ' + (at + 1) + ' of ' + OPEN_STEPS.length + ' · ' : '') + label),
+      hint && h('span', {}, hint));
+    // A page chosen while its data opens (B19, frame() below) shows the card on that page, under its heading; the
+    // live region keeps the one line.
+    if (step && opening) opening.replaceChildren(loadingCard(doc, { steps: OPEN_STEPS, at, label, hint }));
+    progress = step && !opening && layout?.classList.contains('welcome') ? loadingCard(doc, { steps: OPEN_STEPS, at, label, hint }) : line();
     status.replaceChildren(progress);
   }
   let waitingForSave = false;
@@ -358,7 +383,8 @@ export function mountVisit(doc, questions, live = false) {
     }
     const initial = page;
     busy = true;
-    screen.inert = steps.inert = session.inert = true;
+    // The visit steps stay usable (B19): a page chosen while this runs becomes the current page at once (choose()).
+    screen.inert = session.inert = true;
     status.textContent = '';
     const wait = setTimeout(() => {
       if (!status.textContent) stage(live ? 'Waiting for a response…' : 'Preparing the example in this tab…');
@@ -387,7 +413,13 @@ export function mountVisit(doc, questions, live = false) {
       // A completion message or error may already have replaced this progress marker.
       if (progress && status.children[0] === progress) status.textContent = '';
       progress = null;
-      screen.inert = steps.inert = session.inert = busy = false;
+      screen.inert = session.inert = busy = false;
+      // A page chosen and still only framed (its step failed, or was cancelled) says so, with a way to try again.
+      if (opening && (screen.contains ? screen.contains(opening) : screen.children?.includes?.(opening))) {
+        const { tab, fn } = framed;
+        opening.replaceChildren(p(PAGE_NAMES[tab] + ' could not open just now.'), actions(btn('Try again', fn)));
+        opening = null;
+      }
       // Move focus to a new screen the person asked for, never to the first screen at page load: on a phone that
       // scrolled the example about 550 px down, past the banner and the visit steps (round 1, R1-09).
       // A new screen starts at its heading (R6-01): the browser does not scroll a focused element that is partly in
@@ -398,6 +430,10 @@ export function mountVisit(doc, questions, live = false) {
         if (top < 0 || top > (doc.defaultView?.innerHeight ?? Infinity)) screen.scrollIntoView?.({ block: 'start' });
       }
     }
+    // A page chosen while this step ran, and not the one it ended on, opens now.
+    const next = queued;
+    queued = null;
+    if (next && next.tab !== shownTab) await run(next.fn);
   }
   const btn = (label, fn, cls = 'primary') => h('button', {
     type: 'button', class: cls, onclick: () => run(fn), 'aria-label': cls === 'primary google-login' ? label : null,
@@ -408,8 +444,46 @@ export function mountVisit(doc, questions, live = false) {
     if (tab === 3 && !shareOn) return start();
     return ([start, review, history, sharing, inspect][tab] || start)();
   }
+  // The visit steps (the side nav). A click makes that page the current one at once, its step highlighted and its heading
+  // shown, before any Google window or loading (B19, Dinis, 14 Dec 2026: "I clicked on history, but now I'm still on
+  // review"); the loading shows on that page, and it fills in when the data is there. Chosen while another step runs,
+  // the page is framed the same way and opens as soon as that step ends.
+  const PAGE_NAMES = ['Digital Me','Review','History','Sharing','My data'];
+  let shownTab = null, queued = null, opening = null, framed = null;
+  function navItems() {
+    const home = useDesk && doc.querySelector?.('.paper') ? ['Digital Me', start] : ['Questionnaire', questionnaire];
+    // Without sharing (config.sharing false) the Sharing tab is left out; tabs keep their index for aria-current.
+    return [home, ['Review', review], ['History', history],
+      ['Sharing', sharing], ['My data', inspect]].map(([label, fn], i) => [label, fn, i]).filter(([label]) => shareOn || label !== 'Sharing');
+  }
+  function drawSteps(tab) {
+    steps.replaceChildren(...navItems().map(([label, fn, tabIndex], i) => h('button', {
+      type: 'button', 'aria-current': tab === tabIndex ? 'step' : null, onclick: () => choose(tabIndex, fn, label),
+    }, h('span', { 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')), label)));
+  }
+  function frame(tab, label = PAGE_NAMES[tab]) {
+    pages.show(tab, PAGE_NAMES[tab]);
+    layout?.classList.remove('welcome');
+    drawSteps(tab);
+    shownTab = tab;
+    opening = h('div', { class: 'page-opening' }, p('Opening ' + label + '…', 'lede'));
+    framed = { tab, fn: navItems().find(([, , i]) => i === tab)?.[1] || (() => openPage(tab)) };
+    screen.replaceChildren(p(live ? 'Signed in' : example ? 'Example visit' : 'Rehearsal', 'eyebrow'), h('h2', {}, label), opening);
+  }
+  function choose(tab, fn, label) {
+    if (busy || waitingForSave) {
+      queued = { tab, fn };
+      frame(tab, label);
+      return;
+    }
+    if (tab !== shownTab) frame(tab, label);
+    return run(fn);
+  }
   function show(tab, kicker, heading, ...content) {
-    pages.show(tab, ['Digital Me','Review','History','Sharing','My data'][tab]);
+    pages.show(tab, PAGE_NAMES[tab]);
+    moment('page drawn', TIMELINE_PAGES[tab] ?? 'other');
+    opening = null;
+    shownTab = tab;
     // The inspector and the reader's copy need the entire page, with no live draft beside them.
     const paper = doc.querySelector?.('.paper');
     paper?.classList?.toggle?.('record-only', tab === 3 || tab === 4 || tab < 0);
@@ -422,15 +496,9 @@ export function mountVisit(doc, questions, live = false) {
       tab === 2 && heading === 'Your saved check' ? 'result' : kind;
     if (tab >= 0) meter((live ? 'g-' : example ? 'sample-' : 'r-') + route, example ? 'example' : kind);
     status.textContent = '';
-    const home = useDesk && doc.querySelector?.('.paper') ? ['Digital Me', start] : ['Questionnaire', questionnaire];
-    // Without sharing (config.sharing false) the Sharing tab is left out; tabs keep their index for aria-current.
-    const nav = [home, ['Review', review], ['History', history],
-      ['Sharing', sharing], ['My data', inspect]].map(([label, fn], i) => [label, fn, i]).filter(([label]) => shareOn || label !== 'Sharing');
     closePortrait?.();
     closePortrait = null;
-    steps.replaceChildren(...nav.map(([label, fn, tabIndex], i) => h('button', {
-      type: 'button', 'aria-current': tab === tabIndex ? 'step' : null, onclick: () => run(fn),
-    }, h('span', { 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')), label)));
+    drawSteps(tab);
     session.replaceChildren(p(live ? 'Signed in' : example ? 'Example visit' : 'Offline rehearsal'),
       ...(owner ? [profile(example && profileId !== '1' ? { ...owner, name: sampleNames[profileId] } : owner)] : []),
       quiet('End session', confirmEnd));
@@ -476,6 +544,8 @@ export function mountVisit(doc, questions, live = false) {
     rows = olderRows = [];
     keysState = null;
     keysFailed = false;
+    storedView = null;
+    keysRead = false;
     grantsState = null;
     grantsFailed = false;
     exampleAgents.clear();
@@ -501,6 +571,9 @@ export function mountVisit(doc, questions, live = false) {
       let failed = false;
       try { await drive?.signOut(); } catch { failed = true; }
       clearVisit();
+      // Review HC88-1: End session also clears the visit timeline kept in this browser (health.timeline.v1) and what
+      // this page recorded so far. The off switch (health.timeline.off) stays: it is a preference, not data.
+      clearTimeline();
       if (live) login();
       else if (example) doc.defaultView.location.replace('../visit/');
       else mountVisit(doc, questions, live);
@@ -561,6 +634,10 @@ export function mountVisit(doc, questions, live = false) {
     if (rehearsal && adaptiveFactory) return adaptiveStart(entry);
     question(0);
   }
+  // An empty account (T-18 point 3): no saved check and no entry, once what is saved has been read (the rehearsal and
+  // the examples hold everything in this tab). The first page then says "No entries yet" with one Add information.
+  const emptyAccount = () => !rows.length && !entryLog.list().length && (!live || historyReady);
+  const noted = (el, later) => { if (later) emptyWords.push([el, later]); return el; };
   function overview() {
     if (rows.length) {
       const first = rows[0], last = rows.at(-1);
@@ -573,21 +650,22 @@ export function mountVisit(doc, questions, live = false) {
             h('dt', {}, 'Checks'), h('dd', {}, String(rows.length)),
             h('dt', {}, 'First check'), h('dd', {}, longDate(first.savedAt)),
             h('dt', {}, 'Kept in'), h('dd', {}, live ? 'Your Google Drive' : 'This tab (simulated)')),
-          box('dash-actions', btn('What we know about you', known), alt('Start a new check', newCheck), alt('Open history', history),
-            shareOn && alt('Share latest check', () => { current = rows.at(-1); selected.clear(); selectReport(); }))));
+          box('dash-actions', btn('What we know about you', known), alt('Add information', newCheck), alt('Open history', history),
+            shareOn && alt('Share latest check', () => { current = rows.at(-1); selected.clear(); include = { ...SHARE_DEFAULT }; selectReport(); }))));
     }
     const ghost = ['Sleep', 'Activity', 'Energy'].map(label => h('li', {}, label, h('span', {}, 'No data yet')));
     const locked = live && !granted;
+    const empty = !locked && emptyAccount();
     return box('home-dash empty',
       h('section', { class: 'dash-empty', 'aria-label': 'Your stats' },
         p('Your stats', 'eyebrow'),
-        h('h3', {}, locked ? 'Open your history to see your stats' : 'No checks yet'),
+        noted(h('h3', {}, locked ? 'Open your history to see your stats' : empty ? 'No entries yet' : 'No checks yet'), empty && 'No checks yet'),
         p(locked ? 'Sleep, activity and energy from your saved checks appear here, with a chart over time. They open with the Drive access you gave at sign-in.' :
           live ? 'Save your first check to start your stats.' :
             'Save a check, or add a series of sample checks under Test data, to see your stats here.'),
         h('ul', { class: 'dash-ghost', 'aria-hidden': 'true' }, ghost),
-        actions(locked ? btn('Open history', history) : btn('Start a new check', newCheck),
-          locked ? alt('Start a new check', newCheck) : null,
+        actions(locked ? btn('Open history', history) : btn('Add information', newCheck),
+          locked ? alt('Add information', newCheck) : null,
           locked && quiet('Inspect stored data', inspect))));
   }
   function trends() {
@@ -618,6 +696,7 @@ export function mountVisit(doc, questions, live = false) {
       sample: { url: SAMPLE_CSV, text: async () => (await fetch(SAMPLE_CSV)).text() },
       onImported: made => {
         record('Imported ' + made.length + ' measurements from a file read in this tab.');
+        activity('import-run');
       },
     });
   }
@@ -635,10 +714,35 @@ export function mountVisit(doc, questions, live = false) {
       .map(p => ({ at: p.at, source: 'Entry', pains: p.pains }));
     deskSlot.replaceChildren(meDesk(doc,h,{ body, state:deskState, saved, live, load, questions: asked, answers, previous, onQuestion, initialArea, initialKind,
       entries, latest: () => folded().pains, saving: saving(), undo: ratingUndo,
-      next:resumeDraft ? alt('Resume check', questionnaire) : alt('Start check', newCheck) }));
+      // On an empty account the one Add information is beside "No entries yet" (overview), not here as well.
+      next:resumeDraft ? alt('Continue adding information', questionnaire) : !emptyAccount() && alt('Add information', newCheck) }));
     initialArea = initialKind = undefined;
   }
+  // Your history on Digital Me (B16, Dinis, 14 Dec 2026: "open your history ... You should see the history here"):
+  // the last few checks, newest first, each with its date, its sleep, activity and energy, and its ratings for where it
+  // hurts. Only what this tab has already read: nothing is read from Drive to draw it.
+  const RECENT = 3;
+  const SYMPTOM = { pain: 'pain', stiff: 'stiffness', weak: 'weakness' };
+  function recentHistory() {
+    const area = id => body.map?.areas?.find(a => a.id === id)?.label ?? String(id).replace(/_/g, ' ');
+    const ratings = r => (savedPains[r.id] || []).filter(e => e && e.level != null && SYMPTOM[e.kind])
+      .map(e => area(e.area) + ' ' + SYMPTOM[e.kind] + ' ' + e.level + '/10');
+    const recent = rows.slice(-RECENT).reverse();
+    const all = h('button', { type: 'button', class: 'secondary', onclick: () => choose(2, history, 'History') },
+      rows.length ? 'See all your history' : 'Open History');
+    return h('section', { class: 'recent-history', 'aria-labelledby': 'recent-history' },
+      h('h3', { id: 'recent-history' }, 'Your history'),
+      recent.length ? h('ol', { class: 'recent-checks' }, recent.map(r => h('li', {},
+        h('strong', {}, checkDate(r.savedAt)), ' ',
+        h('span', {}, checkSummary(r.answers, r.locked)),
+        ratings(r).length > 0 && h('span', { class: 'recent-ratings' }, ratings(r).join(' · '))))) :
+        noted(p(live && !historyReady ? 'Your saved checks show here once History has read them from your Drive.' :
+          emptyAccount() ? 'No entries yet.' : 'No checks saved yet.', 'hint'), emptyAccount() && 'No checks saved yet.'),
+      rows.length > RECENT && p('Showing the last ' + RECENT + ' of ' + rows.length + ' checks.', 'hint'),
+      !emptyAccount() && actions(all));
+  }
   function start() {
+    emptyWords = [];
     const slot = box('me-slot');
     show(0, live ? 'Signed in  /  Dashboard' : 'Dashboard', rows.length ? 'Your check-ups at a glance' : 'A check-up you can share',
       rows.length && box('last-check',
@@ -646,6 +750,7 @@ export function mountVisit(doc, questions, live = false) {
           p(checkSummary(previous(),rows.at(-1).locked))),
         actions(btn('Update from last check', usePrevious), alt('Add a new reading', () => review()))),
       slot,
+      recentHistory(),
       !rows.length && p('18 questions in 5 sections about sleep, activity and how you feel.' + (live && realData ? '' : ' Use fictional details only.'), 'lede'),
       rehearsal && adaptiveFactory && box('ag-next',
         p('Digital Me · fictional rehearsal', 'eyebrow'),
@@ -964,7 +1069,9 @@ export function mountVisit(doc, questions, live = false) {
         p('Your latest check, ' + checkDate(last.savedAt) + ', already holds these answers: nothing new to save as a check.', 'note');
       slot.replaceChildren(...[
         draftRatings(),
-        h('h3', { id: 'review-ask' }, ask.length ? 'To answer · ' + ask.length : 'Nothing to answer'),
+        // T-18 point 5: nothing to answer, but entries not yet in a saved check (a check can be saved now): say so.
+        h('h3', { id: 'review-ask' }, ask.length ? 'To answer · ' + ask.length : !missing && !stale && !hiddenGap && changed ?
+          'All answers current. Save a check to ' + (shareOn ? 'share' : 'keep') + ' these updates.' : 'Nothing to answer'),
         ask.length ? askRows : p('Every question has an answer from the last ' + STALE_DAYS + ' days. Change any of them below.', 'hint'),
         effective.all.some(q => q.hidden || q.added || q.changed) && p('Your own questions are asked here too, and questions you hid are not. Change them in My data, Your questions.', 'hint'),
         answersBox, saveBox].flat().filter(Boolean));
@@ -1000,6 +1107,7 @@ export function mountVisit(doc, questions, live = false) {
     layout?.classList.add('welcome');
     steps.replaceChildren();
     session.replaceChildren();
+    shownTab = opening = null;
     const returning = live && doc.location.origin === liveOrigin && signInRemembered();
     // The product tour lives on the home page. Only ask for the tap that opens
     // Google's window. After a blocked attempt, the one retry is in #status.
@@ -1011,6 +1119,8 @@ export function mountVisit(doc, questions, live = false) {
         (realData ? '' : ' Use fictional answers only.')),
       actions(!blocked && btn(returning ? 'Continue as before' : 'Sign in with Google', signIn, 'primary google-login'),
         h('a', { href: '../visit/?example=sam' }, 'Use sample data')),
+      // T-18 point 2: the shared-computer advice sits next to the action; the full explanation stays below it.
+      p('Shared computer? Use sample data, or end your session and sign out of Google when you finish.', 'shared-note'),
       p((getConfig().staySignedIn === true ? 'Your sign-in is kept in this browser, sealed, for up to an hour, even if you close the browser: anyone using this browser profile in that hour is signed in as you. ' : '') +
         'On a shared or public computer, use End session and sign out of Google when you finish: anyone using this browser while signed in to your Google account could open your answers.', 'fine'),
       h('a', { href: '../how-it-works/' }, 'How Google Drive stores your checks')));
@@ -1025,28 +1135,32 @@ export function mountVisit(doc, questions, live = false) {
   // persist 'device'): drive.resume() takes back the sign-in this browser kept, with no pop-up and no click. It asks
   // Google nothing when this browser kept nothing. On success the person is signed in as after Sign in, with Drive (the
   // token kept it), and their data opens at once; otherwise the steps below run as before.
-  // v0.5.1 page patch (found live on a family site): while that runs, a person whose browser holds the sign-in flag
-  // sees "Checking your sign-in" (checking()), not the sign-in card, which looked signed out until Google answered. The
-  // card is drawn only once nothing was found: no kept sign-in within RESUME_SECONDS and no flag, or the silent sign-in
-  // refused; or if anything throws on the way. With no flag the card is drawn at once, as before. drive.resume() is
-  // bounded here, in the page (API v0.5 has no resumeWithin): after RESUME_SECONDS it counts as nothing kept, its timer
-  // is cleared in every case, and an answer after that is ignored: that drive store, still busy, is never used again,
-  // and a new one does what comes next (its first step clears the kept sign-in). No signOut() on the old store: that
-  // would remove the flag and turn automatic sign-in off, undoing a sign-in the person may have made meanwhile.
+  // While that runs, a person whose browser holds the sign-in flag sees "Checking your sign-in" (checking()), not the
+  // sign-in card: drawn first, the card looked signed out until Google answered (found live on a family site). The
+  // card is drawn only once nothing was found: no kept sign-in within RESUME_SECONDS (resumeWithin, v0.6) and no flag,
+  // or the silent sign-in refused; or if anything throws on the way. With no flag the card is drawn at once, as before.
+  // A kept sign-in that answers after the time is ignored (see resume-within.mjs). Since API v0.7 the time-out aborts
+  // the drive store's resume() (G17 v0.11.0 resume({ signal })): it resolves null at once, takes nothing back and
+  // removes nothing, and the store is free again. So the same store is reused for the silent sign-in, once that
+  // aborted resume() has settled: it holds no token (G17 never takes one back after the abort) and its next step,
+  // autoSignIn(), starts by ending whatever it held, as a new store's would. Only if it has not settled within
+  // REUSE_WAIT_MS (a resume() that did not honour the abort, still busy with one Google operation) is it dropped and a
+  // new store made, as in v0.6: reusing a busy store would refuse the next step ('busy'), and a late success in it would
+  // hold a token the page never shows.
   let resumed = false;
   const RESUME_SECONDS = 8;
+  const REUSE_WAIT_MS = 1000;
+  // Whether an aborted resume() settles soon: true once it has, false after REUSE_WAIT_MS.
+  const settlesSoon = asking => new Promise(resolve => {
+    const timer = setTimeout(() => resolve(false), REUSE_WAIT_MS);
+    Promise.resolve(asking).then(() => true, () => true).then(done => { clearTimeout(timer); resolve(done); });
+  });
   const liveDrive = () => createDriveStore({ questions, clientId, ...liveStoreOptions, staySignedIn: true });
-  function resumeWithin(resumeFn) {
-    let timer;
-    const late = new Promise(resolve => { timer = setTimeout(() => resolve(null), RESUME_SECONDS * 1000); });
-    let asked;
-    try { asked = Promise.resolve(resumeFn()).catch(() => null); } catch { asked = Promise.resolve(null); }
-    return Promise.race([asked, late]).then(back => back ?? null, () => null).finally(() => clearTimeout(timer));
-  }
   function checking() {
     layout?.classList.add('welcome');
     steps.replaceChildren();
     session.replaceChildren();
+    shownTab = opening = null;
     const card = box('account-entry',
       p('Personal health check', 'eyebrow'),
       h('h2', {}, 'Open Digital Me'),
@@ -1066,20 +1180,25 @@ export function mountVisit(doc, questions, live = false) {
       try {
         const kept = drive = liveDrive();
         stage('Checking for a session in this browser…');
-        const back = await resumeWithin(() => kept.resume());
+        let asking = null;
+        const back = await resumeWithin(opts => (asking = kept.resume(opts)), { seconds: RESUME_SECONDS });
         if (back && drive === kept) {
           owner = back;
+          moment('sign-in resumed');
           rememberSignIn();
           record('Signed in again from this browser, without a pop-up.');
           if (!drive.driveGranted) return start();
           return openAccount();
         }
-        // Nothing kept, or no answer in time: the store still busy with resume() is never used again.
+        // Nothing kept, or no answer in time (resume() aborted): reuse the store once its resume() has settled; a store
+        // still busy with it is never used again.
         if (!signInRemembered()) { drive = null; return; }
+        const reuse = drive === kept && await settlesSoon(asking);
         try {
-          drive = liveDrive();
+          drive = reuse ? kept : liveDrive();
           stage('Checking your Google account…', 'Choose an account if Google asks. If you skip the prompt, you can sign in here.');
           owner = await drive.autoSignIn();
+          moment('silent sign-in done');
         } catch {
           clearVisit();
           return;
@@ -1103,6 +1222,7 @@ export function mountVisit(doc, questions, live = false) {
     stage('Waiting for Google…', 'Continue in the Google window or close it to cancel.');
     try {
       owner = await drive.signIn();
+      moment('sign-in done');
     } catch (error) {
       clearVisit();
       if (error?.code === 'drive_declined') driveDeclined(); else login(error?.code === 'popup_blocked');
@@ -1118,6 +1238,9 @@ export function mountVisit(doc, questions, live = false) {
   // A failed first read is not a failed login. Keep this account and retry only
   // the read. Expired and mismatched accounts still go through run() above.
   async function openAccount() {
+    // The page this address names (Digital Me from the sign-in page), framed while the data opens, so the visit steps
+    // can be used at once (B19).
+    if (!queued) frame(Math.max(0, pages.initial()));
     try {
       await connectDrive(refresh);
     } catch (error) {
@@ -1127,14 +1250,18 @@ export function mountVisit(doc, questions, live = false) {
         h('h2', {}, 'Your checks could not open'),
         actions(error?.code !== 'popup_blocked' && btn('Retry opening checks', openAccount),
           alt('End session', confirmEnd))));
+      opening = null;
       throw error;
     }
-    return openPage(pages.initial());
+    const chosen = queued;
+    queued = null;
+    return chosen ? chosen.fn() : openPage(pages.initial());
   }
   function driveDeclined() {
     layout?.classList.add('welcome');
     steps.replaceChildren();
     session.replaceChildren();
+    shownTab = opening = null;
     screen.replaceChildren(box('account-entry',
       h('h2', {}, 'Drive access is needed'),
       p('You signed in without allowing Drive. Your checks are saved, encrypted, in a spreadsheet this site creates in your Drive, with its key in the app data folder. Allow both Drive permissions to continue.', 'lede'),
@@ -1147,11 +1274,18 @@ export function mountVisit(doc, questions, live = false) {
       alertUser('Formatting applied. Your saved values are unchanged.');
     }), p('Formatting updates the header notes, colours, widths and alignment in Google Sheets.', 'hint')];
   }
-  async function inspect() {
-    if (!granted) return connectDrive(inspect);
-    const snapshot = await drive.inspectStorage();
-    record('Read the sheet reference and key file status. Found ' + snapshot.rows.length + ' saved checks. No changes made.');
-    await loadKeys(true);
+  // My data reads the sheet as stored once, and again only after a save or a delete (setRows clears it), or when the
+  // person asks (Refresh stored data, or after changing a key or grant): B19, "we should be loading these once".
+  let storedView = null, keysRead = false;
+  async function inspect(fresh = false) {
+    if (!granted) return connectDrive(() => inspect(fresh));
+    fresh = fresh === true;
+    if (fresh || !storedView) {
+      storedView = await drive.inspectStorage();
+      record('Read the sheet reference and key file status. Found ' + storedView.rows.length + ' saved checks. No changes made.');
+    }
+    const snapshot = storedView;
+    if (fresh || !keysRead) { await loadKeys(true); keysRead = true; }
     show(4, 'My data', 'How your data is stored',
       p(live ? 'Inspect your Google sheet and the fields this template can read. Viewing the table leaves your files unchanged.' :
         'Explore a simulated spreadsheet. Reloading clears your changes.', 'lede'),
@@ -1160,7 +1294,7 @@ export function mountVisit(doc, questions, live = false) {
         p('Google confirms your identity. With Drive permission, this template reads its own sheet and a key in app data. A report is a separate readable copy. Check which earlier answers and symptoms are included before sharing.'),
         h('a',{href:'../how-it-works/'},'How Google sign-in and storage work'), ' · ',
         h('a',{href:'../privacy/'},'Privacy and access')),
-      actions(alt('Refresh stored data', inspect), btn('Open history', history),
+      actions(alt('Refresh stored data', () => inspect(true)), btn('Open history', history),
         removeOlderButton()),
       renderInspector(doc, snapshot, { questions, responses: rows, live, events }),
       h('section', { class: 'data-questions', 'aria-labelledby': 'data-questions' },
@@ -1205,8 +1339,28 @@ export function mountVisit(doc, questions, live = false) {
       devices.length > 0 && h('ul', { class: 'device-list' }, devices.map(d => h('li', {},
         h('strong', {}, d.label + (d.current ? ' (this device)' : '')), ' ', fp(d.fingerprint), ' ',
         h('span', {}, d.removed ? 'forgotten ' + checkDate(d.removed) : 'added ' + checkDate(d.added))))),
-      k?.device && actions(alt('Forget this device', confirmForgetDevice)),
-      p('End session keeps this device\'s key: it names the device, it is not a sign-in. Forget this device deletes it from this browser and marks it forgotten in your list.', 'hint'));
+      k?.device && actions(k?.devicesTrusted === true && devices.some(d => d.current && !d.removed) && alt('Rename this device', renameDevice),
+        alt('Forget this device', confirmForgetDevice)),
+      p('Each device is named by its browser and system, and the phone\'s model where the browser tells it, never the browser\'s version number (the system\'s name can include its version, such as Windows 11). Rename this device to call it what you like. End session keeps this device\'s key: it names the device, it is not a sign-in. Forget this device deletes it from this browser and marks it forgotten in your list.', 'hint'));
+  }
+  // Rename this device (Dinis Cruz, 14 Dec 2026: a label for the device): the new name goes into the signed device list.
+  async function renameDevice() {
+    const now = keysState?.devices?.find(d => d.current);
+    if (!now) return inspect();
+    const name = input('text', { id: 'device-label', maxlength: 40, spellcheck: 'false', 'aria-describedby': 'device-label-rule' });
+    name.value = now.label;
+    show(4, 'My data  /  Your keys', 'Rename this device',
+      p('The name shows in your device list, signed with your key, so you can tell your devices apart. It stays in your Google Drive\'s app data for this site.', 'lede'),
+      h('label', { class: 'field', for: 'device-label' }, 'This device\'s name'),
+      name,
+      h('p', { class: 'hint', id: 'device-label-rule' }, 'Letters, digits and spaces, up to 40 characters, such as Kitchen tablet.'),
+      actions(btn('Save the name', async () => {
+        const done = await drive.renameThisDevice(name.value);
+        try { keysState = await drive.keys(); keysFailed = false; } catch { keysFailed = true; }
+        record('Renamed this device in your device list: ' + done.label + '.');
+        await inspect(true);
+        alertUser('This device is now called ' + done.label + '.');
+      }), alt('Cancel', inspect)));
   }
   async function confirmForgetDevice() {
     const confirm = input('checkbox');
@@ -1219,7 +1373,7 @@ export function mountVisit(doc, questions, live = false) {
         confirm.checked = false;
         await drive.forgetThisDevice();
         record('Forgot this device: its key was deleted from this browser and marked forgotten in your device list.');
-        await inspect();
+        await inspect(true);
         alertUser('This device was forgotten. Its key is deleted from this browser.');
       }, 'danger'), alt('Cancel', inspect)));
   }
@@ -1229,10 +1383,14 @@ export function mountVisit(doc, questions, live = false) {
   const AGENT_WARNING = 'This gives that agent the key to all your health data in this site. Anything it decrypts is sent to that agent\'s provider (for example Anthropic or OpenAI). You cannot take a key back once given; marking it revoked stops this site listing it, and only a key rotation (coming later) shuts it out.';
   // The live Google visit follows the site's configuration, config.agentAccess (v0.5; off by default: cl-1.health.conductor,
   // 14 Dec 09:19Z, the cell's phase-one rule: health data stays in the person's browser and Drive; handing the data key
-  // to an AI provider waits for Dinis's decision after a security review). The rehearsal keeps the whole flow, with a
+  // to an AI provider waits for Dinis's decision after a security review). Dinis Cruz decided on 14 Dec 2026: "yes agent
+  // access should go live and we need to document it and yes keep that wording": on for this template's own site
+  // (site/js/site-settings.mjs), documented at /agent-access/; the shared default stays off. The rehearsal keeps the whole flow, with a
   // fictional agent: its drive store is given agentAccess true in this tab's memory and talks only to the rehearsal's
   // in-memory Google (connectDrive), never to Drive. agent-grants.mjs and qr.mjs load only when agentsOn().
-  const agentsOn = () => !live || getConfig().agentAccess === true;
+  // Rehearsal and examples follow the site too (cl-1.health.conductor, 14 Dec): shown only with agentAccess, or with
+  // agentAccessDemo (this template's own site), and then with a fictional agent in memory only.
+  const agentsOn = () => getConfig().agentAccess === true || (!live && getConfig().agentAccessDemo === true);
   // Off: one line and no way to give access. A grant given while access was on (review HC68-1) is still listed, with
   // Mark revoked: the drive store reads an existing grants file only, and loads agent-grants.mjs only when there is one.
   function grantItems(g, list) {
@@ -1258,6 +1416,7 @@ export function mountVisit(doc, questions, live = false) {
     return h('section', { class: 'data-agents', 'aria-labelledby': 'data-agents' },
       h('h3', { id: 'data-agents' }, 'Give an agent access'),
       p('An AI agent you use (such as Claude or ChatGPT, with access to your Google Drive) can read your encrypted data only if you give it your data key. It is off until you do. The agent shows you its key; you check it here and hand it a grant that only that agent can open.'),
+      p(h('a', { href: '../agent-access/' }, 'How agent access works, step by step'), 'hint'),
       !live && p('In the rehearsal everything stays in this tab: use Example agent to try it with a fictional agent.', 'hint'),
       grantsFailed && p('Your grants list could not be read just now. Refresh stored data to try again.', 'warning'),
       g?.waiting && p('Agent access is possible after your first save, once your data key exists.'),
@@ -1368,7 +1527,7 @@ export function mountVisit(doc, questions, live = false) {
         grantsState = await drive.revokeGrant(grant.fingerprint);
         grantsFailed = false;
         record('Marked a grant revoked in your grants list. The agent keeps the key it was given.');
-        await inspect();
+        await inspect(true);
         alertUser('Marked revoked. The agent still holds the key it was given.');
       }, 'danger'), alt('Cancel', inspect)));
   }
@@ -1386,12 +1545,14 @@ export function mountVisit(doc, questions, live = false) {
   async function connectDrive(next) {
     if (granted) return next();
     if (sim) {
-      // Agent access on for the rehearsal only, in this tab's memory: this store talks to the rehearsal's in-memory
-      // Google (sim.driveEnv), never to Drive, and the site's own configuration is not changed.
+      // Agent access in the rehearsal follows agentsOn() (agentAccess, or agentAccessDemo), in this tab's memory: this
+      // store talks to the rehearsal's in-memory Google (sim.driveEnv), never to Drive, and the site's own configuration
+      // is not changed. Off on a site without either, so agent-grants.mjs is never loaded there (family profile test).
       drive = createDriveStore({ clientId: sim.driveClientId, env: sim.driveEnv, questions, deviceKeys: simDeviceKeys, deviceName: 'Rehearsal browser',
-        config: { ...getConfig(), agentAccess: true } });
+        config: { ...getConfig(), agentAccess: agentsOn() } });
       owner = await drive.signIn();
       ({ exists } = await drive.grantDrive());
+      moment('drive connected');
       granted = true;
       record('Started an in-memory rehearsal. No connection to Google.');
       return next();
@@ -1405,6 +1566,7 @@ export function mountVisit(doc, questions, live = false) {
       if (error?.code === 'popup_blocked') error.retry = () => connectDrive(next);
       throw error;
     }
+    moment('drive connected');
     granted = true;
     record(exists ? 'Connected Drive. Found your saved checks.' : 'Connected Drive. No saved checks yet.');
     return next();
@@ -1487,7 +1649,7 @@ export function mountVisit(doc, questions, live = false) {
   // the log, saved at once, not a new check: the value holds until the person changes it.
   async function known() {
     if (!granted) return connectDrive(known);
-    if (!rows.length) await refresh();
+    if (!historyReady) await refresh(); // read once; an account with no checks is not read again on each visit (B19)
     const now = folded().answers;
     if (!Object.keys(now).length) return start();
     // Every value each answer has had, oldest first, from checks and entries.
@@ -1507,7 +1669,7 @@ export function mountVisit(doc, questions, live = false) {
     show(1, live ? 'Signed in  /  Your data' : 'Your data', 'What we know about you',
       p('The latest value of each answer, from ' + rows.length + ' saved ' + (rows.length === 1 ? 'check' : 'checks') +
         ' and every change since, the last on ' + longDate(newest) + '. Change any one value: it is saved at once, and the others stay as they are.', 'lede'),
-      actions(btn('Start a new check', newCheck), alt('Open history', history)),
+      actions(btn('Add information', newCheck), alt('Open history', history)),
       groups.map(g => h('section', { class: 'known', 'aria-label': g.name },
         title(g.name),
         h('dl', { class: 'known-list' }, g.questions.map(q => [
@@ -1553,9 +1715,11 @@ export function mountVisit(doc, questions, live = false) {
     lockRows();
     if (live) stage('Opening saved checks…', 'Reading and decrypting your answers in this tab.', 1);
     setRows(await drive.history());
+    moment('history read', rows.length + olderRows.length);
     record('Read ' + rows.length + ' saved checks for this account.' + (olderRows.length ? ' ' + olderRows.length + ' older checks are locked (older format).' : ''));
     if (live && rows.length && drive.pains) stage('Loading body map entries…', 'Matching past ratings to saved checks.', 2);
     savedPains = rows.length && drive.pains ? await drive.pains() : {};
+    if (rows.length && drive.pains) moment('ratings read');
     historyReady = true;
     await loadQuestions();
     await loadEntries();
@@ -1565,7 +1729,7 @@ export function mountVisit(doc, questions, live = false) {
   // only read. A failure does not stop the checks from opening: My data says so. force: read again (My data).
   async function loadKeys(force = false) {
     if (!drive?.keys || (!force && keysState?.person && keysState.device)) return;
-    try { keysState = await drive.keys(); keysFailed = false; }
+    try { keysState = await drive.keys(); keysFailed = false; moment('keys read'); }
     catch { keysFailed = true; }
     // With agent access off too (review HC68-1): the drive store then only looks for an existing grants file.
     if (!force || !drive.grants) return;
@@ -1590,6 +1754,7 @@ export function mountVisit(doc, questions, live = false) {
     if (live) stage('Loading your change log…', 'Reading and decrypting every saved change in this tab.', 3);
     try {
       await entryLog.load();
+      moment('entries read', entryLog.list().length);
       entriesFailed = false;
       entriesLoaded = true;
     } catch {
@@ -1598,6 +1763,7 @@ export function mountVisit(doc, questions, live = false) {
     }
   }
   function setRows(all) {
+    storedView = null; // My data reads the sheet again: the checks were read again
     rows = byVisitDate(all.filter(r => !r.older));
     olderRows = byVisitDate(all.filter(r => r.older));
   }
@@ -1625,6 +1791,7 @@ export function mountVisit(doc, questions, live = false) {
       return alertUser('Could not verify the saved check. Open history before trying again.');
     }
     record('Verified all 18 answers by reading back the saved row.');
+    activity('check-saved');
     await savePainsFor(stored);
     checkEntries(stored, savedPains[stored.id] || []);
     body.reset();
@@ -1734,20 +1901,45 @@ export function mountVisit(doc, questions, live = false) {
       h('ul', {},
         h('li', {}, 'A new, readable text file is created in ' + (live ? 'your own Google Drive (My Drive), named like “Synthetic Health Check ' + new Date().toISOString().slice(0, 10) + '.txt” (the date in UTC, as the file name uses).' :
           'the simulated Drive in this tab. In the Google visit it is a file in your own Drive.')),
-        h('li', {}, 'It lists only the answers you tick from this check. Its last line is a link to this site’s doctor view; the link itself carries those answers and, unless you untick them on the next screen, the same questions from your earlier checks and this check’s ratings for where it hurts.'),
+        h('li', {}, 'It lists only the answers you tick from this check. Its last line is a link to this site’s doctor view, and the link itself carries those answers.'),
+        h('li', {}, 'Select all also sends your history: the same questions from your earlier saved checks, and your ratings for where it hurts from each check. It goes with the link because the doctor needs the trend over time, not one day. You can untick your history, or any answer, before you share, and the next screen shows exactly what the link carries: each answer and rating from this check, and each earlier check with its date, its answers and its ratings.'),
+        h('li', {}, 'One link holds at most ' + MAX_CHECKS + ' checks and ' + MAX_CHARS.toLocaleString('en-GB') + ' characters. With a longer history, the most recent earlier checks that fit go with it, and this screen says how many.'),
         h('li', {}, 'The Google account you type gets read access to that one file, as a Drive reader. It does not get your private spreadsheet, your key, your other answers or your Google account.'),
+        h('li', {}, 'The link is not encrypted: anyone who gets it, or finds it where it was kept (a forwarded email, a chat, browser history), can read everything it carries, your history included. Give it only to the person you mean it for.'),
         h('li', {}, 'No email is sent. You copy the link and give it to the reader yourself.'),
         h('li', {}, 'The reader can download or copy the file. Revoking access later stops them opening it, but cannot recall a copy they already made. The file stays in your Drive until you delete it there.')),
       h('a', { href: '../privacy/' }, 'Privacy and access'));
+  }
+  // Entries newer than the newest saved check (T-18 point 6): a report carries checks only, so say that a new check
+  // is needed to include them, with a way to Review. Imported measurements are not part of a check and are left out.
+  const shortDay = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short',
+    ...(new Date(s).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+  function laterEntries(check, words = 'This check') {
+    const newest = rows.at(-1);
+    if (!newest || !check) return null;
+    const since = Date.parse(newest.savedAt);
+    if (!points().some(pt => pt.kind === 'entry' && !pt.measures?.length && Date.parse(pt.savedAt) > since)) return null;
+    return h('p', { class: 'note share-later' }, words + ' is from ' + shortDay(check.savedAt) + '. Save a new check to include later entries. ',
+      quiet('Go to Review', review));
+  }
+  // What goes with the answers ticked now (T-18 point 6), counted from the payload fitPayload makes for this choice,
+  // as the preview's describePayload words it: "1 answer · 2 ratings · 0 earlier checks".
+  function selectionWords() {
+    if (!selected.size) return 'No answer ticked yet.';
+    const data = fitPayload(questions, rows, current, selected, savedPains, include).data;
+    const now = data.c.at(-1), n = Object.keys(now.a).length, r = now.p?.length ?? 0, e = data.c.length - 1;
+    return 'Goes with this selection: ' + n + (n === 1 ? ' answer' : ' answers') + ' · ' + r + (r === 1 ? ' rating' : ' ratings') +
+      ' · ' + e + (e === 1 ? ' earlier check' : ' earlier checks') + '.';
   }
   function selectReport() {
     if (!current) {
       show(3, 'Reports', 'Choose a saved check',
         p(rows.length ? 'Choose a check to preview. Nothing is shared until you confirm access.' :
           'Save a check or open one from history to select answers for a separate report.'),
+        laterEntries(rows.at(-1), 'Your newest check'),
         rows.length > 0 && shareExplained(),
         rows.slice().reverse().map((r,i) => box('row', when(r.savedAt,checkSummary(r.answers,r.locked)),
-          btn('Choose check ' + (rows.length-i), () => { current = r; selected.clear(); selectReport(); }))),
+          btn('Choose check ' + (rows.length-i), () => { current = r; selected.clear(); include = { ...SHARE_DEFAULT }; selectReport(); }))),
         actions(alt('Open history', history), alt('Review answers', review)));
       return;
     }
@@ -1762,73 +1954,127 @@ export function mountVisit(doc, questions, live = false) {
       if (field) { to.setAttribute('aria-invalid', 'true'); to.focus?.(); }
     };
     // Every answer in one tick (Dinis, 14 Dec 2026: "I should be able to click on all of them to share all of it, a
-    // checkbox"). It follows the ticks below: ticked when all are, part-ticked when some are.
+    // checkbox"), and with them the history (Dinis, 14 Dec 2026: "yes select all should include the saved checks since
+    // it is important for the doctor to have the history"). It follows the ticks below: ticked when every answer and
+    // the history are, part-ticked when some are.
+    const before = Math.max(0, rows.findIndex(r => r === current || (r.id && r.id === current.id)));
     const ticks = [];
-    const all = input('checkbox', { name: 'all-answers', checked: selected.size === questions.length,
+    const pastTick = before > 0 && input('checkbox', { name: 'share-history', checked: include.earlier === true,
+      onchange: e => { include = { ...include, earlier: e.target.checked }; sync(); } });
+    const whole = () => selected.size === questions.length && (!pastTick || include.earlier);
+    const all = input('checkbox', { name: 'all-answers', checked: whole(),
       onchange: e => {
         for (const [q, box] of ticks) { box.checked = e.target.checked; e.target.checked ? selected.add(q.id) : selected.delete(q.id); }
-        all.indeterminate = false;
+        if (pastTick) { pastTick.checked = e.target.checked; include = { earlier: e.target.checked, pains: e.target.checked || include.pains }; }
+        sync();
       } });
-    const sync = () => { all.checked = selected.size === questions.length; all.indeterminate = selected.size > 0 && !all.checked; };
+    // How much of the history one link holds, for the answers ticked now (every answer while none is ticked). The two
+    // labels count the earlier checks that go, after fitPayload's limits, not every earlier check (review HC71-2).
+    const fits = h('p', { class: 'note share-fit', 'aria-live': 'polite' });
+    const goes = h('p', { class: 'note share-goes', 'aria-live': 'polite' });
+    const allWords = h('span', {}), pastWords = h('span', {});
+    const checksWords = n => n === 1 ? '1 earlier check' : n + ' earlier checks';
+    const sync = () => {
+      all.checked = whole();
+      all.indeterminate = !all.checked && selected.size > 0;
+      goes.textContent = selectionWords();
+      if (!pastTick) return;
+      const fit = fitPayload(questions, rows, current, selected.size ? selected : new Set(questions.map(q => q.id)), savedPains, { ...include, earlier: true });
+      const allFit = fitPayload(questions, rows, current, new Set(questions.map(q => q.id)), savedPains, { ...include, earlier: true });
+      allWords.textContent = 'Select all: the ' + questions.length + ' answers from this check and your history (' + checksWords(allFit.included) +
+        ', with your ratings for where it hurts)';
+      pastWords.textContent = 'Include your history: the same questions from your ' + checksWords(fit.included) + ', so the doctor sees the trend';
+      fits.textContent = !include.earlier ? 'Your history is not included: the link carries this check only.' :
+        fit.limited ? 'One link holds at most ' + MAX_CHECKS + ' checks and ' + MAX_CHARS.toLocaleString('en-GB') + ' characters, so the ' +
+          fit.included + ' most recent of your ' + fit.available + ' earlier checks go with it. The older ones stay in your history.' :
+        'All ' + (fit.available === 1 ? '1 earlier check goes' : fit.available + ' earlier checks go') + ' with it.';
+    };
     const answerTick = q => {
       const box = input('checkbox', { name: q.id, checked: selected.has(q.id),
         onchange: e => { e.target.checked ? selected.add(q.id) : selected.delete(q.id); sync(); } });
       ticks.push([q, box]);
       return tick(box, q.text + '  ' + formatValue(q, current.answers[q.id]));
     };
+    sync();
     show(3, 'Report  /  1 of 2', 'What can the reader see?',
       p('Choose which answers to share. Nothing is shared until you review the exact report on the next screen and confirm.', 'lede'),
       shareExplained(),
       p('Saved · ' + checkDate(current.savedAt)),
-      rows.length > 1 && quiet('Choose another check', () => { current = null; selected.clear(); selectReport(); }),
+      laterEntries(current),
+      rows.length > 1 && quiet('Choose another check', () => { current = null; selected.clear(); include = { ...SHARE_DEFAULT }; selectReport(); }),
       field('Test doctor’s Google account email address', to),
-      box('select-all', tick(all, 'Select all ' + questions.length + ' answers from this check')),
+      box('select-all', tick(all, pastTick ? allWords : 'Select all ' + questions.length + ' answers from this check'),
+        goes,
+        pastTick && tick(pastTick, pastWords),
+        pastTick && fits),
       groups.map(g => box('section', title(g.name), g.questions.map(answerTick))),
       problem,
       actions(btn('Preview report', preview), alt('Clear selection', () => { selected.clear(); selectReport(); })));
   }
-  // The review screen. The two ticks (both on by default) rebuild the link and the text at once, so what is shown is
-  // what is shared: the report, and in plain words what its encoded link carries (review M1, informed consent).
+  // The review screen. The two ticks (as chosen on the first screen, both on by default) rebuild the link and the text
+  // at once, so what is shown is what is shared: the report, and in plain words what its encoded link carries (review
+  // M1, informed consent), with how many earlier checks fit when the history is longer than one link holds.
   // R9-01: a tick updates the report, its link and the words in place, so keyboard focus stays on the tick; each
-  // change still clears the confirmation tick. R9-02: "Include where it hurts" is offered only when this check has
-  // an entry for where it hurts (pains travel with the current check only), so the line then says "nothing about
-  // where it hurts" without a tick that has nothing to include.
+  // change still clears the confirmation tick. R9-02: the history tick is offered only when there are earlier checks,
+  // and the ratings tick only when a check the link can carry has an entry for where it hurts, so the line then says
+  // "nothing about where it hurts" without a tick that has nothing to include.
   function preview() {
-    const include = { earlier: true, pains: true };
-    let text, target, payload;
+    let text, target, payload, fit;
     const build = choice => {
-      const data = buildPayload(questions, rows, current, selected, savedPains, choice);
-      return [data, reportText(questions, current, selected, doctorLink(data))];
+      const made = fitPayload(questions, rows, current, selected, savedPains, choice);
+      return [made.data, reportText(questions, current, selected, doctorLink(made.data)), made];
     };
+    const fitWords = made => made.limited ? 'One link holds at most ' + MAX_CHECKS + ' checks and ' + MAX_CHARS.toLocaleString('en-GB') +
+      ' characters: it carries the ' + made.included + ' most recent of your ' + made.available + ' earlier checks.' : '';
     try {
       try { target = recipientEmail(recipient); } catch (err) {
         reportProblem?.(err.message === 'Enter one test email address.' ?
           'Enter the test doctor’s email address above, then press Preview report again.' : err.message, true);
         throw err;
       }
-      [payload, text] = build(include);
+      [payload, text, fit] = build(include);
     } catch (err) {
       if (!target) return alertUser(err.message);
       reportProblem?.(err.message);
       return alertUser(err.message);
     }
-    const report = pre(text), words = p(describePayload(payload), 'note');
+    const report = pre(text), words = p(describePayload(payload), 'note'), limit = p(fitWords(fit), 'note share-fit');
+    // Each earlier check the link carries, in full (review HC71-1): its date, every answer with the question's words and
+    // its readable value, and each rating for where it hurts, with the same words as this check's. Built as text nodes.
+    const past = h('div', { class: 'share-earlier' });
+    const byId = new Map(questions.map(q => [q.id, q]));
+    const fillPast = data => {
+      const checks = earlierChecks(data);
+      past.replaceChildren(...(checks.length ? [
+        p('What each earlier check in the link carries (' + (checks.length === 1 ? '1 check' : checks.length + ' checks') + ', oldest first):', 'note'),
+        h('ul', {}, checks.map(c => h('li', {}, h('strong', {}, c.date),
+          h('ul', {},
+            c.answers.map(([id, v]) => h('li', {}, (byId.get(id)?.text ?? id) + ': ' + (byId.has(id) ? formatValue(byId.get(id), v) : String(v)))),
+            c.answers.length ? null : h('li', {}, 'No answers'),
+            h('li', {}, c.pains.length ? 'Where it hurts: ' + c.pains.join(', ') : 'Nothing about where it hurts')))))] : []));
+    };
+    fillPast(payload);
     const confirm = input('checkbox');
-    const hasPains = (savedPains[current.id] ?? []).some(e => KINDS.includes(e?.kind));
-    const option = (key, label) => tick(input('checkbox', { checked: true, onchange: e => {
+    // The ratings tick is offered when this check, or an earlier one the link can carry, has a rating for where it hurts.
+    const at = rows.findIndex(r => r === current || (r.id && r.id === current.id));
+    const rated = r => (savedPains[r.id] ?? []).some(e => KINDS.includes(e?.kind));
+    const hasPains = rated(current) || (include.earlier && at > 0 && rows.slice(0, at).some(rated));
+    const option = (key, label) => tick(input('checkbox', { checked: include[key], onchange: e => {
       const choice = { ...include, [key]: e.target.checked };
-      try { [payload, text] = build(choice); } catch (err) {
+      try { [payload, text, fit] = build(choice); } catch (err) {
         e.target.checked = !e.target.checked;
         return alertUser(err.message);
       }
-      Object.assign(include, choice);
+      include = choice;
       report.textContent = text;
       words.textContent = describePayload(payload);
+      fillPast(payload);
+      limit.textContent = fitWords(fit);
       confirm.checked = false;
     } }), label);
     show(3, 'Report  /  2 of 2', 'Review the exact report',
-      p('Reader · ' + target, 'note'), report, words,
-      option('earlier', 'Include earlier checks'), hasPains && option('pains', 'Include where it hurts'),
+      p('Reader · ' + target, 'note'), report, words, past, limit,
+      at > 0 && option('earlier', 'Include your history (earlier checks)'), hasPains && option('pains', 'Include your ratings for where it hurts'),
       box('warning share-steps', p('When you grant read access:'), h('ul', {},
         h('li', {}, 'A new readable text file with exactly the report above is created in ' + (live ? 'your own Google Drive.' : 'the simulated Drive in this tab.')),
         h('li', {}, 'The Google account ' + target + ' can read that one file. It gets nothing else: not your spreadsheet, your other answers or your key.'),
@@ -1840,8 +2086,10 @@ export function mountVisit(doc, questions, live = false) {
         confirm.checked = false;
         const shared = await drive.shareSnapshot({ recipient: target, text });
         record('Created a separate readable report and granted one account access.');
+        activity('report-shared');
         shares.unshift({ ...shared, text, recipient: target });
         selected.clear();
+        include = { ...SHARE_DEFAULT };
         manageShares();
       }), alt('Edit selection', selectReport)));
   }

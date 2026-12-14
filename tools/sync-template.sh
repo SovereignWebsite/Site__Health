@@ -19,7 +19,7 @@ fi
 git -C "$src" fetch --quiet origin "$commit" 2>/dev/null || true
 full=$(git -C "$src" rev-parse --verify "$commit^{commit}")
 mkdir "$work/out"
-git -C "$src" archive "$full" site tools/stamp-assets.mjs | tar -x -C "$work/out"
+git -C "$src" archive "$full" site tools/stamp-assets.mjs tests/family-profile.test.mjs | tar -x -C "$work/out"
 # Single-file overrides from a later commit (tools/sync-overrides.txt), written over the copy before the sync runs.
 overrides=""
 if [ -f tools/sync-overrides.txt ]; then

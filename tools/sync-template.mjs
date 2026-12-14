@@ -23,7 +23,7 @@ const manifestFile = join(site, 'template.json');
 const DOMAIN_FROM = 'https://health-check.template.sovereignweb.site';
 const DOMAIN_TO = 'https://health.sovereignweb.site';
 // The pinned API version and its manifest's sha256, as cl-1.health.template released it (reviewed and attested).
-const API = { version: 'v0.5', line: 'v0', manifestSha256: '89a6e354ae0dc37a35fb0d74cf861f923f60ed36f7bc70131565b61d480441bc' };
+const API = { version: 'v0.7', line: 'v0', manifestSha256: 'a28d26df506dff2c1fae684a2820e7e2879001a2fa0f38024aa852893d1c1dcc' };
 const API_DIR = `api/${API.line}/${API.version}/`;
 
 // Owned by this repository (seeded by SovereignWebsite__IaC or kept here), or left out in phase one.
@@ -60,6 +60,9 @@ const EXCLUDE = [
   { path: 'sharing/', why: 'phase one: no sharing with a doctor or anyone (Dinis, 13 Dec 2026)' },
   { path: 'example-sharing/', why: 'phase one: no sharing, not even as an example' },
   { path: 'customise/', why: "the template's page for businesses that want their own version" },
+  { path: 'agent-access/', why: 'agent access is off on this site until Dinis decides (cl-1.health.conductor)' },
+  { path: 'activity/', why: "the simulated credit's activity: no credit meter here (meter.mjs writes nothing without #hc-credit)" },
+  { path: 'js/activity-page.mjs', why: 'used only by activity/' },
   // The visit's pages (js/visit-pages.mjs) stay, live and example twins alike: the visit routes its steps to them
   // (example-history/ and the rest in example mode). Only the sharing step is left out, hidden with sharing off.
   // Shipped by the template but never loaded here (cl-1.google.dev, review HS3-3).
@@ -70,7 +73,7 @@ const EXCLUDE = [
   { path: 'api/', why: `the template's API: every version but the pinned ${API_DIR} (latest moves; a version in progress is not for a live site)`, keep: API_DIR },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
-const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs|sharing|example-sharing|customise';
+const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs|sharing|example-sharing|customise|agent-access|activity';
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) && !(e.keep && p.startsWith(e.keep)) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -122,6 +125,8 @@ function transform(html, path) {
     s = s.replace('<p class="notice-line">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>', notice);
     s = s.replace('<p class="footnote">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>',
       notice.replace('class="notice-line"', 'class="footnote"'));
+    s = s.replace('<p class="doc-note">A template, not medical advice. Please enter test data only. Share only with a test account you control.</p>',
+      notice.replace('class="notice-line"', 'class="doc-note"'));
     s = s.replace(/<nav aria-labelledby="foot-about">[\s\S]*?<\/nav>/, footAbout);
     // No simulated credit meter in a live site's masthead (meter.mjs does nothing without #hc-credit).
     s = s.replace(/\s*<div id="hc-credit"[^>]*><\/div>/, '');
@@ -217,6 +222,30 @@ for (const [p, page] of Object.entries(pages)) {
   counts.overlay++;
 }
 
+// The template's family-profile test (phase one: no doctor sharing, no agent access, in live, rehearsal and example),
+// run here against this site as built: the pinned API instead of api/latest, this site's own locked configuration
+// (js/api.mjs, health-config.mjs) and its own site-settings.mjs. Each change must apply exactly once.
+const profileSrc = join(from, '..', 'tests', 'family-profile.test.mjs');
+if (!existsSync(profileSrc)) throw Error('tests/family-profile.test.mjs is not in the template at this commit');
+const profileBuf = readFileSync(profileSrc);
+let profile = profileBuf.toString('utf8');
+const once = (a, b) => {
+  if (profile.split(a).length !== 2) throw Error(`family-profile.test.mjs: expected one ${JSON.stringify(a)}`);
+  profile = profile.replace(a, () => b);
+};
+once("const FAMILY_CONFIG = { sharing: false, productName: 'Family check' };",
+  "const FAMILY_CONFIG = null; // Site__Health: js/api.mjs configures and locks this site's own settings (health-config.mjs)\n" +
+  "const TEMPLATE_SETTINGS = 'export const siteSettings = Object.freeze({ agentAccess: true, agentAccessDemo: true });';");
+once('runChild({ settings: null, config: FAMILY_CONFIG, visits: false })', 'runChild({ settings: TEMPLATE_SETTINGS, config: FAMILY_CONFIG, visits: false })');
+once('runChild({ settings: EMPTY_SETTINGS, config: FAMILY_CONFIG, visits: true })', 'runChild({ settings: null, config: FAMILY_CONFIG, visits: true })');
+once('cfg.configure(config, { lock: true });', 'if (config) cfg.configure(config, { lock: true });');
+if (profile.split("productName: 'Family check' }").length !== 3) throw Error('family-profile.test.mjs: expected two Family check results');
+profile = profile.split("productName: 'Family check' }").join("productName: 'Health check' }");
+profile = profile.split("'api/latest/").join(`'${API_DIR}`).split("'site/api/latest/").join(`'site/${API_DIR}`);
+if (profile.includes('api/latest')) throw Error('family-profile.test.mjs still names api/latest');
+profile = `// Copied from the template's tests/family-profile.test.mjs by tools/sync-template.mjs and adapted to this site; do not edit.\n` + profile;
+writeFileSync('tests/family-profile.test.mjs', profile);
+
 // The template's build helper, so the build leaves the frozen API folder and its G17 copy byte for byte.
 const tools = {};
 const stamper = join(from, '..', 'tools', 'stamp-assets.mjs');
@@ -224,6 +253,7 @@ if (!existsSync(stamper)) throw Error('tools/stamp-assets.mjs is not in the temp
 const stamperBuf = readFileSync(stamper);
 writeFileSync('tools/stamp-assets.mjs', stamperBuf);
 tools['tools/stamp-assets.mjs'] = { template: sha(stamperBuf), written: sha(stamperBuf), how: 'copied' };
+tools['tests/family-profile.test.mjs'] = { template: sha(profileBuf), written: sha(Buffer.from(profile)), how: 'transformed' };
 
 writeFileSync(manifestFile, JSON.stringify({
   about: 'This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.',

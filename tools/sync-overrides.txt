@@ -4,6 +4,3 @@
 # Only for a reviewed, attested one-file fix with no dependency on a newer API version (the rest of the template moves
 # with the next full sync, which empties this list). Each is recorded in site/template.json under "overrides" as
 # <path>: <commit>:<template path>. With hashes given, the sync refuses a base or patch that differs by one byte.
-# v0.5.1 page patch (sign-in card no longer drawn before resume()): cl-1.health.template, attested by hash in
-# Site__Platform__Semgrep f2df82e; base is the v0.5 visit.mjs at 23cc418.
-js/visit.mjs d0753a82319d7f8cfd6e66dfeddfa8bc86c75eae patches/v0.5.1/visit.mjs 4b10005d20ef789a3356162218275fbcffc0a9b06290176a0e4106802e38c1e2 aa0a83a5befab3f03458fd511782d86ace7ddc81083e7bfa610fc1d1e805869a

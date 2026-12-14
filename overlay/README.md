@@ -29,5 +29,6 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 
 ## Replaced (files/ and pages/)
 - files/js/health-config.mjs: this site's settings (origin, client id, titles, store prefix "health", product name, sharing off, label rule lifted, stay signed in). agentAccess is never set here (off until Dinis decides; a test refuses it). js/api.mjs passes them to the pinned API's configure(), locked.
+- files/js/site-settings.mjs: replaces the template's (agent access and its demo on) with no settings at all, `export const siteSettings = Object.freeze({})` (the named export is required). With health-config.mjs locked first, api.mjs adds nothing anyway. tests/family-profile.test.mjs is the template's family-profile test, copied by the sync and adapted to this site (pinned API, this site's own locked configuration): no sharing, doctor link or agent access in live, rehearsal and example.
 - files/assets/health-site.css: the top bar and credit.
 - pages.json and pages/: the main content, title and description of the home page (capture first), how-it-works (check in, compare, keep it in your Drive) and the privacy page, inside the template's own page shells; the visit and Google pages' titles and descriptions only (no main section).

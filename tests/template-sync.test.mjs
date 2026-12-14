@@ -23,11 +23,18 @@ test('copied files are byte for byte the template', () => {
   assert.deepEqual(differ, []);
 });
 
-// The v0.5.1 page patch (cl-1.health.template; attested by hash in Site__Platform__Semgrep f2df82e): the sign-in card
-// is no longer drawn before resume(). Served byte for byte; the next full sync past it empties sync-overrides.txt.
-test('js/visit.mjs is the attested v0.5.1 page patch', () => {
-  assert.equal(sha('site/js/visit.mjs'), '4b10005d20ef789a3356162218275fbcffc0a9b06290176a0e4106802e38c1e2');
-  assert.equal(manifest.overrides['js/visit.mjs'], 'd0753a82319d7f8cfd6e66dfeddfa8bc86c75eae:patches/v0.5.1/visit.mjs');
+// Agent access and its demo stay off until Dinis decides (cl-1.health.conductor, 14 Dec 2026): this site's own
+// site-settings.mjs (overlay) is empty, with the named export api.mjs imports. The template's family-profile test,
+// adapted here by the sync (tests/family-profile.test.mjs), checks live, rehearsal and example.
+test('site-settings.mjs is this site\'s own, empty, with the named export', async () => {
+  assert.equal(manifest.files['js/site-settings.mjs'].how, 'overlay');
+  const src = readFileSync('site/js/site-settings.mjs', 'utf8');
+  assert.match(src, /export const siteSettings = Object\.freeze\(\{\}\);/);
+  assert.doesNotMatch(src.replace(/^\s*\/\/.*$/gm, ''), /agentAccess|sharing/);
+  const { siteSettings } = await import(new URL('../site/js/site-settings.mjs', import.meta.url));
+  assert.deepEqual({ ...siteSettings }, {});
+  assert.equal(manifest.tools['tests/family-profile.test.mjs'].how, 'transformed');
+  assert.deepEqual(manifest.overrides, {});
 });
 
 test('phase one: no doctor view, articles or presentations, no link to them', () => {
