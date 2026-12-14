@@ -229,6 +229,7 @@ writeFileSync(manifestFile, JSON.stringify({
   about: 'This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.',
   template: { repository, commit },
   api: { ...API, path: `/${API_DIR}` },
+  overrides: Object.fromEntries((process.env.SYNC_OVERRIDES || '').split(',').filter(Boolean).map((e) => e.split('='))),
   excluded: EXCLUDE,
   files,
   tools,

@@ -20,4 +20,16 @@ git -C "$src" fetch --quiet origin "$commit" 2>/dev/null || true
 full=$(git -C "$src" rev-parse --verify "$commit^{commit}")
 mkdir "$work/out"
 git -C "$src" archive "$full" site tools/stamp-assets.mjs | tar -x -C "$work/out"
-node tools/sync-template.mjs "$work/out/site" "$full" "$repo"
+# Single-file overrides from a later commit (tools/sync-overrides.txt), written over the copy before the sync runs.
+overrides=""
+if [ -f tools/sync-overrides.txt ]; then
+  while read -r path oc; do
+    case "$path" in ''|'#'*) continue;; esac
+    [[ "$oc" =~ ^[0-9a-f]{40}$ ]] || { echo "sync-overrides.txt: $path needs a full commit" >&2; exit 1; }
+    git -C "$src" fetch --quiet origin "$oc" 2>/dev/null || true
+    git -C "$src" merge-base --is-ancestor "$full" "$oc" || { echo "sync-overrides.txt: $oc is not after $full" >&2; exit 1; }
+    git -C "$src" show "$oc:site/$path" > "$work/out/site/$path"
+    overrides="$overrides$path=$oc,"
+  done < tools/sync-overrides.txt
+fi
+SYNC_OVERRIDES="$overrides" node tools/sync-template.mjs "$work/out/site" "$full" "$repo"

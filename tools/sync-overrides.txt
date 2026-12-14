@@ -1,0 +1,5 @@
+# Single files taken from a later template commit than the one synced, one per line: <path under site/> <full commit>.
+# Only for a reviewed, attested one-file fix with no dependency on a newer API version (the rest of the template moves
+# with the next full sync, which empties this list). Each is recorded in site/template.json under "overrides".
+# The pain editor's summary named from the start (axe summary-name); one line, no v0.4 dependency (cl-1.health.template).
+js/body-figure.mjs b411f32c2d2308f8fb1082045851620346a9f00f

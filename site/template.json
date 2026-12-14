@@ -10,6 +10,9 @@
   "manifestSha256": "f7eeda179918db71ce2c35446ccff838b14e068b5e1e851ed8b818a00f950303",
   "path": "/api/v0/v0.3/"
  },
+ "overrides": {
+  "js/body-figure.mjs": "b411f32c2d2308f8fb1082045851620346a9f00f"
+ },
  "excluded": [
   {
    "path": "CNAME",
@@ -499,8 +502,8 @@
    "how": "copied"
   },
   "js/body-figure.mjs": {
-   "template": "43c20e7d3e13c8301a68626186557f338350de176ec6dca927a2297cca2bb4a0",
-   "written": "43c20e7d3e13c8301a68626186557f338350de176ec6dca927a2297cca2bb4a0",
+   "template": "79e8715bf59bf2add323b1bf39dca37242436a2a7606907b4ff49f839ba8cd0b",
+   "written": "79e8715bf59bf2add323b1bf39dca37242436a2a7606907b4ff49f839ba8cd0b",
    "how": "copied"
   },
   "js/changes-page.mjs": {

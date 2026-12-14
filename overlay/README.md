@@ -10,6 +10,9 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - Scripts and styles shipped but never loaded here. (The visit's pages and their example twins stay: js/visit-pages.mjs routes the visit's steps to them.)
 - Phase one, no sharing with a doctor: doctor/, js/doctor-page.mjs, assets/doctor.css. The visit page's simulated sharing step is inside the template's visit.mjs; turning it off needs a template option (asked).
 
+## Single-file overrides (tools/sync-overrides.txt)
+- A reviewed, attested one-file fix from a later template commit, with no dependency on a newer API version, can be taken alone: path and full commit, one per line; the sync checks the commit comes after the synced one and records it in site/template.json under "overrides". The next full sync empties the list.
+
 ## The template's API (docs/api-guide.md in the template)
 - Only the pinned, released version folder is copied (tools/sync-template.mjs, API: v0.2 today), byte for byte; the sync refuses it unless its manifest.json has the pinned sha256 and every file matches the manifest. api/latest/, other versions and the version in progress are left out.
 - js/api.mjs, the one file through which the template's pages reach the API, is rewritten to import the pinned folder and to call configure(healthConfig, { lock: true }) before any page code runs.
