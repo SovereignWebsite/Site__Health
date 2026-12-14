@@ -1,4 +1,4 @@
-import { kindsFor } from './body-score.mjs';
+import { kindsFor, areasFor } from './api.mjs';
 import { portrait, intensity } from './me-portrait.mjs';
 
 const kinds = { pain: 'Pain', stiff: 'Stiffness', weak: 'Weakness' };
@@ -7,9 +7,11 @@ const time = date => new Date(date).toLocaleTimeString('en-GB', { hour:'2-digit'
 // The column caption has room for hours and minutes on a phone; the button's name keeps the seconds.
 const clock = date => new Date(date).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
 const same = (p, key) => p.area === key.area && p.kind === key.kind;
-const valueAt = (entries, key) => entries?.find(p => same(p, key))?.level;
-export function readingsFor(visits, key) {
-  return visits.map(v => ({ at:v.at, source:v.source, level:valueAt(v.pains,key) }))
+// With the map, an older entry on an old pair id ("knees", before left and right) reads for each side it stands for.
+const valueAt = (entries, key, map) => (entries?.find(p => same(p, key)) ??
+  (map ? entries?.find(p => p.kind === key.kind && p.area !== key.area && areasFor(map, p.area).includes(key.area)) : undefined))?.level;
+export function readingsFor(visits, key, map) {
+  return visits.map(v => ({ at:v.at, source:v.source, level:valueAt(v.pains,key,map) }))
     .sort((a,b) => Date.parse(a.at)-Date.parse(b.at));
 }
 
@@ -31,7 +33,7 @@ function examples() {
   return [3,6,8,5].map((level,i) => {
     const date = new Date();
     date.setDate(date.getDate() - (4-i)*2);
-    return { at:date.toISOString(), source:'Sample', pains:[{area:'knees',kind:'pain',level}] };
+    return { at:date.toISOString(), source:'Sample', pains:[{area:'right_knee',kind:'pain',level}] };
   });
 }
 
@@ -60,6 +62,18 @@ export function meDesk(doc, h, { body, state, saved, live, load, next }) {
   // R10-02: the numbers are named "7 out of 10"; the group says which area and symptom they rate.
   const scaleBox = h('div',{class:'me-scale',role:'group'},scale);
   const score = h('strong',{}), question=h('h3',{}), trend=h('p',{class:'me-change',role:'status'});
+  // Show the latest matching saved visit beside the current answer. A newer Tab
+  // reading, a sample, or a missing value must never be labelled as a saved visit.
+  const nowLabel=h('span',{class:'me-origin'});
+  const savedLabel=button('',()=>{
+    const series=history();
+    const i=series.findLastIndex(p=>p.source==='Visit' && p.level!=null);
+    if (i<0) return;
+    past=series[i];
+    offset=Math.max(0,series.length-i-4);
+    paint();
+    today.focus?.({preventScroll:true});
+  },{class:'me-prior'});
   const summary=h('span',{class:'me-current'}), context=h('p',{class:'me-caption'});
   // R11-01: the "3–7 of 7" range is announced when the ‹ › buttons page the readings.
   const story=div('me-story'), range=h('span',{'aria-live':'polite'}), notice=h('span',{class:'me-message',role:'status'});
@@ -75,7 +89,7 @@ export function meDesk(doc, h, { body, state, saved, live, load, next }) {
   const sample = !live && button('Try sample history',()=>{
     state.samples=!state.samples;
     state.kind='pain';
-    select('knees');
+    select('right_knee');
   },{class:'me-link'});
   const record = button('Record in this tab',()=>{
     const p = body.pains.find(e=>same(e,state));
@@ -111,9 +125,9 @@ export function meDesk(doc, h, { body, state, saved, live, load, next }) {
   }
   function history() {
     // Samples are a rehearsal overlay, never inserted into the draft, store or report.
-    const fixtures=(!live && state.samples && state.area==='knees' && state.kind==='pain') ? samples : [];
+    const fixtures=(!live && state.samples && state.area==='right_knee' && state.kind==='pain') ? samples : [];
     const logs=state.log.filter(v=>valueAt(v.pains,state)!=null);
-    return readingsFor([...fixtures,...saved,...logs],state);
+    return readingsFor([...fixtures,...saved,...logs],state,body.map);
   }
   function paint() {
     const {area,kind,view}=state;
@@ -133,7 +147,12 @@ export function meDesk(doc, h, { body, state, saved, live, load, next }) {
     question.textContent=past ? past.source+' · '+day(past.at)+(past.source==='Sample'?'':' · '+time(past.at)) :
       kind==='pain' ? 'How much does it hurt?' : 'How much '+kinds[kind].toLowerCase()+' do you feel?';
     score.textContent=active ?? '–';
-    context.textContent=area==='knees'?'Either knee selects the same rating for both knees.':'The colours show your own ratings.';
+    nowLabel.textContent=past ? 'Earlier reading' : logged ? 'In this tab' : 'Draft';
+    const visit=series.findLast(p=>p.source==='Visit' && p.level!=null);
+    savedLabel.hidden=!!past || !visit;
+    savedLabel.textContent=visit ? 'Last saved · '+visit.level+'/10 · '+new Date(visit.at).toLocaleDateString(
+      'en-GB',{day:'numeric',month:'short',year:'numeric'})+' ↗' : '';
+    context.textContent='The colours show your own ratings.';
     const earlier = past ? series.slice(0,series.findIndex(p=>p.at===past.at&&p.source===past.source)) :
       logged ? series.slice(0,-1) : series;
     trend.textContent=changeText(earlier,active);
@@ -143,7 +162,7 @@ export function meDesk(doc, h, { body, state, saved, live, load, next }) {
     clear.disabled=draft==null;
     record.disabled=draft==null||!!logged;
     if (sample) {
-      sample.hidden=area!=='knees' || kind!=='pain';
+      sample.hidden=area!=='right_knee' || kind!=='pain';
       sample.textContent=state.samples?'Hide sample history':'Try sample history';
     }
     const all=series.concat(logged ? [] : [{source:'Now',level:draft}]);
@@ -152,6 +171,7 @@ export function meDesk(doc, h, { body, state, saved, live, load, next }) {
     const end=all.length-offset, start=Math.max(0,end-count);
     prev.disabled=start===0;
     more.disabled=offset===0;
+    prev.hidden=more.hidden=all.length<=count;
     range.textContent=all.length>count ? (start+1)+'–'+end+' of '+all.length : '';
     const points=all.slice(start,end).map((p,i)=>{
       const now=p.source==='Now', current=now||logged&&i+start===all.length-1;
@@ -177,7 +197,8 @@ export function meDesk(doc, h, { body, state, saved, live, load, next }) {
       div('me-recording',
         div('me-field',field,div('me-symptoms',symptoms)),
         context,
-        div('me-heading',question,div('me-score',score,h('span',{},' / 10'))),
+        div('me-heading',question,div('me-score',nowLabel,score,h('span',{},' / 10'))),
+        savedLabel,
         scaleBox,div('me-ends','None',h('span',{},'Most intense')),
         div('me-series',div('me-top',label('Over time'),div('me-page',range,prev,more)),trend,story),
         div('me-actions',record,clear,today,load || sample),

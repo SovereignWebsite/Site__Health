@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const manifest = JSON.parse(readFileSync('site/template.json', 'utf8'));
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
@@ -34,7 +34,7 @@ test('phase one: no doctor view, articles or presentations, no link to them', ()
 });
 
 test('the overlay applied: config, domain, credit', () => {
-  const config = readFileSync('site/js/config.js', 'utf8');
+  const config = readFileSync('site/js/health-config.mjs', 'utf8');
   assert.match(config, /origin: 'https:\/\/health\.sovereignweb\.site'/);
   assert.match(config, /storePrefix: 'health'/);
   for (const [p, f] of Object.entries(manifest.files).filter(([p]) => p.endsWith('.html'))) {
@@ -65,10 +65,14 @@ test('the privacy page says what Dinis asked for', () => {
 // cl-1.google.dev, review of bf4d8ba (M1): before 9ffd155 the template hard-coded its own origin and app data file
 // names in its JavaScript, so a Google client here would have used the health check's key and sheet.
 test('no Google client id while any synced script still names the template domain', () => {
-  const config = readFileSync('site/js/config.js', 'utf8');
+  const config = readFileSync('site/js/health-config.mjs', 'utf8');
   const clientId = (config.match(/clientId:\s*'([^']*)'/) || [])[1];
-  assert.notEqual(clientId, undefined, 'config.js names a clientId');
-  const leaks = Object.keys(manifest.files).filter((p) => /\.(m?js)$/.test(p))
+  assert.notEqual(clientId, undefined, 'health-config.mjs names a clientId');
+  // The pinned API's own config.js holds the template's defaults; js/api.mjs replaces them with configure(), locked,
+  // so this site's origin must be the one configured (checked below) and that file is not counted.
+  const defaults = `${manifest.api.path.slice(1)}config.js`;
+  assert.match(config, /origin: 'https:\/\/health\.sovereignweb\.site'/, 'this site configures its own origin');
+  const leaks = Object.keys(manifest.files).filter((p) => /\.(m?js)$/.test(p) && p !== defaults)
     // code only: comment lines (// and *) are left out, as they cannot reach Google.
     .filter((p) => readFileSync(`site/${p}`, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
       .some((l) => l.includes('health-check.template.sovereignweb.site')));
@@ -93,4 +97,28 @@ test('designs stay on the template; terms are this site\'s own', () => {
   const t = readFileSync('site/terms/index.html', 'utf8');
   assert.match(t, /provided free, as is/);
   assert.doesNotMatch(t, /test data only|Fictional data only|Test credit/i);
+});
+
+// The template's API, pinned (docs/api-guide.md in Site__Template__Health-Check): one released version, byte for byte.
+test('the pinned API version is the released one, every file as its manifest says', () => {
+  const dir = `site${manifest.api.path}`;
+  assert.match(manifest.api.path, /^\/api\/v\d+\/v\d+\.\d+\/$/);
+  const raw = readFileSync(`${dir}manifest.json`);
+  assert.equal(createHash('sha256').update(raw).digest('hex'), manifest.api.manifestSha256, 'manifest.json is the released one');
+  const m = JSON.parse(raw);
+  assert.equal(m.immutable, true);
+  for (const f of m.files) assert.equal(sha(`${dir}${f.path}`), f.sha256, f.path);
+  assert.deepEqual(readdirSync('site/api'), [manifest.api.line], 'only the pinned line');
+  assert.deepEqual(readdirSync(`site/api/${manifest.api.line}`), [manifest.api.version], 'only the pinned version');
+});
+
+test('page code reaches the API only through js/api.mjs, pinned and configured', () => {
+  const api = readFileSync('site/js/api.mjs', 'utf8');
+  const code = (s) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  assert.doesNotMatch(code(api), /api\/latest/);
+  assert.match(api, new RegExp(`configureHealthSite\\(healthConfig, \\{ lock: true \\}\\)`));
+  for (const p of readdirSync('site/js').filter((f) => /\.m?js$/.test(f))) {
+    assert.doesNotMatch(code(readFileSync(`site/js/${p}`, 'utf8')), /api\/latest/, p);
+  }
+  for (const [p, f] of Object.entries(manifest.tools)) assert.equal(sha(p), f.written, p);
 });

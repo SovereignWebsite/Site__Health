@@ -1,5 +1,7 @@
-import { config } from './config.js';
-import { siteOrigin } from './site-origin.mjs';
+import { getConfig, siteOrigin } from './api.mjs';
+
+// Read once, when the page code loads: after api.mjs, where a site calls configure().
+const config = getConfig();
 
 export const liveOrigin = siteOrigin(config);
 export const driveClientId = config.clientId;

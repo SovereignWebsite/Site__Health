@@ -6,6 +6,10 @@
 // 4. Applies overlay/files/ last (whole files that differ, such as js/config.js) and overlay/pages/ (a page's <main>
 //    and its title and description, inside the template's own shell).
 // 5. Writes site/template.json: the commit, and for every file its template hash, its written hash and how it was made.
+// The template's API (docs/api-guide.md): only the pinned, released version folder is copied (API below), byte for
+// byte and checked against its manifest; js/api.mjs is pointed at it and configures it with this site's settings
+// (overlay/files/js/health-config.mjs). The template's tools/stamp-assets.mjs comes too, so the build never stamps
+// inside the frozen folder.
 // Kept by cl-1.health.site@dinis. Nothing here edits a template file in place: run it again to rebuild them all.
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -18,6 +22,9 @@ const overlay = 'overlay';
 const manifestFile = join(site, 'template.json');
 const DOMAIN_FROM = 'https://health-check.template.sovereignweb.site';
 const DOMAIN_TO = 'https://health.sovereignweb.site';
+// The pinned API version and its manifest's sha256, as cl-1.health.template released it (reviewed and attested).
+const API = { version: 'v0.2', line: 'v0', manifestSha256: '94edd54635c473775213155c67ecdeeb72423499628b04eeea841cad00c85a8d' };
+const API_DIR = `api/${API.line}/${API.version}/`;
 
 // Owned by this repository (seeded by SovereignWebsite__IaC or kept here), or left out in phase one.
 const EXCLUDE = [
@@ -50,10 +57,11 @@ const EXCLUDE = [
   { path: 'admin/decisions/', why: "tight site: the template's own decisions record (an administrator page)" },
   { path: 'assets/admin-decisions.css', why: 'tight site: used only by admin/decisions/' },
   { path: 'designs/', why: 'the design experiments stay on the template (Dinis, 14 Dec 2026 ~00:56Z)' },
+  { path: 'api/', why: `the template's API: every version but the pinned ${API_DIR} (latest moves; a version in progress is not for a live site)`, keep: API_DIR },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
 const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs';
-const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) : p === e.path));
+const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) && !(e.keep && p.startsWith(e.keep)) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const walk = (dir, base = dir) => readdirSync(dir).flatMap((n) => {
@@ -125,6 +133,29 @@ function refuseGone(s, path) {
   if (gone.test(s)) throw Error(`${path}: a link to a page left out; add a rule to overlay/README.md and here`);
 }
 
+// The pinned API version: its manifest must be the released one, and every file in the folder must match it.
+const apiManifestPath = join(from, API_DIR, 'manifest.json');
+if (!existsSync(apiManifestPath)) throw Error(`${API_DIR}manifest.json is not in the template at this commit`);
+if (sha(readFileSync(apiManifestPath)) !== API.manifestSha256) throw Error(`${API_DIR}manifest.json is not the pinned release (sha256 differs)`);
+const apiManifest = JSON.parse(read(apiManifestPath));
+const listed = new Set(apiManifest.files.map((f) => f.path));
+for (const f of apiManifest.files) {
+  if (sha(readFileSync(join(from, API_DIR, f.path))) !== f.sha256) throw Error(`${API_DIR}${f.path} does not match its manifest`);
+}
+for (const p of walk(join(from, API_DIR))) if (p !== 'manifest.json' && !listed.has(p)) throw Error(`${API_DIR}${p} is not in its manifest`);
+
+// js/api.mjs: the one file through which the template's pages reach the API. Point it at the pinned version and
+// configure it, once, with this site's settings, locked (site-config.mjs checks every key).
+function pinApi(src) {
+  if (!src.includes("'../api/latest/")) throw Error('js/api.mjs no longer imports ../api/latest/: look at the template before syncing');
+  const pinned = src.split("'../api/latest/").join(`'../${API_DIR}`);
+  const head = `import { configure as configureHealthSite } from '../${API_DIR}site-config.mjs';\nimport { healthConfig } from './health-config.mjs';\n` +
+    `// Site__Health: this site's settings, set once and locked before any page code runs (tools/sync-template.mjs).\nconfigureHealthSite(healthConfig, { lock: true });\n`;
+  const out = head + pinned;
+  if (out.split('\n').some((l) => !/^\s*\/\//.test(l) && l.includes('api/latest'))) throw Error('js/api.mjs code still names api/latest after pinning');
+  return out;
+}
+
 for (const p of walk(from)) {
   if (excluded(p)) { counts.excluded++; continue; }
   const buf = readFileSync(join(from, p));
@@ -135,6 +166,8 @@ for (const p of walk(from)) {
   if (p.endsWith('.html')) {
     const t = transform(buf.toString('utf8'), p);
     if (t !== buf.toString('utf8')) { written = Buffer.from(t); how = 'transformed'; }
+  } else if (p === 'js/api.mjs') {
+    written = Buffer.from(pinApi(buf.toString('utf8'))); how = 'transformed';
   }
   writeFileSync(out, written);
   files[p] = { template: sha(buf), written: sha(written), how };
@@ -167,10 +200,20 @@ for (const [p, page] of Object.entries(pages)) {
   counts.overlay++;
 }
 
+// The template's build helper, so the build leaves the frozen API folder and its G17 copy byte for byte.
+const tools = {};
+const stamper = join(from, '..', 'tools', 'stamp-assets.mjs');
+if (!existsSync(stamper)) throw Error('tools/stamp-assets.mjs is not in the template at this commit');
+const stamperBuf = readFileSync(stamper);
+writeFileSync('tools/stamp-assets.mjs', stamperBuf);
+tools['tools/stamp-assets.mjs'] = { template: sha(stamperBuf), written: sha(stamperBuf), how: 'copied' };
+
 writeFileSync(manifestFile, JSON.stringify({
   about: 'This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.',
   template: { repository, commit },
+  api: { ...API, path: `/${API_DIR}` },
   excluded: EXCLUDE,
   files,
+  tools,
 }, null, 1) + '\n');
 console.log(`synced ${repository} @ ${commit.slice(0, 7)}: ${counts.copied} copied, ${counts.transformed} transformed, ${counts.overlay} overlay, ${counts.excluded} excluded`);

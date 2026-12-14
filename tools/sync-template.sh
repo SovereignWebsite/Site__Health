@@ -19,5 +19,5 @@ fi
 git -C "$src" fetch --quiet origin "$commit" 2>/dev/null || true
 full=$(git -C "$src" rev-parse --verify "$commit^{commit}")
 mkdir "$work/out"
-git -C "$src" archive "$full" site | tar -x -C "$work/out"
+git -C "$src" archive "$full" site tools/stamp-assets.mjs | tar -x -C "$work/out"
 node tools/sync-template.mjs "$work/out/site" "$full" "$repo"

@@ -8,6 +8,11 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - Tight go-to-market site (Dinis ~19:11Z): articles/, presentations/ (doctor and sharing material), demo/, check/, admin/digital-me/, admin/questions/, admin/decisions/ and their scripts and styles, terms/ (test-data terms; no live terms until Dinis gives their substance).
 - Phase one, no sharing with a doctor: doctor/, js/doctor-page.mjs, assets/doctor.css. The visit page's simulated sharing step is inside the template's visit.mjs; turning it off needs a template option (asked).
 
+## The template's API (docs/api-guide.md in the template)
+- Only the pinned, released version folder is copied (tools/sync-template.mjs, API: v0.2 today), byte for byte; the sync refuses it unless its manifest.json has the pinned sha256 and every file matches the manifest. api/latest/, other versions and the version in progress are left out.
+- js/api.mjs, the one file through which the template's pages reach the API, is rewritten to import the pinned folder and to call configure(healthConfig, { lock: true }) before any page code runs.
+- The template's tools/stamp-assets.mjs comes with the sync, so the build leaves the frozen folder and its G17 copy byte for byte.
+
 ## Rewritten in every copied page (transform)
 - The template's address becomes https://health.sovereignweb.site (canonical, og:url, og:image, twitter:image).
 - og:site_name "Health"; titles ending ": Health check template" end ": Health".
@@ -16,6 +21,6 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - The design pages (designs/lab/, designs/feedback/) have no masthead and are copied as they are: the multiple-design experiment stays the template's.
 
 ## Replaced (files/ and pages/)
-- files/js/config.js: this site's domain, client id (empty until Dinis creates it), titles and store prefix "health".
+- files/js/health-config.mjs: this site's settings (origin, client id, titles, store prefix "health", product name, sharing off, label rule lifted, stay signed in). js/api.mjs passes them to the pinned API's configure(), locked.
 - files/assets/health-site.css: the top bar and credit.
 - pages.json and pages/: the main content, title and description of the home page (capture first), how-it-works (check in, compare, keep it in your Drive) and the privacy page, inside the template's own page shells; the visit and Google pages' titles and descriptions only (no main section).
