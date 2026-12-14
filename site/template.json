@@ -361,7 +361,7 @@
   },
   "js/config.js": {
    "template": "2c83f504664dbbc13c9051d7eef4b1c18d5649c253d70e88fc2383e06f5c3494",
-   "written": "f962dddf0b8ab6c3f879b8be7a6ec18996c7112704bac42837c0262568782915",
+   "written": "7ba60075a3277d57d9160978abe0f79e02aef3a22f27dd92c1195f12629cadcb",
    "how": "overlay"
   },
   "js/crypto.mjs": {
@@ -566,7 +566,7 @@
   },
   "privacy/index.html": {
    "template": "46f55599f43f8184855c85288d069c2c935415ccf99e2a0cab16dc54890a5981",
-   "written": "dca583186b1c952b657fdcc076b2210314bf9d99eb380ebfb83901d04c775447",
+   "written": "8906bb67058640d8d637091fa662adf33c06f5af2b88689ef48b14ba9c19ad2d",
    "how": "overlay"
   },
   "vendor/g17/v0.9.0/README.md": {

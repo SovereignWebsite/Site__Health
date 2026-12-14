@@ -35,7 +35,9 @@
 <li><code>health.layout.v1</code>: whether the visit page's left column is collapsed and how wide it is.</li>
 <li>On the design pages only, a simulated credit counter's totals. It receives no answers or account details.</li>
 </ul>
-<p>Access tokens stay in page memory and are gone when the tab closes. Clearing this site's data in your browser removes the items above.</p>
+<p>When you sign in, the sign-in is kept in this browser tab, sealed with a key made in this browser that never leaves it, for up to an hour, so a reload in the same tab does not ask you to sign in again. Closing the tab or ending the session removes it. The sealed item, in this tab's session storage, holds the access token, the permissions it carries, when it ends and your email address; the key that opens it is kept in this browser's storage (IndexedDB), cannot be read out, and is deleted when you end the session. A duplicated tab, or a closed tab the browser reopens, can bring it back within the same hour, for the same account only.</p>
+<p>Ending the session removes the sign-in from this browser but does not withdraw it at Google: the access already given stays valid there until it expires, at most an hour. To cut it off at once, remove this site's access in your Google account (Security, Third-party apps and services).</p>
+<p>After sign-in the site shows your name, profile photo and email address, which Google returns with the sign-in. They are held in page memory and, apart from the email address in the sealed sign-in, never stored. Your browser loads the photo from Google. Clearing this site's data in your browser removes the items above.</p>
 <h2 id="google">In your Google Drive</h2>
 <p>Signing in asks once for who you are and for access to the files this site creates in your Drive and its hidden app data folder. Your check-ups go to a spreadsheet in your Drive, with your answers encrypted in your browser before they are saved; the key is kept in the site's app data folder in your Drive. The spreadsheet's title, column headings, identifiers, times and labels stay readable.</p>
 <ul>

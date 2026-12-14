@@ -22,4 +22,7 @@ export const config = Object.freeze({
   // The label column is clear text in the person's sheet, so it stays generic, never health content.
   visitLabel: 'Check-up',
   labelRule: null,
+  // Keep the sign-in, sealed, in the same tab for up to an hour so a reload does not ask again (template 75fd07e,
+  // G17 v0.9.0). Dinis, 14 Dec 2026 ~00:35Z: "yes, keep sign-in across reloads on all sites". The privacy page says so.
+  staySignedIn: true,
 });
