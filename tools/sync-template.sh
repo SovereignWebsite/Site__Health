@@ -27,6 +27,7 @@ if [ -f tools/sync-overrides.txt ]; then
     case "$path" in ''|'#'*) continue;; esac
     [[ "$oc" =~ ^[0-9a-f]{40}$ ]] || { echo "sync-overrides.txt: $path needs a full commit" >&2; exit 1; }
     # Inside the copy only, and never the pinned API (its manifest is the only way in): review nits on 2e143f2.
+    [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "sync-overrides.txt: $path has characters outside A-Z a-z 0-9 . _ / -" >&2; exit 1; }
     case "$path" in /*|*..*) echo "sync-overrides.txt: $path must be a plain path under site/" >&2; exit 1;; api/*) echo "sync-overrides.txt: $path is under api/: move the API pin instead" >&2; exit 1;; esac
     git -C "$src" fetch --quiet origin "$oc" 2>/dev/null || true
     git -C "$src" merge-base --is-ancestor "$full" "$oc" || { echo "sync-overrides.txt: $oc is not after $full" >&2; exit 1; }
