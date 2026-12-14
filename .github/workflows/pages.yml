@@ -62,6 +62,10 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.49.1 @axe-core/playwright@4.10.1
           npx playwright install --with-deps chromium
           node .github/ci/axe.mjs _site
+      - name: Deploy manifest (every file's size and sha256, for the check after deploy)
+        run: node .github/ci/verify-live.mjs manifest _site
+        env:
+          SITE_VERSION: ${{ steps.version.outputs.version }}
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
@@ -87,6 +91,32 @@ jobs:
       - id: retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      # GitHub Pages has answered 200 with 0 bytes for files the artifact held in full (Site__Health, 13 to 14 Dec 2026);
+      # a second deploy cured it. So check the live site against the build's manifest, deploy once more if any file is
+      # short, and fail the run if it is still short (Dinis, 14 Dec 2026: "yes, add the post-deploy check to the templates").
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github/ci
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - id: live
+        name: The live site serves every built file whole
+        continue-on-error: true
+        env:
+          URL: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+          EXPECT_VERSION: ${{ needs.build.outputs.version }}
+        run: node .github/ci/verify-live.mjs check "$URL"
+      - id: redeploy
+        if: steps.live.outcome == 'failure'
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - name: Check again after the second deploy (fails the run if still short)
+        if: steps.live.outcome == 'failure'
+        env:
+          URL: ${{ steps.redeploy.outputs.page_url || steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+          EXPECT_VERSION: ${{ needs.build.outputs.version }}
+        run: node .github/ci/verify-live.mjs check "$URL"
   tag:
     needs: [build, deploy]
     runs-on: ubuntu-latest
