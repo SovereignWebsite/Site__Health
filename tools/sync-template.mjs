@@ -49,10 +49,10 @@ const EXCLUDE = [
   { path: 'assets/admin-questions.css', why: 'tight site: used only by admin/questions/' },
   { path: 'admin/decisions/', why: "tight site: the template's own decisions record (an administrator page)" },
   { path: 'assets/admin-decisions.css', why: 'tight site: used only by admin/decisions/' },
-  { path: 'terms/', why: 'says test data only; no live terms until Dinis gives their substance' },
+  { path: 'designs/', why: 'the design experiments stay on the template (Dinis, 14 Dec 2026 ~00:56Z)' },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
-const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|terms';
+const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|designs';
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -102,7 +102,7 @@ function transform(html, path) {
     s = s.replace(/<nav aria-labelledby="foot-about">[\s\S]*?<\/nav>/, footAbout);
     // No simulated credit meter in a live site's masthead (meter.mjs does nothing without #hc-credit).
     s = s.replace(/\s*<div id="hc-credit"[^>]*><\/div>/, '');
-    // The masthead's own links: the capture journey and Privacy (designs only in the footer, until Dinis answers).
+    // The masthead's own links: the capture journey, how it works and Privacy.
     const here = '/' + path.replace(/index\.html$/, '');
     s = s.replace(/<nav aria-label="Health check">[\s\S]*?<\/nav>/, mastNav.replace(`href="${here}"`, `href="${here}" aria-current="page"`));
     s = s.replace(/<a href="https:\/\/github\.com\/SovereignWebsite\/Site__Template__Health-Check">Source code<\/a>/g,
@@ -110,15 +110,6 @@ function transform(html, path) {
     // The credit goes inside the page's last footer (one contentinfo landmark), or in a new one if it has none.
     s = foot >= 0 ? s.slice(0, s.lastIndexOf('</footer>')) + `${credit}\n</footer>` + s.slice(s.lastIndexOf('</footer>') + 9)
       : s.replace(/<\/body>/, `<footer class="health-foot">\n${credit}\n</footer>\n</body>`);
-  }
-  // The design pages (designs/lab/, designs/feedback/; no masthead): the family bar after the skip link or <body>,
-  // and the credit inside the page's own footer or, where a script builds the footer, in a plain block after it
-  // (one contentinfo landmark either way). Their own design is otherwise untouched.
-  if (!mast && /^designs\/(lab|feedback)\/index\.html$/.test(path)) {
-    s = s.replace(/<\/head>/, `${style}\n</head>`);
-    s = /<a [^>]*class="skip"[^>]*>[^<]*<\/a>/.test(s) ? s.replace(/(<a [^>]*class="skip"[^>]*>[^<]*<\/a>)/, `$1\n${topBar}`) : s.replace(/<body>/, `<body>\n${topBar}`);
-    s = /<footer>[\s\S]*?<\/footer>/.test(s) ? s.replace(/<\/footer>/, `${credit}\n</footer>`)
-      : s.replace(/<\/body>/, `<aside class="health-foot" aria-label="Health family credit">\n${credit}\n</aside>\n</body>`);
   }
   // Phase one has no sharing (config.sharing false), so the rehearsal's banner names only Drive.
   s = s.replace('<span>Drive and the test doctor’s view are simulated. Reloading clears the visit.</span>', '<span>Drive is simulated. Reloading clears the visit.</span>');
@@ -144,12 +135,6 @@ for (const p of walk(from)) {
   if (p.endsWith('.html')) {
     const t = transform(buf.toString('utf8'), p);
     if (t !== buf.toString('utf8')) { written = Buffer.from(t); how = 'transformed'; }
-  } else if (p === 'designs/lab/common.js') {
-    // This script writes the design lab's footer: the same rule as for page footers (list items to pages left out).
-    const src = buf.toString('utf8');
-    const t = src.replace(new RegExp(`<li><a href="(?:\\.\\.\\/)*(?:${GONE})\\/[^"]*">[^<]*<\\/a><\\/li>`, 'g'), '');
-    refuseGone(t, p);
-    if (t !== src) { written = Buffer.from(t); how = 'transformed'; }
   }
   writeFileSync(out, written);
   files[p] = { template: sha(buf), written: sha(written), how };

@@ -1,7 +1,7 @@
 {
  "privacy/index.html": {
   "title": "Privacy: Health",
-  "description": "What this site stores and where: in your own browser or your own Google Drive, never on our servers. How to delete it.",
+  "description": "What this site collects and where it is kept: in your own Google account. None of your health data comes to us.",
   "main": "privacy.html"
  },
  "index.html": {
@@ -21,5 +21,10 @@
  "google/index.html": {
   "title": "Sign in: Health",
   "description": "Sign in with Google to keep your check-ups in your own Google Drive, encrypted in your browser first."
+ },
+ "terms/index.html": {
+  "title": "Terms: Health",
+  "description": "Free, as is, information not medical advice; your data stays in your own Google account.",
+  "main": "terms.html"
  }
 }

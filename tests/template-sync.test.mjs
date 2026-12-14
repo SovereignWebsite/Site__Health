@@ -57,8 +57,9 @@ test('the privacy page says what Dinis asked for', () => {
   const s = readFileSync('site/privacy/index.html', 'utf8');
   assert.match(s, /special category data under UK GDPR/);
   assert.match(s, /information, not medical advice/i);
-  assert.match(s, /Deleting your data/);
-  assert.match(s, /does not share your data with a doctor/);
+  assert.match(s, /id="delete">Deleting</);
+  assert.match(s, /does not share your data with anyone, including doctors/);
+  assert.match(s, /None of your health data/);
 });
 
 // cl-1.google.dev, review of bf4d8ba (M1): before 9ffd155 the template hard-coded its own origin and app data file
@@ -87,13 +88,9 @@ test("this repository's own seed pages carry the family bar and footer", () => {
   }
 });
 
-test('the design pages carry the family bar and credit, with one footer landmark', () => {
-  for (const p of ['designs/lab/index.html', 'designs/feedback/index.html']) {
-    const s = readFileSync(`site/${p}`, 'utf8');
-    assert.match(s, /<nav class="health-sites" aria-label="Health family">/, p);
-    assert.match(s, /Information, not medical advice/, p);
-    assert.match(s, /Based on the <a href="https:\/\/health-check\.template\.sovereignweb\.site\/">health check template<\/a>/, p);
-    assert.ok((s.match(/<footer\b/g) || []).length <= 1, `${p}: one footer`);
-  }
-  assert.doesNotMatch(readFileSync('site/designs/lab/common.js', 'utf8'), /terms\//);
+test('designs stay on the template; terms are this site\'s own', () => {
+  assert.equal(existsSync('site/designs'), false);
+  const t = readFileSync('site/terms/index.html', 'utf8');
+  assert.match(t, /provided free, as is/);
+  assert.doesNotMatch(t, /test data only|Fictional data only|Test credit/i);
 });
