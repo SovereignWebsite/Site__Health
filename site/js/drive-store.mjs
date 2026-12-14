@@ -42,7 +42,9 @@ function checkResponse(item, questions, labelRule) {
 //                  clientProject (the Google Cloud project number its client ID must start with), sharing (false: no
 //                  report sharing; phase one of the live health sites has none, Dinis 13 Dec 2026 ~18:46Z).
 //   painStore      { savePains, listPains } (default ./pain-store.mjs).
-export function createDriveStore({ clientId = '', questions, env = {}, questionCount = 18, labelRule = TEST_LABEL, config = siteConfig, painStore = { savePains, listPains } }) {
+//   staySignedIn   true for the live Google visit only: keep the sign-in in this tab across a reload (resume()), if
+//                  config.staySignedIn is also true. Default false: the rehearsal and the example never keep it.
+export function createDriveStore({ clientId = '', questions, env = {}, questionCount = 18, labelRule = TEST_LABEL, config = siteConfig, painStore = { savePains, listPains }, staySignedIn = false }) {
   const count = questionCount ?? questions.length;
   if (!Number.isInteger(count) || count < 1 || questions.length !== count || new Set(questions.map(q => q.id)).size !== count) invalidRecord();
   if (labelRule !== null && (!(labelRule instanceof RegExp) || labelRule.global || labelRule.sticky)) fail('configuration', 'The label rule must be null or a regular expression without the g or y flag.');
@@ -50,7 +52,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   if (!/^[0-9]{6,20}$/.test(project)) fail('configuration', 'The client project must be a Google Cloud project number.');
   const clientOk = new RegExp(`^${project}-[a-zA-Z0-9_-]+\\.apps\\.googleusercontent\\.com$`);
   if (typeof painStore?.savePains !== 'function' || typeof painStore?.listPains !== 'function') fail('configuration', 'The pain store needs savePains and listPains.');
-  const store = new GoogleStore({ ...config, clientId }, { questions, env });
+  const store = new GoogleStore({ ...config, clientId }, { questions, env, persist: staySignedIn === true });
   let user, busy = false, opened = false;
   // older: this account still has a passphrase-wrapped key.
   let older = false;
@@ -58,6 +60,9 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
 
   function clear() {
     store.endSession();
+    forgetLocal();
+  }
+  function forgetLocal() {
     user = null;
     opened = false;
     older = false;
@@ -191,6 +196,26 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         fail('auto_sign_in', 'Google did not sign you in automatically. Continue to sign in.');
       }
     }),
+    // After a reload in the same tab (G17 v0.9.0 persist 'tab', store.resume()): the sign-in this tab kept, taken back
+    // with no pop-up, so it runs at page load before autoSignIn. On success the person is signed in as after signIn(),
+    // with the token (and Drive, if it came with it: driveGranted); otherwise nobody is signed in, the kept entry is
+    // removed and it resolves null, with no error for the person: the page carries on as before.
+    resume: () => exclusive(async () => {
+      forgetLocal(); // not clear(): store.endSession() would remove the entry store.resume() reads
+      if (!clientOk.test(clientId)) { clear(); return null; }
+      try {
+        const me = await store.resume();
+        if (!me?.email) { clear(); return null; }
+        await forgetEarlierVersions();
+        user = { ...me, sub: store.keyOwner };
+        return { ...user };
+      } catch {
+        clear();
+        return null;
+      }
+    }),
+    // Whether Drive came with the token held (after signIn() or resume()): grantDrive() then asks Google nothing.
+    get driveGranted() { return store.driveGranted; },
     // From a click, like signIn: store.grantDrive() asks for the token, when it is not held, before its first await.
     grantDrive: () => exclusive(async () => {
       if (!user) fail('sign_in', 'Sign in to Google first.');
@@ -241,6 +266,32 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       opened = after.length > 0;
       return { removed, rows: after };
     }),
+    // Delete whole checks the person chose, with their entries for where it hurts (store.removeChecks). Returns the
+    // history afterwards; every check not chosen must read back exactly as before.
+    removeChecks: ids => exclusive(async () => {
+      opened = false;
+      requireAccess();
+      const before = await open(false);
+      if (!Array.isArray(ids) || !ids.length || ids.some(id => !before.some(item => item.id === id && !item.older))) {
+        fail('unknown_check', 'Choose saved checks from your history to delete.');
+      }
+      const kept = before.filter(item => !ids.includes(item.id));
+      // A delete that stops part way (the sheet changed meanwhile, or Google did not confirm) leaves nothing hidden:
+      // where it hurts goes first, so the checks are still there to delete again (review note on c3c88d9).
+      let removed;
+      try { removed = await store.removeChecks(ids); }
+      catch (err) {
+        if (err instanceof DriveStoreError) throw err;
+        if (err?.status === 401 || err?.code === 'not_signed_in') fail('expired', 'Google access expired. Sign in again.');
+        fail('delete_stopped', 'The delete stopped part way. Open History and try Delete again.');
+      }
+      const after = await open(false);
+      const byId = new Map(after.map(item => [item.id, JSON.stringify(item)]));
+      if (removed !== ids.length || after.some(item => ids.includes(item.id)) ||
+          kept.some(item => byId.get(item.id) !== JSON.stringify(item))) invalidRecord();
+      opened = after.length > 0;
+      return { removed, rows: after };
+    }),
     save: item => exclusive(async () => {
       opened = false;
       requireAccess();
@@ -274,10 +325,10 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     }),
     // Where it hurts, for a check already saved and read back (pain-store.mjs): written once to the pains
     // spreadsheet with the same data key, then read back and compared. Additive: the answers sheet is not touched.
-    savePains: ({ checkId, savedAt, pains, areaIds }) => exclusive(async () => {
+    savePains: ({ checkId, savedAt, pains, areaIds, kinds }) => exclusive(async () => {
       requireAccess();
       if (!opened) fail('locked', 'Open or save a response before saving where it hurts.');
-      try { return await painStore.savePains(store, { checkId, savedAt, pains, areaIds }); }
+      try { return await painStore.savePains(store, { checkId, savedAt, pains, areaIds, kinds }); }
       catch (err) {
         if (err.code === 'conflict') fail('conflict', 'This check already has different entries for where it hurts. Reopen history.');
         if (err.code === 'invalid_pain') fail('invalid_pain', 'An entry for where it hurts is not valid. Check the area, level and kind.');

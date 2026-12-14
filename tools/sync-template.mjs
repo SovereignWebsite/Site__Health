@@ -47,10 +47,12 @@ const EXCLUDE = [
   { path: 'admin/questions/', why: 'tight site: an administrator tool (test data only)' },
   { path: 'js/admin-questions.mjs', why: 'tight site: used only by admin/questions/' },
   { path: 'assets/admin-questions.css', why: 'tight site: used only by admin/questions/' },
+  { path: 'admin/decisions/', why: "tight site: the template's own decisions record (an administrator page)" },
+  { path: 'assets/admin-decisions.css', why: 'tight site: used only by admin/decisions/' },
   { path: 'terms/', why: 'says test data only; no live terms until Dinis gives their substance' },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.
-const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|articles|presentations|demo|check|terms';
+const GONE = 'doctor|admin\\/agents|admin\\/digital-me|admin\\/questions|admin\\/decisions|articles|presentations|demo|check|terms';
 const excluded = (p) => EXCLUDE.some((e) => (e.path.endsWith('/') ? p.startsWith(e.path) : p === e.path));
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
