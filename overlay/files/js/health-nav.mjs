@@ -15,7 +15,9 @@ function browserStores(win) {
 
 export function mountHealthNav(doc, stores = browserStores(doc.defaultView || globalThis)) {
   const nav = doc.querySelector('header.mast nav[aria-label="Health check"]');
-  const signedOut = nav ? nav.innerHTML : '';
+  // The page's own signed-out links, kept as nodes (no innerHTML: Semgrep SH5-1).
+  const signedOut = nav ? [...nav.childNodes].map((n) => n.cloneNode(true)) : [];
+  let showing = 'out';
   const path = () => (doc.location?.pathname || '/').replace(/index\.html$/, '');
   const logos = [...doc.querySelectorAll('header.mast a.brand')];
   const heroActions = [...doc.querySelectorAll('main a.google-login')];
@@ -24,6 +26,7 @@ export function mountHealthNav(doc, stores = browserStores(doc.defaultView || gl
     const signedIn = signedInHere(stores);
     if (nav) {
       if (signedIn) {
+        showing = 'in';
         nav.replaceChildren(...SIGNED_IN.map(([href, label]) => {
           const a = doc.createElement('a');
           a.href = href;
@@ -31,8 +34,9 @@ export function mountHealthNav(doc, stores = browserStores(doc.defaultView || gl
           if (path() === href) a.setAttribute('aria-current', 'page');
           return a;
         }));
-      } else if (nav.innerHTML !== signedOut) {
-        nav.innerHTML = signedOut;
+      } else if (showing === 'in') {
+        showing = 'out';
+        nav.replaceChildren(...signedOut.map((n) => n.cloneNode(true)));
       }
     }
     for (const a of logos) a.setAttribute('href', signedIn ? '/digital-me/' : '/');
