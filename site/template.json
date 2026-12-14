@@ -2,7 +2,7 @@
  "about": "This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.",
  "template": {
   "repository": "https://github.com/SovereignWebsite/Site__Template__Health-Check",
-  "commit": "8fd6e02231693389bb3d17910339125fe06e2f2a"
+  "commit": "0090c76a84bc2efa29580e84e6d000a9b4cf719a"
  },
  "api": {
   "version": "v0.3",
@@ -498,8 +498,8 @@
    "how": "copied"
   },
   "js/body-figure.mjs": {
-   "template": "4689e16cc2599c1a6bf3a47968426110607e9ca67cfdb49b42b9a533ecc8faf8",
-   "written": "4689e16cc2599c1a6bf3a47968426110607e9ca67cfdb49b42b9a533ecc8faf8",
+   "template": "43c20e7d3e13c8301a68626186557f338350de176ec6dca927a2297cca2bb4a0",
+   "written": "43c20e7d3e13c8301a68626186557f338350de176ec6dca927a2297cca2bb4a0",
    "how": "copied"
   },
   "js/changes-page.mjs": {
