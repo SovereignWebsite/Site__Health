@@ -32,7 +32,7 @@ for (const p of pages) {
   const url = base + p;
   const res = await fetch(url);
   const html = await res.text();
-  seen.set(url, { status: res.status, bytes: html.length, want: local(url.endsWith('/') ? url + 'index.html' : url), from: 'page' });
+  seen.set(url, { status: res.status, bytes: Buffer.byteLength(html), want: local(url.endsWith('/') ? url + 'index.html' : url), from: 'page' });
   for (const m of html.matchAll(/(?:href|src)="([^"#]+\.(?:css|m?js)(?:\?[^"]*)?)"/g)) await check(new URL(m[1], url).href, url);
 }
 const bad = [...seen].filter(([, r]) => r.status !== 200 || r.bytes === 0 || (r.want !== null && r.bytes < r.want * 0.5));
