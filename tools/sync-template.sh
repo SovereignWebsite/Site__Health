@@ -23,16 +23,28 @@ git -C "$src" archive "$full" site tools/stamp-assets.mjs | tar -x -C "$work/out
 # Single-file overrides from a later commit (tools/sync-overrides.txt), written over the copy before the sync runs.
 overrides=""
 if [ -f tools/sync-overrides.txt ]; then
-  while read -r path oc; do
+  while read -r path oc from want base; do
     case "$path" in ''|'#'*) continue;; esac
     [[ "$oc" =~ ^[0-9a-f]{40}$ ]] || { echo "sync-overrides.txt: $path needs a full commit" >&2; exit 1; }
-    # Inside the copy only, and never the pinned API (its manifest is the only way in): review nits on 2e143f2.
-    [[ "$path" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "sync-overrides.txt: $path has characters outside A-Z a-z 0-9 . _ / -" >&2; exit 1; }
-    case "$path" in /*|*..*) echo "sync-overrides.txt: $path must be a plain path under site/" >&2; exit 1;; api/*) echo "sync-overrides.txt: $path is under api/: move the API pin instead" >&2; exit 1;; esac
+    # Inside the copy only, and never the pinned API (its manifest is the only way in): review nits on 2e143f2, SH6-1.
+    for p in "$path" "${from:-site/$path}"; do
+      [[ "$p" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "sync-overrides.txt: $p has characters outside A-Z a-z 0-9 . _ / -" >&2; exit 1; }
+      case "$p" in /*|*..*) echo "sync-overrides.txt: $p must be a plain relative path" >&2; exit 1;; esac
+    done
+    case "$path" in api/*) echo "sync-overrides.txt: $path is under api/: move the API pin instead" >&2; exit 1;; esac
     git -C "$src" fetch --quiet origin "$oc" 2>/dev/null || true
     git -C "$src" merge-base --is-ancestor "$full" "$oc" || { echo "sync-overrides.txt: $oc is not after $full" >&2; exit 1; }
-    git -C "$src" show "$oc:site/$path" > "$work/out/site/$path"
-    overrides="$overrides$path=$oc,"
+    # Optional: the file the patch replaces must be this base (sha256), and the patch must be this file (sha256).
+    if [ -n "${base:-}" ]; then
+      have=$(sha256sum "$work/out/site/$path" | cut -d' ' -f1)
+      [ "$have" = "$base" ] || { echo "sync-overrides.txt: site/$path is $have at $full, not the base $base the patch is for" >&2; exit 1; }
+    fi
+    git -C "$src" show "$oc:${from:-site/$path}" > "$work/out/site/$path"
+    if [ -n "${want:-}" ]; then
+      got=$(sha256sum "$work/out/site/$path" | cut -d' ' -f1)
+      [ "$got" = "$want" ] || { echo "sync-overrides.txt: ${from:-site/$path} at $oc is $got, not $want" >&2; exit 1; }
+    fi
+    overrides="$overrides$path=$oc:${from:-site/$path},"
   done < tools/sync-overrides.txt
 fi
 SYNC_OVERRIDES="$overrides" node tools/sync-template.mjs "$work/out/site" "$full" "$repo"

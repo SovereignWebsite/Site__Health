@@ -23,6 +23,13 @@ test('copied files are byte for byte the template', () => {
   assert.deepEqual(differ, []);
 });
 
+// The v0.5.1 page patch (cl-1.health.template; attested by hash in Site__Platform__Semgrep f2df82e): the sign-in card
+// is no longer drawn before resume(). Served byte for byte; the next full sync past it empties sync-overrides.txt.
+test('js/visit.mjs is the attested v0.5.1 page patch', () => {
+  assert.equal(sha('site/js/visit.mjs'), '4b10005d20ef789a3356162218275fbcffc0a9b06290176a0e4106802e38c1e2');
+  assert.equal(manifest.overrides['js/visit.mjs'], 'd0753a82319d7f8cfd6e66dfeddfa8bc86c75eae:patches/v0.5.1/visit.mjs');
+});
+
 test('phase one: no doctor view, articles or presentations, no link to them', () => {
   assert.equal(existsSync('site/doctor/index.html'), false);
   assert.equal(existsSync('site/articles'), false);
