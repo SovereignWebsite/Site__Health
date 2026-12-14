@@ -136,6 +136,58 @@
    "why": "the template's page for businesses that want their own version"
   },
   {
+   "path": "digital-me/",
+   "why": "reached only from the template's SovereignWeb bar, which this site does not carry"
+  },
+  {
+   "path": "history/",
+   "why": "reached only from the template's own pages (see digital-me/)"
+  },
+  {
+   "path": "my-data/",
+   "why": "reached only from the template's own pages (see digital-me/)"
+  },
+  {
+   "path": "review/",
+   "why": "reached only from the template's own pages (see digital-me/)"
+  },
+  {
+   "path": "example-digital-me/",
+   "why": "the example twin of a page left out"
+  },
+  {
+   "path": "example-history/",
+   "why": "the example twin of a page left out"
+  },
+  {
+   "path": "example-my-data/",
+   "why": "the example twin of a page left out"
+  },
+  {
+   "path": "example-review/",
+   "why": "the example twin of a page left out"
+  },
+  {
+   "path": "js/family-bar.mjs",
+   "why": "the template's SovereignWeb bar script (bar removed here)"
+  },
+  {
+   "path": "assets/family-bar.css",
+   "why": "the template's SovereignWeb bar style (bar removed here)"
+  },
+  {
+   "path": "assets/customise.css",
+   "why": "used only by customise/"
+  },
+  {
+   "path": "js/observatory.mjs",
+   "why": "used only by template pages left out"
+  },
+  {
+   "path": "js/admin-agents.mjs",
+   "why": "used only by admin/agents/"
+  },
+  {
    "path": "api/",
    "why": "the template's API: every version but the pinned api/v0/v0.3/ (latest moves; a version in progress is not for a live site)",
    "keep": "api/v0/v0.3/"
@@ -347,11 +399,6 @@
    "written": "1af7a267591710a179d29fe8dbd29d439648a3cfbe7879379606228849f04c37",
    "how": "copied"
   },
-  "assets/customise.css": {
-   "template": "8d24db92d1f45171249f57d30faf82d15279119a2127aa0639a1a7f836114c4d",
-   "written": "8d24db92d1f45171249f57d30faf82d15279119a2127aa0639a1a7f836114c4d",
-   "how": "copied"
-  },
   "assets/digital-me-THIRD-PARTY.txt": {
    "template": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
    "written": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
@@ -370,11 +417,6 @@
   "assets/doc.css": {
    "template": "ffb9a87942e70477694fdbaf750460ec3bea3e92d5a2d3d1c2194b3fab4922be",
    "written": "ffb9a87942e70477694fdbaf750460ec3bea3e92d5a2d3d1c2194b3fab4922be",
-   "how": "copied"
-  },
-  "assets/family-bar.css": {
-   "template": "10bb5b3b63b02729973fa08a492edfe4f320df74e0c79b628a56723394792929",
-   "written": "10bb5b3b63b02729973fa08a492edfe4f320df74e0c79b628a56723394792929",
    "how": "copied"
   },
   "assets/health.css": {
@@ -432,40 +474,10 @@
    "written": "406988162e302ac278c02ac27196090062e568f5d85c875ab2f6ec27f24bef3c",
    "how": "transformed"
   },
-  "digital-me/index.html": {
-   "template": "cf76948bafc58c15d66e0d1b606ce409a913c27706aa0608a798191b75305501",
-   "written": "d087e3a6a778322267cda18090ad15006e9db0636f4e70caccf715ad33cd9efe",
-   "how": "transformed"
-  },
-  "example-digital-me/index.html": {
-   "template": "d61f292e1a936d68b60be935e16c3dc8ebe8a352884fded8552f4f99fc38cb8d",
-   "written": "684bb481c3ebd8b4db3834f08ee3cb5abea140eff33a6f371275e3f1ceea8734",
-   "how": "transformed"
-  },
-  "example-history/index.html": {
-   "template": "eff65b2fa5d5a479af26abee79fcb7fcf12ca0bb2ac8cf928ee18b97d30c311e",
-   "written": "e479226327c29593728e48b2f2aec6c4849970429b6ab0233a7962189b3e07d4",
-   "how": "transformed"
-  },
-  "example-my-data/index.html": {
-   "template": "6a067be5e8262bbd9e375cfe7615ed842d5b376b1632efd848bc82f93ad9e932",
-   "written": "a4e605e3c215aaffd738457122e7f8ac68af7e845f629a7c7d726e7f900bd9ef",
-   "how": "transformed"
-  },
-  "example-review/index.html": {
-   "template": "f635c0004efa100cd8efe039a055a0e0f3875b00bd3ba00bed79ed8f8fcdbc47",
-   "written": "e7b4e8ffc05c02e80e8dd1f12b05debef646eda61cafc09c717024d007d93ae5",
-   "how": "transformed"
-  },
   "google/index.html": {
    "template": "a557665557bab96d9f6583ac5cab49d04e862c5bce6267c52e06ad99e717b590",
    "written": "3b8716b37d207661b286e703cc4d7162c383c1aeee81590006b709e7e69d5dca",
    "how": "overlay"
-  },
-  "history/index.html": {
-   "template": "ff9a8501b7d6948dac362334a00aca9c9fe2310f24060244ef61dc5ba06489e2",
-   "written": "29180886aba6f659d40b345f9cfb2640b2241696e824390d616e9104af36cb7d",
-   "how": "transformed"
   },
   "how-it-works/index.html": {
    "template": "1d09685493c244ddeedde9e9a9b8034dac2ec1573ce115f49d7115827ed07575",
@@ -480,11 +492,6 @@
   "js/adaptive.mjs": {
    "template": "cc10cb16d217f02f7f28031623d5090c9722d57944ea7215a1f38c8d8c12f125",
    "written": "cc10cb16d217f02f7f28031623d5090c9722d57944ea7215a1f38c8d8c12f125",
-   "how": "copied"
-  },
-  "js/admin-agents.mjs": {
-   "template": "ecd94ac2dfb2ef97e9f3fdf9379d5465c1aa90668ab11ab3e648bc0d555cad2c",
-   "written": "ecd94ac2dfb2ef97e9f3fdf9379d5465c1aa90668ab11ab3e648bc0d555cad2c",
    "how": "copied"
   },
   "js/api.mjs": {
@@ -542,11 +549,6 @@
    "written": "8fa031618eb2bc4336d76f9a67f657c874161aed362ea02dd53a794f126292cc",
    "how": "copied"
   },
-  "js/family-bar.mjs": {
-   "template": "1ec80ce4cccac6ab3768aad0c90dc6a5943053e56dc25a981bea0f40a2b4a936",
-   "written": "1ec80ce4cccac6ab3768aad0c90dc6a5943053e56dc25a981bea0f40a2b4a936",
-   "how": "copied"
-  },
   "js/graph-canvas.mjs": {
    "template": "0411c1d15f5ac09ac4d715035f7f36511e47696de83fa0b1853c93d407a6654d",
    "written": "0411c1d15f5ac09ac4d715035f7f36511e47696de83fa0b1853c93d407a6654d",
@@ -585,11 +587,6 @@
   "js/meter.mjs": {
    "template": "7a78c78b39f74c96f4b80861dab1644a666f4ba91b56ef606f3b15268165c3dd",
    "written": "7a78c78b39f74c96f4b80861dab1644a666f4ba91b56ef606f3b15268165c3dd",
-   "how": "copied"
-  },
-  "js/observatory.mjs": {
-   "template": "ad255799b1868a622c31cbec261e9f2cd0f0bec1cf20db32102cd477788104cd",
-   "written": "ad255799b1868a622c31cbec261e9f2cd0f0bec1cf20db32102cd477788104cd",
    "how": "copied"
   },
   "js/reflection.mjs": {
@@ -672,20 +669,10 @@
    "written": "9064f67b9c9bb965de92ca5a44ca2eba07c3b78f52becbedfaa3884f8e50a711",
    "how": "copied"
   },
-  "my-data/index.html": {
-   "template": "00ee0dc924389a1e4801b9c6aa69faeafe7783b105c0f27711b10455001c2047",
-   "written": "ad0c3d979c1d511f79f4aa40b07a56d86c4e97b74138c13c6957f26c02b054f1",
-   "how": "transformed"
-  },
   "privacy/index.html": {
    "template": "19bc614e7159c083bd94350ef920bd40a991c69a2c0cbc898ba2db200cdc8651",
-   "written": "7b6d2ef5b123f755c223a89d37d9f5ec749550d163b751e2b6dba4b554008241",
+   "written": "c7f1f06706dea7b20b44190d62e0a17f73b96dd3a23cc315454e782fbdd12ac3",
    "how": "overlay"
-  },
-  "review/index.html": {
-   "template": "1342ce7cf6a92a74712beb2d8666bf39de430776ff02a83c9720e355a7ac64a3",
-   "written": "3deb72672721945d80f647088ae4b18b7aebb333240270d8ceac4a8deac0e66b",
-   "how": "transformed"
   },
   "terms/index.html": {
    "template": "18e15a8bdf7003adedfbfbe44c6ff1d45ff408371a5383829f89c2210aac34cb",

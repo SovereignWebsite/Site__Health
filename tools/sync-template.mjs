@@ -60,6 +60,22 @@ const EXCLUDE = [
   { path: 'sharing/', why: 'phase one: no sharing with a doctor or anyone (Dinis, 13 Dec 2026)' },
   { path: 'example-sharing/', why: 'phase one: no sharing, not even as an example' },
   { path: 'customise/', why: "the template's page for businesses that want their own version" },
+  // From 8fd6e02 the template's own SovereignWeb bar (removed here, family.md) is the only link to these pages; the
+  // journey here starts at /google/ (and /visit/ without an account). Back if the family sites take that bar.
+  { path: 'digital-me/', why: 'reached only from the template\'s SovereignWeb bar, which this site does not carry' },
+  { path: 'history/', why: 'reached only from the template\'s own pages (see digital-me/)' },
+  { path: 'my-data/', why: 'reached only from the template\'s own pages (see digital-me/)' },
+  { path: 'review/', why: 'reached only from the template\'s own pages (see digital-me/)' },
+  { path: 'example-digital-me/', why: 'the example twin of a page left out' },
+  { path: 'example-history/', why: 'the example twin of a page left out' },
+  { path: 'example-my-data/', why: 'the example twin of a page left out' },
+  { path: 'example-review/', why: 'the example twin of a page left out' },
+  // Shipped by the template but never loaded here (cl-1.google.dev, review HS3-3).
+  { path: 'js/family-bar.mjs', why: "the template's SovereignWeb bar script (bar removed here)" },
+  { path: 'assets/family-bar.css', why: "the template's SovereignWeb bar style (bar removed here)" },
+  { path: 'assets/customise.css', why: 'used only by customise/' },
+  { path: 'js/observatory.mjs', why: 'used only by template pages left out' },
+  { path: 'js/admin-agents.mjs', why: 'used only by admin/agents/' },
   { path: 'api/', why: `the template's API: every version but the pinned ${API_DIR} (latest moves; a version in progress is not for a live site)`, keep: API_DIR },
 ];
 // Pages left out: links to them are removed from lists and footers, and any left elsewhere fail the sync.

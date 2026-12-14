@@ -7,6 +7,7 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - admin/agents/ (the template's own development activity).
 - Tight go-to-market site (Dinis ~19:11Z): articles/, presentations/ (doctor and sharing material), demo/, check/, admin/digital-me/, admin/questions/, admin/decisions/, customise/ (the template's page for businesses) and their scripts and styles, terms/ (test-data terms; no live terms until Dinis gives their substance).
 - Phase one, no sharing: sharing/ and example-sharing/ (template 8fd6e02 on).
+- digital-me/, history/, my-data/, review/ and their example twins: from 8fd6e02 only the template's own SovereignWeb bar links to them, and this site carries the health family bar instead; the journey starts at /google/ (and /visit/ without an account). Scripts and styles shipped but never loaded here are left out too.
 - Phase one, no sharing with a doctor: doctor/, js/doctor-page.mjs, assets/doctor.css. The visit page's simulated sharing step is inside the template's visit.mjs; turning it off needs a template option (asked).
 
 ## The template's API (docs/api-guide.md in the template)
