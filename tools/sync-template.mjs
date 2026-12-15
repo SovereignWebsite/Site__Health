@@ -104,6 +104,8 @@ const footAbout = partial('foot-about.html');
 const notice = partial('notice-line.html');
 const mastNav = partial('masthead-nav.html');
 const style = '<link rel="stylesheet" href="/assets/health-site.css">';
+const OBS = '<script defer src="/assets/obs/config.js"></script>\n<script defer src="/assets/obs/sg-obs.js"></script>';
+const OBS_HOST = 'https://dev.send.sgraph.ai';
 const pages = JSON.parse(read(join(overlay, 'pages.json')));
 const overlaid = new Set(Object.keys(pages));
 
@@ -118,6 +120,10 @@ function transform(html, path) {
   s = s.replace(/<nav class="family-bar"[\s\S]*?<\/nav>\n?/, '')
     .replace(/<link rel="stylesheet" href="[^"]*assets\/family-bar\.css">\n?/, '')
     .replace(/<script type="module" src="[^"]*js\/family-bar\.mjs"><\/script>\n?/, '');
+  // Visit counting (sg-obs v1.2.0, overlay/files/assets/obs/; Dinis, 15 Dec 2026 ~17:12Z): on every page, its config first,
+  // both deferred, and the one host its notes go to added to the page's connect-src.
+  s = s.replace(/<\/head>/, `${OBS}\n</head>`);
+  s = s.replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*connect-src 'self')/, `$1 ${OBS_HOST}`);
   const mast = /<header class="mast">/.test(s);
   const foot = s.lastIndexOf('</footer>');
   if (mast) {

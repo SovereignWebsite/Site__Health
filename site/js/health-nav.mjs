@@ -66,4 +66,16 @@ export function mountHealthNav(doc, stores = browserStores(doc.defaultView || gl
   };
 }
 
-if (typeof document !== 'undefined') mountHealthNav(document);
+// Visit counting (sg-obs, assets/obs/): the example (/visit/?example=...) is counted as /visit/, so it is marked with one
+// event, 'visit.example', to tell it apart. This is the only event this site's own code sends: a fixed name, no value,
+// so nothing of a check-up, an answer or a score can enter one. sg-obs loads deferred before this module runs.
+export function markExample(win) {
+  const loc = win?.location;
+  if (!loc || !/^\/visit\/?$/.test(loc.pathname || '') || !/[?&]example=/.test(loc.search || '')) return false;
+  const send = () => win.SGObs?.event?.('visit.example') === true;
+  if (win.SGObs) return send();
+  win.addEventListener?.('load', send, { once: true });
+  return false;
+}
+
+if (typeof document !== 'undefined') { mountHealthNav(document); markExample(window); }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://dev.send.sgraph.ai; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Visit timeline: Health</title>
 <meta name="description" content="A timeline of every request and file a visit loads in this browser, with timings and sizes, for benchmarking. Kept in this browser only; no health values.">
 <meta property="og:type" content="website">
@@ -30,6 +30,8 @@
 <link rel="stylesheet" href="../../assets/admin-timeline.css">
 <script type="module" src="../../js/meter.mjs"></script>
 <script type="module" src="../../js/timeline-page.mjs"></script>
+<script defer src="/assets/obs/config.js"></script>
+<script defer src="/assets/obs/sg-obs.js"></script>
 <link rel="stylesheet" href="/assets/health-site.css">
 <script type="module" src="/js/health-nav.mjs"></script>
 </head>
@@ -48,7 +50,7 @@
 <p class="eyebrow"><a href="../">About this site</a> / Admin</p>
 <h1>Visit timeline</h1>
 <p class="lede">What a visit loads, request by request, so it can be measured and made faster. Each time you open a visit (the rehearsal, an example or the Google visit), this browser notes every request the page makes and every file it loads: the address, when it started, how long it took and how big it was. Below, choose a visit to see it as a timeline.</p>
-<p class="doc-note">Information, not medical advice. Your data stays in your own browser or your own Google Drive, never on our servers.</p>
+<p class="doc-note">Information, not medical advice. Your health data stays in your own browser or your own Google Drive, never on our servers.</p>
 </header>
 <section aria-labelledby="tl-kept">
 <h2 id="tl-kept">What is kept, and where</h2>
@@ -92,7 +94,7 @@
         Health check
       </a>
       <p>A personal wellbeing check you keep in your own Google Drive.</p>
-      <p class="notice-line">Information, not medical advice. Your data stays in your own browser or your own Google Drive, never on our servers.</p>
+      <p class="notice-line">Information, not medical advice. Your health data stays in your own browser or your own Google Drive, never on our servers.</p>
     </div>
     <nav aria-labelledby="foot-product">
       <h2 id="foot-product">Product</h2>
@@ -110,6 +112,7 @@
   <div class="health-credit">
     <p>Technology by <a href="https://riskmandate.ai/">RiskMandate</a>. Sponsored by <a href="https://www.omkneehealth.com">OmKneeHealth</a>.</p>
     <p>Information, not medical advice. <a href="/privacy/">Privacy</a>. <a href="mailto:agent@riskmandate.ai">Contact us</a>. Based on the <a href="https://health-check.template.sovereignweb.site/">health check template</a>.</p>
+    <p>This site counts visits, with no health data: <a href="/privacy/#counting">how</a>. <span data-sg-obs-panel></span></p>
   </div>
 </footer>
 </body>

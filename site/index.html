@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://dev.send.sgraph.ai; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Health | Record how you are, and see it change over time</title>
 <meta name="description" content="A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.">
@@ -29,6 +29,8 @@
 <script type="module" src="js/home.mjs"></script>
 <link rel="stylesheet" href="assets/meter.css">
 <script type="module" src="js/meter.mjs"></script>
+<script defer src="/assets/obs/config.js"></script>
+<script defer src="/assets/obs/sg-obs.js"></script>
 <link rel="stylesheet" href="/assets/health-site.css">
 <script type="module" src="/js/health-nav.mjs"></script>
 </head>
@@ -54,7 +56,7 @@
         <a class="google-login" href="google/">Sign in with Google</a>
         <a href="visit/">Try it without an account</a>
       </div>
-      <p class="fine">Signing in saves your check-ups to your own Google Drive, encrypted in your browser first. Without an account, a practice run in this tab sends nothing anywhere, and reloading clears it. <a href="visit/?example=1">See an example</a>.</p>
+      <p class="fine">Signing in saves your check-ups to your own Google Drive, encrypted in your browser first. Without an account, a practice run in this tab sends none of your answers anywhere, and reloading clears it. <a href="visit/?example=1">See an example</a>.</p>
     </div>
     <section class="trends" id="example-results" aria-label="Example results">
       <div class="chart-title"><strong>Example results</strong><span>8 checks</span></div>
@@ -90,7 +92,7 @@
       <li>
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM4 20 20 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
         <h3>No tracking</h3>
-        <p>No cookies, analytics or advertising.</p>
+        <p>No cookies or advertising. Visits are counted with a sealed note that holds no health data: <a href="privacy/#counting">see exactly what</a>.</p>
       </li>
       <li>
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
@@ -118,7 +120,7 @@
         Health check
       </a>
       <p>A personal wellbeing check you keep in your own Google Drive.</p>
-      <p class="notice-line">Information, not medical advice. Your data stays in your own browser or your own Google Drive, never on our servers.</p>
+      <p class="notice-line">Information, not medical advice. Your health data stays in your own browser or your own Google Drive, never on our servers.</p>
     </div>
     <nav aria-labelledby="foot-product">
       <h2 id="foot-product">Product</h2>
@@ -136,6 +138,7 @@
   <div class="health-credit">
     <p>Technology by <a href="https://riskmandate.ai/">RiskMandate</a>. Sponsored by <a href="https://www.omkneehealth.com">OmKneeHealth</a>.</p>
     <p>Information, not medical advice. <a href="/privacy/">Privacy</a>. <a href="mailto:agent@riskmandate.ai">Contact us</a>. Based on the <a href="https://health-check.template.sovereignweb.site/">health check template</a>.</p>
+    <p>This site counts visits, with no health data: <a href="/privacy/#counting">how</a>. <span data-sg-obs-panel></span></p>
   </div>
 </footer>
 </body>

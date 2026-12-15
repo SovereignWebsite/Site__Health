@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://dev.send.sgraph.ai; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Check-up: Health</title>
 <meta name="description" content="Answer a short check-up, compare it with earlier ones, and keep your record in your own browser or Google Drive.">
@@ -33,6 +33,8 @@
 <link rel="stylesheet" href="../assets/visit-trends.css">
 <link rel="stylesheet" href="../assets/workspace.css">
 <script type="module" src="../js/meter.mjs"></script>
+<script defer src="/assets/obs/config.js"></script>
+<script defer src="/assets/obs/sg-obs.js"></script>
 <link rel="stylesheet" href="/assets/health-site.css">
 <script type="module" src="/js/health-nav.mjs"></script>
 </head>
@@ -71,11 +73,12 @@
       <div id="screen" tabindex="-1" data-opening="Opening the questionnaire…"><noscript><p>This visit needs JavaScript. No data has been saved.</p></noscript></div>
     </div>
   </div>
-  <p class="footnote">Information, not medical advice. Your data stays in your own browser or your own Google Drive, never on our servers.</p>
+  <p class="footnote">Information, not medical advice. Your health data stays in your own browser or your own Google Drive, never on our servers.</p>
 </main>
 <footer><a href="../how-it-works/">How it works</a><a href="../terms/">Terms</a><a href="https://github.com/SovereignWebsite/Site__Health">Source code</a>  <div class="health-credit">
     <p>Technology by <a href="https://riskmandate.ai/">RiskMandate</a>. Sponsored by <a href="https://www.omkneehealth.com">OmKneeHealth</a>.</p>
     <p>Information, not medical advice. <a href="/privacy/">Privacy</a>. <a href="mailto:agent@riskmandate.ai">Contact us</a>. Based on the <a href="https://health-check.template.sovereignweb.site/">health check template</a>.</p>
+    <p>This site counts visits, with no health data: <a href="/privacy/#counting">how</a>. <span data-sg-obs-panel></span></p>
   </div>
 </footer>
 </body>

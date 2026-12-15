@@ -250,3 +250,112 @@ test('the privacy page describes the rating scale as the pinned API defines it',
   assert.match(privacy, /the head, the chest and the organs take only 7 to 10, and the neck and the back 3 to 10/);
   assert.match(privacy, /typed answers included, are encrypted in your browser/);
 });
+
+// Visit counting (sg-obs v1.2.0 from SovereignWebsite/Site__Template__Observability d1a6863; Dinis, 15 Dec 2026 ~17:12Z,
+// relayed by cl-1.health.conductor, Site__Agent__Conductor 5e8b193). Byte for byte, on every page, and no note can hold
+// anything but the published fields.
+const OBS_FIELDS = ['v', 'type', 'site', 'path', 'pv', 'ref', 'screen', 'country', 'via', 'agent', 'visible_s', 'scroll', 'name', 'value'];
+
+test('sg-obs.js is v1.2.0 byte for byte and its config adds nothing that widens a note', () => {
+  assert.equal(sha('site/assets/obs/sg-obs.js'), '730d36677ccfeb2b53a993734103c9be7a5c255807b78caab05e2a541fe47799');
+  const src = readFileSync('site/assets/obs/config.js', 'utf8');
+  const cfg = JSON.parse(src.slice(src.indexOf('= ') + 2, src.lastIndexOf(';')));
+  assert.equal(cfg.enabled, true);
+  assert.equal(cfg.site, 'health.sovereignweb.site');
+  assert.deepEqual(cfg.hosts, ['health.sovereignweb.site']);
+  assert.equal(cfg.endpoint, 'https://dev.send.sgraph.ai');
+  assert.equal(cfg.recipient.fingerprint, 'sha256:137a1acb14ea7b36');
+  assert.equal(cfg.about_url, '/privacy/#counting');
+  assert.equal(cfg.privacy_url, '/privacy/');
+  for (const k of ['version', 'reading', 'panel_label']) assert.equal(cfg[k], undefined, `${k}: would add to a note or change the panel`);
+});
+
+test('every page loads the counting config, then sg-obs, deferred; has the panel; and its CSP allows only that one more host', () => {
+  const pages = readdirSync('site', { recursive: true }).filter((p) => String(p).endsWith('.html')).map((p) => `site/${p}`);
+  assert.ok(pages.length > 15);
+  for (const p of pages) {
+    const s = readFileSync(p, 'utf8');
+    const a = s.indexOf('<script defer src="/assets/obs/config.js"></script>'), b = s.indexOf('<script defer src="/assets/obs/sg-obs.js"></script>');
+    assert.ok(a > 0 && b > a && b < s.indexOf('</head>'), `${p}: config then sg-obs in the head`);
+    assert.match(s, /<span data-sg-obs-panel><\/span>/, `${p}: the "What this page sent" panel`);
+    const csp = (s.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1];
+    if (csp) {
+      const connect = (csp.match(/connect-src ([^;]*)/) || [])[1] || '';
+      assert.ok(connect.split(' ').includes('https://dev.send.sgraph.ai'), `${p}: connect-src allows the counting host`);
+    }
+  }
+});
+
+test('a note holds only the published fields, and nothing is sent with Do Not Track', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const code = readFileSync('site/assets/obs/sg-obs.js', 'utf8');
+  const cfgSrc = readFileSync('site/assets/obs/config.js', 'utf8');
+  const run = async ({ dnt = false, search = '?example=sam&x=secret' } = {}) => {
+    const posts = [], listeners = {};
+    const store = new Map();
+    const win = {
+      SG_OBS_CONFIG: null, innerWidth: 390, innerHeight: 800, scrollY: 0,
+      location: { host: 'health.sovereignweb.site', pathname: '/visit/', search, hash: '#history' },
+      navigator: { userAgent: 'Mozilla/5.0', doNotTrack: dnt ? '1' : null, globalPrivacyControl: false },
+      localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+      crypto: globalThis.crypto, TextEncoder, URL, URLSearchParams, Intl, btoa, atob, JSON, Math, Date, Promise, Uint8Array, Array, Object, String, Number,
+      performance: { now: () => 1000 },
+      fetch: (url, init) => { posts.push({ url, init }); return Promise.resolve({ ok: true, status: 200 }); },
+      addEventListener: (t, f) => { (listeners[t] ||= []).push(f); }, setTimeout: (f, ms) => setTimeout(f, ms),
+      CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    };
+    win.window = win;
+    win.document = { readyState: 'complete', visibilityState: 'visible', referrer: 'https://example.org/some/page?q=1', documentElement: { scrollHeight: 2000, scrollTop: 0 },
+      getElementById: () => null, addEventListener: () => {}, dispatchEvent: () => true, querySelectorAll: () => [], body: { appendChild() {} } };
+    runInNewContext(cfgSrc, win);
+    runInNewContext(code, win);
+    await new Promise((r) => setTimeout(r, 20));
+    win.SGObs.event('visit.example');
+    assert.equal(win.SGObs.event('pain', '8 of 10'), false, 'a value outside the pattern is refused');
+    for (const f of listeners.pagehide || []) f();
+    return { notes: win.SGObs.sent().map((i) => i.note), posts };
+  };
+  const { notes, posts } = await run();
+  assert.deepEqual(notes.map((n) => n.type), ['view', 'event', 'read']);
+  for (const n of notes) {
+    for (const k of Object.keys(n)) assert.ok(OBS_FIELDS.includes(k), `note field ${k} is not published`);
+    assert.equal(n.path, '/visit/');
+    assert.equal(n.ref, 'example.org');
+    assert.equal(n.site, 'health.sovereignweb.site');
+    assert.doesNotMatch(JSON.stringify(n), /secret|history|some\/page|q=1/);
+  }
+  assert.equal(notes[1].name, 'visit.example');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(posts.length >= 1 && posts.every((p) => p.url === 'https://dev.send.sgraph.ai/api/vault/append/write/r68sim9z'));
+  for (const p of posts) {
+    const body = JSON.parse(p.init.body);
+    assert.deepEqual(Object.keys(body).sort(), ['append_token', 'payload']);
+    assert.doesNotMatch(Buffer.from(body.payload, 'base64').toString(), /visit|health\.sovereignweb/, 'the payload is sealed');
+  }
+  const off = await run({ dnt: true });
+  assert.ok(off.notes.length >= 2 && off.posts.length === 0, 'Do Not Track: shown in the panel, nothing sent');
+});
+
+test("this site's own code sends one event only, visit.example, with no value, and only on the example", async () => {
+  const uses = walkJs('site/js').filter((p) => /SGObs/.test(readFileSync(p, 'utf8')));
+  assert.deepEqual(uses, ['site/js/health-nav.mjs']);
+  const src = readFileSync('site/js/health-nav.mjs', 'utf8');
+  assert.deepEqual([...src.matchAll(/SGObs\?\.event\?\.\(([^)]*)\)/g)].map((m) => m[1]), ["'visit.example'"]);
+  const { markExample } = await import(new URL('../site/js/health-nav.mjs', import.meta.url));
+  const calls = [];
+  const win = (pathname, search) => ({ location: { pathname, search }, SGObs: { event: (...a) => { calls.push(a); return true; } } });
+  assert.equal(markExample(win('/visit/', '?example=sam')), true);
+  assert.equal(markExample(win('/visit/', '')), false);
+  assert.equal(markExample(win('/history/', '?example=sam')), false);
+  assert.deepEqual(calls, [['visit.example']]);
+});
+
+test('the privacy page says what counting visits sends, where, and how to see or pause it', () => {
+  const s = readFileSync('site/privacy/index.html', 'utf8');
+  assert.match(s, /<h2 id="counting">Counting visits<\/h2>/);
+  for (const words of ['dev.send.sgraph.ai', 'sg.obs.off', 'What this page sent', 'Do Not Track', 'Global Privacy Control', 'visit.example',
+    'estimated from your device\'s time zone', 'Never a health value, an answer, a rating, a score'])
+    assert.ok(s.includes(words), words);
+  assert.doesNotMatch(s, /no analytics/i);
+  for (const p of ['site/index.html', 'site/how-it-works/index.html']) assert.doesNotMatch(readFileSync(p, 'utf8'), /No cookies, analytics/);
+});
