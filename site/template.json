@@ -798,7 +798,7 @@
   },
   "privacy/index.html": {
    "template": "db7f69c1c4ad478d05ab8f95c247fc8e5c02604fbc7da12cbbddce30f2969d8b",
-   "written": "482c29589ee9fe8e1d51392339fde99aa656003f7485af3448c485d2638c1556",
+   "written": "862fa38ebe08eb46d594c7fbf5f67116708234dcca55b49abeabde06bb54b56a",
    "how": "overlay"
   },
   "review/index.html": {
@@ -1018,12 +1018,12 @@
   },
   "assets/obs/config.js": {
    "template": null,
-   "written": "788822b039e61fca6fde36678654aff12d90c44706c26f14d492c06ce449caaf",
+   "written": "ae3199e4a9e961a4d167573428ef80b9eb155b450140844c9636588aa3f813c3",
    "how": "overlay"
   },
   "assets/obs/sg-obs.js": {
    "template": null,
-   "written": "a188ce57f7996595dc5a0a493df5da39c524ac294688f3688b4be4c3d50f3f49",
+   "written": "b7c3053ef8cba81304963edb4962d4bb5622f9c5030fc76d4f7148c0c13b295b",
    "how": "overlay"
   },
   "family/family.json": {

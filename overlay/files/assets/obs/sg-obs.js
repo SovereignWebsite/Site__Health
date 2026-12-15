@@ -1,24 +1,19 @@
-/* sg-obs v1.3.1: as v1.2.0, plus an optional random visitor id (pseudonymous, not anonymous), so returning visitors
- * can be counted. v1.3.1 changes only wording from v1.3.0 (cl-1.google.dev's review, 15 Dec 2026): with the id on,
- * notes are pseudonymous, and the reader-facing text now says so.
+/* sg-obs v1.4.0: as v1.3.1, with the visitor id given a lifetime and removed under Do Not Track or GPC.
  *
- * From SovereignWebsite/Site__Template__Observability (cl-1.observability@dinis). v1.3.0 changes nothing v1.2.0
- * sends unless the site's config says "visitor": true. Then every note also carries `vid`: 16 hex characters drawn
- * at random (crypto.getRandomValues) the first time this browser sends a note to this site, and kept in
- * localStorage under `visitor_key` (default "sg.obs.vid"). It is not derived from anything about the device or the
- * person, it is never a cookie, and it is not shared with any other site (localStorage is per site). It survives a
- * browser restart; another browser, a private window or clearing the site's data gives a new one. It is created only
- * when a note is actually sent: never with Do Not Track or Global Privacy Control on, never while paused, never on
- * a copy of the site that does not count. Pause removes it. The transparency panel shows it in every note.
- * Asked for by Dinis Cruz on 15 December 2026 ("we should have a unique identifier ... We should not know who they
- * are ... put that into their local storage ... They should survive restart ... of the browser").
- *
- * Everything else is v1.2.0 (country from the time zone, optional) and v1.1.0 (what a note holds, the panel,
- * SGObs.event): read their headers.
+ * From SovereignWebsite/Site__Template__Observability (cl-1.observability@dinis). Changes from v1.3.1, only when the
+ * site's config says "visitor": true (Semgrep's conditions, via cl-1.health.site; Dinis Cruz's yes to the visitor id
+ * on 15 December 2026, 22:08Z):
+ *   - The id is stored as {"id": 16 hex, "made": "YYYY-MM-DD"} under `visitor_key` (default "sg.obs.vid"). After
+ *     `visitor_days` days (default 30, from 1 to 365) the browser draws a new one. Only the id is sent, never the date.
+ *     A value in the old v1.3 form (bare 16 hex) is replaced by a new id with today's date.
+ *   - If the browser sends Do Not Track or Global Privacy Control, any stored id is deleted on every page load.
+ *   - The Pause switch and the panel state the lifetime.
+ * The id is random (crypto.getRandomValues), not derived from the device or the person, never a cookie, per site.
+ * With it on, notes are pseudonymous, not anonymous. Everything else is v1.3.1, v1.2.0 and v1.1.0: read their headers.
  */
 (function () {
   'use strict'
-  var api = { sent: function () { return [] }, event: function () { return false }, version: '1.3.1' }
+  var api = { sent: function () { return [] }, event: function () { return false }, version: '1.4.0' }
   window.SGObs = api
   try {
     var el = document.getElementById('sg-obs-config')
@@ -48,12 +43,17 @@
     if (c.country === true) { try { var zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; TZ.split('|').some(function (g) { var p = g.split(':'); if ((',' + p[1] + ',').indexOf(',' + zone + ',') >= 0) { country = p[0]; return true } }) } catch (e) { } }
     if (!/^[A-Z]{2}$/.test(country)) country = ''
     var VID = c.visitor_key || 'sg.obs.vid'
+    var DAYS = Math.max(1, Math.min(365, Math.round(Number(c.visitor_days) || 30)))
+    var today = function () { return new Date().toISOString().slice(0, 10) }
+    if (dnt) { try { localStorage.removeItem(VID) } catch (e) { } }   // Do Not Track or GPC: no stored id at all
     var visitor = function () {                              // read or make the id, only when a note is really sent
       if (c.visitor !== true || whyNot()) return ''
       try {
-        var v = localStorage.getItem(VID)
-        if (!/^[0-9a-f]{16}$/.test(v || '')) { v = hex(8); localStorage.setItem(VID, v) }
-        return v
+        var rec = null; try { rec = JSON.parse(localStorage.getItem(VID) || 'null') } catch (e) { rec = null }
+        var ok = rec && typeof rec === 'object' && /^[0-9a-f]{16}$/.test(rec.id || '') && /^\d{4}-\d{2}-\d{2}$/.test(rec.made || '')
+        var age = ok ? (Date.parse(today()) - Date.parse(rec.made)) / 86400000 : Infinity
+        if (!ok || !(age >= 0 && age < DAYS)) { rec = { id: hex(8), made: today() }; localStorage.setItem(VID, JSON.stringify(rec)) }
+        return rec.id
       } catch (e) { return '' }
     }
     var common = function (type) {
@@ -199,7 +199,7 @@
         var t = document.createElement('span')
         if (!live) { t.textContent = 'Page counting is off on this copy of the site.'; s.appendChild(t); return }
         if (dnt) { t.textContent = 'Page counting is off for you: your browser sends Do Not Track or Global Privacy Control, so nothing is sent. '; s.appendChild(t); return }
-        t.textContent = paused() ? 'Page counting is paused on this device: nothing is sent. ' : (c.visitor === true ? 'Page counting is on: opening and leaving a page each send one sealed note with a random visitor code kept in this browser (it says nothing about who you are; Pause deletes it). ' : 'Page counting is on: opening and leaving a page each send one sealed, anonymous note. ')
+        t.textContent = paused() ? 'Page counting is paused on this device: nothing is sent. ' : (c.visitor === true ? 'Page counting is on: opening and leaving a page each send one sealed note with a random visitor code kept in this browser for up to ' + DAYS + ' days (it says nothing about who you are; Pause deletes it). ' : 'Page counting is on: opening and leaving a page each send one sealed, anonymous note. ')
         var b = document.createElement('button'); b.type = 'button'; b.className = 'sg-obs-btn'
         b.textContent = paused() ? 'Resume' : 'Pause'
         b.onclick = function () { try { if (paused()) localStorage.removeItem(OFF); else { localStorage.setItem(OFF, '1'); localStorage.removeItem(VID) } } catch (e) { } drawSwitch(); redraw() }

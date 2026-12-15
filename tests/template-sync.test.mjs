@@ -251,17 +251,20 @@ test('the privacy page describes the rating scale as the pinned API defines it',
   assert.match(privacy, /typed answers included, are encrypted in your browser/);
 });
 
-// Visit counting (sg-obs v1.3.1 from SovereignWebsite/Site__Template__Observability 45e91f1, visitor id off; Dinis, 15 Dec 2026 ~17:12Z,
+// Visit counting (sg-obs v1.4.0 from SovereignWebsite/Site__Template__Observability 6c57829, with the visitor id of
+// Dinis's ~22:09Z decision, 30 days; Dinis, 15 Dec 2026 ~17:12Z,
 // relayed by cl-1.health.conductor, Site__Agent__Conductor 5e8b193). Byte for byte, on every page, and no note can hold
 // anything but the published fields.
-const OBS_FIELDS = ['v', 'type', 'site', 'path', 'pv', 'ref', 'screen', 'country', 'via', 'agent', 'visible_s', 'scroll', 'name', 'value'];
+const OBS_FIELDS = ['v', 'type', 'site', 'path', 'pv', 'ref', 'screen', 'country', 'via', 'agent', 'visible_s', 'scroll', 'name', 'value', 'vid'];
 
-test('sg-obs.js is v1.3.1 byte for byte and its config adds nothing that widens a note', () => {
-  assert.equal(sha('site/assets/obs/sg-obs.js'), 'a188ce57f7996595dc5a0a493df5da39c524ac294688f3688b4be4c3d50f3f49');
+test('sg-obs.js is v1.4.0 byte for byte and its config adds nothing that widens a note', () => {
+  assert.equal(sha('site/assets/obs/sg-obs.js'), 'b7c3053ef8cba81304963edb4962d4bb5622f9c5030fc76d4f7148c0c13b295b');
   const src = readFileSync('site/assets/obs/config.js', 'utf8');
   const cfg = JSON.parse(src.slice(src.indexOf('= ') + 2, src.lastIndexOf(';')));
   assert.equal(cfg.enabled, true);
-  assert.equal(cfg.visitor, false, 'no visitor id until Dinis decides on consent (review HS-OBS-3)');
+  assert.equal(cfg.visitor, true, 'the visitor id (Dinis, 15 Dec 2026 ~22:09Z)');
+  assert.equal(cfg.visitor_days, 30, 'replaced after 30 days, as the privacy page says');
+  assert.equal(cfg.visitor_key, undefined, 'the default key, sg.obs.vid, as the privacy page names it');
   assert.equal(cfg.site, 'health.sovereignweb.site');
   assert.deepEqual(cfg.hosts, ['health.sovereignweb.site']);
   assert.equal(cfg.endpoint, 'https://dev.send.sgraph.ai');
@@ -293,9 +296,9 @@ test('a note holds only the published fields, and nothing is sent with Do Not Tr
   const { runInNewContext } = await import('node:vm');
   const code = readFileSync('site/assets/obs/sg-obs.js', 'utf8');
   const cfgSrc = readFileSync('site/assets/obs/config.js', 'utf8');
-  const run = async ({ dnt = false, search = '?example=sam&x=secret' } = {}) => {
+  const run = async ({ dnt = false, search = '?example=sam&x=secret', seed = null } = {}) => {
     const posts = [], listeners = {};
-    const store = new Map();
+    const store = new Map(seed ? [['sg.obs.vid', seed]] : []);
     const win = {
       SG_OBS_CONFIG: null, innerWidth: 390, innerHeight: 800, scrollY: 0,
       location: { host: 'health.sovereignweb.site', pathname: '/visit/', search, hash: '#history' },
@@ -319,7 +322,19 @@ test('a note holds only the published fields, and nothing is sent with Do Not Tr
     return { notes: win.SGObs.sent().map((i) => i.note), posts, store };
   };
   const { notes, posts, store } = await run();
-  assert.equal(store.size, 0, 'nothing is stored in the browser (no visitor id)');
+  const today = new Date().toISOString().slice(0, 10);
+  const kept = JSON.parse(store.get('sg.obs.vid'));
+  assert.deepEqual(Object.keys(kept).sort(), ['id', 'made']);
+  assert.match(kept.id, /^[0-9a-f]{16}$/);
+  assert.equal(kept.made, today);
+  assert.deepEqual([...store.keys()], ['sg.obs.vid'], 'nothing else is stored');
+  for (const n of notes) { assert.equal(n.vid, kept.id, 'each note carries the stored code'); assert.doesNotMatch(JSON.stringify(n), new RegExp(today), 'never the day'); }
+  const fresh = JSON.stringify({ id: 'abcdefabcdefabcd', made: today });
+  assert.equal((await run({ seed: fresh })).notes[0].vid, 'abcdefabcdefabcd', 'a code under 30 days old is kept');
+  const old = await run({ seed: JSON.stringify({ id: 'abcdefabcdefabcd', made: '2026-01-01' }) });
+  assert.notEqual(old.notes[0].vid, 'abcdefabcdefabcd', 'a code older than 30 days is replaced');
+  const bare = await run({ seed: 'abcdefabcdefabcd' });
+  assert.equal(JSON.parse(bare.store.get('sg.obs.vid')).made, today, 'a v1.3-style bare code is replaced');
   assert.deepEqual(notes.map((n) => n.type), ['view', 'event', 'read']);
   for (const n of notes) {
     for (const k of Object.keys(n)) assert.ok(OBS_FIELDS.includes(k), `note field ${k} is not published`);
@@ -336,8 +351,10 @@ test('a note holds only the published fields, and nothing is sent with Do Not Tr
     assert.deepEqual(Object.keys(body).sort(), ['append_token', 'payload']);
     assert.doesNotMatch(Buffer.from(body.payload, 'base64').toString(), /visit|health\.sovereignweb/, 'the payload is sealed');
   }
-  const off = await run({ dnt: true });
+  const off = await run({ dnt: true, seed: fresh });
   assert.ok(off.notes.length >= 2 && off.posts.length === 0, 'Do Not Track: shown in the panel, nothing sent');
+  assert.equal(off.store.size, 0, 'Do Not Track: a stored visitor code is deleted');
+  assert.ok(off.notes.every((n) => n.vid === undefined), 'Do Not Track: no code in any note');
 });
 
 test("this site's own code sends one event only, visit.example, with no value, and only on the example", async () => {
@@ -357,7 +374,7 @@ test("this site's own code sends one event only, visit.example, with no value, a
 test('the privacy page says what counting visits sends, where, and how to see or pause it', () => {
   const s = readFileSync('site/privacy/index.html', 'utf8');
   assert.match(s, /<h2 id="counting">Counting visits<\/h2>/);
-  for (const words of ['dev.send.sgraph.ai', 'sg.obs.off', 'What this page sent', 'Do Not Track', 'Global Privacy Control', 'visit.example',
+  for (const words of ['dev.send.sgraph.ai', 'sg.obs.off', 'sg.obs.vid', 'a new one replaces it after 30 days', 'never the day', 'deletes the visitor code', 'any visitor code already stored is deleted', 'not anonymous', 'What this page sent', 'Do Not Track', 'Global Privacy Control', 'visit.example',
     'estimated from your device\'s time zone', 'Never a health value, an answer, a rating, a score',
     'the service sees the address (IP address) the request came from'])
     assert.ok(s.includes(words), words);
