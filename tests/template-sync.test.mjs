@@ -410,7 +410,9 @@ test('health-family.mjs draws the same links into an empty bar on another site, 
   assert.deepEqual(nav.children.map((a) => ({ name: a.textContent, url: a.attrs.href, current: a.attrs['aria-current'] === 'page' })),
     familyLinks(familyData(), 'skeleton.health.sovereignweb.site'));
   assert.deepEqual(nav.children.filter((a) => a.attrs['aria-current']).map((a) => a.textContent), ['Skeleton']);
-  assert.doesNotMatch(readFileSync('site/family/health-family.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, ''), /innerHTML|https?:\/\//, 'no innerHTML, no cross-origin load');
+  const src = readFileSync('site/family/health-family.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(src, /innerHTML|https?:\/\//, 'no innerHTML, no cross-origin load');
+  assert.doesNotMatch(src, /:empty/, 'a nav with only whitespace inside still gets the bar (review FAM-1)');
 });
 
 test('the home page lists every health site, linking the live ones', () => {

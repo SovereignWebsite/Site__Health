@@ -39,7 +39,8 @@ export function drawFamilyBar(doc, family, host) {
 
 export async function mountFamilyBar(win) {
   const doc = win.document;
-  if (!doc.querySelector('nav[data-health-family]:empty')) return 0;
+  // A nav with only whitespace inside still counts as empty (review FAM-1).
+  if (![...doc.querySelectorAll('nav[data-health-family]')].some((n) => !n.children.length)) return 0;
   try {
     const res = await win.fetch(FAMILY_URL, { credentials: 'omit' });
     if (!res.ok) return 0;
