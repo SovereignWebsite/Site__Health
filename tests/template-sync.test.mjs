@@ -354,7 +354,8 @@ test('the privacy page says what counting visits sends, where, and how to see or
   const s = readFileSync('site/privacy/index.html', 'utf8');
   assert.match(s, /<h2 id="counting">Counting visits<\/h2>/);
   for (const words of ['dev.send.sgraph.ai', 'sg.obs.off', 'What this page sent', 'Do Not Track', 'Global Privacy Control', 'visit.example',
-    'estimated from your device\'s time zone', 'Never a health value, an answer, a rating, a score'])
+    'estimated from your device\'s time zone', 'Never a health value, an answer, a rating, a score',
+    'the service sees the address (IP address) the request came from'])
     assert.ok(s.includes(words), words);
   assert.doesNotMatch(s, /no analytics/i);
   for (const p of ['site/index.html', 'site/how-it-works/index.html']) assert.doesNotMatch(readFileSync(p, 'utf8'), /No cookies, analytics/);
