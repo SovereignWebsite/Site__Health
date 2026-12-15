@@ -1,22 +1,20 @@
-/* The health family bar (health-family.mjs, family.json). One row; on a phone it scrolls sideways instead of wrapping,
-   so its height stays the same on every site and nothing laid out below it (a site's own header, a pop-up) is
-   overlapped. Kept by cl-1.health.site@dinis; every health site copies this folder byte for byte. */
-.health-sites { display:flex; flex-wrap:wrap; gap:.25rem 1.25rem; justify-content:center; align-items:center; 
-  box-sizing:border-box; padding:.45rem 1rem; background:#103e42; font:600 .9rem/1.4 system-ui, sans-serif }
+/* The health family bar (health-family.mjs, family.json). One row at every width (review: a second row would bring the
+   overlap back); when the links do not fit it scrolls sideways, so its height is 2.6rem on every site and nothing
+   laid out below it (a site's own header, a pop-up) is overlapped. Kept by cl-1.health.site@dinis; every health site copies this folder byte for byte. */
+.health-sites { display:flex; flex-wrap:nowrap; gap:1.25rem; align-items:center; height:2.6rem; box-sizing:border-box;
+  padding:0 1rem; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; background:#103e42;
+  font:600 .9rem/1.4 system-ui, sans-serif; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.55) transparent }
+/* Centred while the links fit, and never cut on the left when they do not (auto margins, not justify-content). */
+.health-sites > :first-child { margin-left:auto }
+.health-sites > :last-child { margin-right:auto }
+/* A thin scrollbar shows that more links lie to the right (review FAM-2); touch screens show their own. */
+.health-sites::-webkit-scrollbar { height:3px }
+.health-sites::-webkit-scrollbar-thumb { background:rgba(255,255,255,.55); border-radius:3px }
 .health-sites a { color:#fff; text-decoration:none; padding:.2rem 0; white-space:nowrap }
 .health-sites a:hover, .health-sites a:focus-visible { text-decoration:underline; text-underline-offset:.3em }
 .health-sites a[aria-current] { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.3em }
-@media (max-width:899px) {
-  .health-sites { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain;
-    scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.55) transparent }
-  /* A thin scrollbar shows that more links lie to the right (review FAM-2); touch screens show their own. */
-  .health-sites::-webkit-scrollbar { height:3px }
-  .health-sites::-webkit-scrollbar-thumb { background:rgba(255,255,255,.55); border-radius:3px }
-}
 /* The Sovereign Website menu (.family-credit, position:absolute at the page's top right, moved by --family-top) sits
    below the build's version strip (.sws-top, about 1.7rem) and this bar (2.6rem): 4.4rem clears both on every width,
-   since the bar keeps one row on a phone. A site without the strip only gets a small gap. */
-.health-sites { height:2.6rem }
-@media (min-width:900px) { .health-sites { height:auto; min-height:2.6rem } }
+   since the bar keeps one row at every width. A site without the strip only gets a small gap. */
 .health-sites ~ .family-credit, body:has(.health-sites) .family-credit { --family-top:4.4rem }
 @media print { .health-sites { display:none } }

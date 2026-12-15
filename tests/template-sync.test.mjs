@@ -424,10 +424,10 @@ test('the home page lists every health site, linking the live ones', () => {
   }
 });
 
-test('on a phone the family bar keeps one row and scrolls sideways, so it never grows over what follows it', () => {
+test('the family bar keeps one row at every width and scrolls sideways, so it never grows over what follows it', () => {
   const css = readFileSync('site/family/health-family.css', 'utf8');
-  assert.match(css, /@media \(max-width:899px\) \{\s*\.health-sites \{ flex-wrap:nowrap;[^}]*overflow-x:auto/);
+  assert.match(css, /\.health-sites \{ display:flex; flex-wrap:nowrap;[^}]*height:2\.6rem;[^}]*overflow-x:auto/, 'one row at every width');
+  assert.doesNotMatch(css, /flex-wrap:wrap/);
   assert.match(css, /\.health-sites a \{[^}]*white-space:nowrap/);
-  assert.match(css, /\.health-sites \{ height:2\.6rem \}/, 'a fixed height, so the menu offset below holds');
   assert.match(css, /body:has\(\.health-sites\) \.family-credit \{ --family-top:4\.4rem \}/, 'the Sovereign Website menu clears the version strip and the bar');
 });
