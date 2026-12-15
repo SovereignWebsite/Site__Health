@@ -22,4 +22,4 @@
 .timeline-page .tl-mark .tl-bar{background:#b4580f}
 .timeline-page .tl-failed .tl-bar{background:#b3261e}
 @media (max-width:599px){.timeline-page .tl-facts{grid-template-columns:1fr}.timeline-page .tl-facts dt{margin-top:.35rem}}
-@media (prefers-color-scheme:dark){.timeline-page .tl-facts dt,.timeline-page .tl-at,.timeline-page .tl-meta{color:#a9c3c8}.timeline-page .tl-track{background:#1c3539}.timeline-page .tl-row,.timeline-page .tl-table th,.timeline-page .tl-table td{border-color:#2c4a50}}
+@media (prefers-color-scheme:dark) and (scripting:none){.timeline-page .tl-facts dt,.timeline-page .tl-at,.timeline-page .tl-meta{color:#a9c3c8}.timeline-page .tl-track{background:#1c3539}.timeline-page .tl-row,.timeline-page .tl-table th,.timeline-page .tl-table td{border-color:#2c4a50}}

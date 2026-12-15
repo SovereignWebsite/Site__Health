@@ -24,7 +24,7 @@
 :where(:root[data-theme="dark"]) button:enabled:hover { background: #b7f7ee }
 :where(:root[data-theme="dark"]) .secondary:enabled:hover, :where(:root[data-theme="dark"]) .quiet:enabled:hover { background: #0c121d }
 :where(:root[data-theme="dark"]) .danger:enabled:hover { background: #e6948d }
-:where(:root[data-theme="dark"]) input:not([type=checkbox], :where(:root[data-theme="dark"]) [type=radio]), :where(:root[data-theme="dark"]) select, :where(:root[data-theme="dark"]) textarea { background: #0a1019 }
+:where(:root[data-theme="dark"]) input:not([type=checkbox],[type=radio]), :where(:root[data-theme="dark"]) select, :where(:root[data-theme="dark"]) textarea { background: #0a1019 }
 :where(:root[data-theme="dark"]) input[readonly] { background: #0a1019 }
 :where(:root[data-theme="dark"]) .choices input:checked + span { color: #0a1019 }
 :where(:root[data-theme="dark"]) progress { background: #0e1623 }
@@ -102,7 +102,7 @@
 :where(:root[data-theme="dark"]) .me-desk .me-prior { border-color: #335e51 }
 :where(:root[data-theme="dark"]) .me-desk .me-prior:enabled:hover { background: #0d1420 }
 :where(:root[data-theme="dark"]) .save-status[data-state="error"] { color: #e37575 }
-:where(:root[data-theme="dark"]) .body-svg .region[aria-pressed=true] > :not(title, :where(:root[data-theme="dark"]) .hit) { stroke: #9db5eb }
+:where(:root[data-theme="dark"]) .body-svg .region[aria-pressed=true] > :not(title,.hit) { stroke: #9db5eb }
 :where(:root[data-theme="dark"]) .body-svg .region[aria-pressed=true]:focus-visible > .hit { stroke: #8ca4f3 }
 :where(:root[data-theme="dark"]) .area-answers button { background: #0a1019; border: 1px solid #233656 }
 :where(:root[data-theme="dark"]) .area-answers button:enabled:hover { background: #0b111b }

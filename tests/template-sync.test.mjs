@@ -576,3 +576,21 @@ test('shell pages: links made absolute cleanly (no "/./"), and no hub script', (
   assert.doesNotMatch(s, /hub\.mjs/);
   assert.match(s, /<a class="brand" href="\/">/);
 });
+
+test('dark theme generator: robust on var(), url(#id), commas inside :is() and [], and a sheet\'s own dark block', async () => {
+  const { darkRules } = await import('../tools/dark-theme.mjs');
+  const out = darkRules('a { color: rgb(var(--x)); fill: url(#fade); stroke: #fff }\n.a :is(b, c), [title="d, e"] { color: #000 }\n' +
+    'html-el, :root-ish { color: #000 }\n@media (prefers-color-scheme:dark) { .t { color: #a9c3c8 } }');
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) a \{ stroke: #[0-9a-f]{6} \}$/m, 'rgb(var()) and url(#fade) left alone');
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) \.a :is\(b, c\), :where\(:root\[data-theme="dark"\]\) \[title="d, e"\] \{/m);
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) html-el, :where\(:root\[data-theme="dark"\]\) :root-ish \{/m, ':root and html as whole tokens');
+  assert.ok(out.trimEnd().endsWith(':where(:root[data-theme="dark"]) .t { color: #a9c3c8 }'), 'the own dark block, as it is, last');
+});
+
+test('a Light choice wins on a dark device: switch pages\' sheets keep their device-dark blocks only without scripts', () => {
+  const t = readFileSync('site/assets/admin-timeline.css', 'utf8');
+  assert.doesNotMatch(t, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/);
+  assert.match(t, /@media \(prefers-color-scheme:dark\) and \(scripting:none\)\{/);
+  assert.equal(manifest.files['assets/admin-timeline.css'].how, 'transformed');
+  assert.match(readFileSync('site/assets/dark/admin-timeline.css', 'utf8'), /\.timeline-page \.tl-track \{ background:#1c3539 \}/);
+});

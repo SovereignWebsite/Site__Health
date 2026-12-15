@@ -10,3 +10,6 @@
 :where(:root[data-theme="dark"]) .timeline-page .tl-load .tl-bar { background: #5f7485 }
 :where(:root[data-theme="dark"]) .timeline-page .tl-mark .tl-bar { background: #f0944b }
 :where(:root[data-theme="dark"]) .timeline-page .tl-failed .tl-bar { background: #e1544c }
+:where(:root[data-theme="dark"]) .timeline-page .tl-facts dt, :where(:root[data-theme="dark"]) .timeline-page .tl-at, :where(:root[data-theme="dark"]) .timeline-page .tl-meta { color:#a9c3c8 }
+:where(:root[data-theme="dark"]) .timeline-page .tl-track { background:#1c3539 }
+:where(:root[data-theme="dark"]) .timeline-page .tl-row, :where(:root[data-theme="dark"]) .timeline-page .tl-table th, :where(:root[data-theme="dark"]) .timeline-page .tl-table td { border-color:#2c4a50 }

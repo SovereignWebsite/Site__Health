@@ -20,8 +20,8 @@
 :where(:root[data-theme="dark"]) .try-body { color: #0a1019 }
 :where(:root[data-theme="dark"]) .invitation .home-next { color: #a5c5c8 }
 :where(:root[data-theme="dark"]) .walkthrough { color: #0a1019; background: #c7e6ef }
-:where(:root[data-theme="dark"]) .tour-choices :is(button, :where(:root[data-theme="dark"]) a) { color: #121c2d }
-:where(:root[data-theme="dark"]) .tour-choices :is(button:enabled, :where(:root[data-theme="dark"]) a):hover { background: #afd0d6 }
+:where(:root[data-theme="dark"]) .tour-choices :is(button,a) { color: #121c2d }
+:where(:root[data-theme="dark"]) .tour-choices :is(button:enabled,a):hover { background: #afd0d6 }
 :where(:root[data-theme="dark"]) .tour-choices [aria-pressed=true], :where(:root[data-theme="dark"]) .tour-choices [aria-pressed=true]:enabled:hover { border-color: #186249; background: #0c4733; color: #bdebef }
 :where(:root[data-theme="dark"]) .tour-images figure img { background: #0a1019 }
 :where(:root[data-theme="dark"]) .tour-images figcaption { color: #111b2b }

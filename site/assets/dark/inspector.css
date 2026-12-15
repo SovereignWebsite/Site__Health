@@ -6,7 +6,7 @@
 :where(:root[data-theme="dark"]) .formula { color: #b6d7e9; background: #0a1019; border: 1px solid #141e30 }
 :where(:root[data-theme="dark"]) .scroll-grid { border: 1px solid #1b2942 }
 :where(:root[data-theme="dark"]) .inspector .data-grid { color: #c2d8e7; background: #0a1019 }
-:where(:root[data-theme="dark"]) .inspector .data-grid :is(th, :where(:root[data-theme="dark"]) td) { border-right: 1px solid #121b2b; border-bottom: 1px solid #121b2b }
+:where(:root[data-theme="dark"]) .inspector .data-grid :is(th,td) { border-right: 1px solid #121b2b; border-bottom: 1px solid #121b2b }
 :where(:root[data-theme="dark"]) .inspector .data-grid th { background: #0a1019 }
 :where(:root[data-theme="dark"]) .inspector .data-grid .group-0 { background: #aacadb; color: #0a1019 }
 :where(:root[data-theme="dark"]) .inspector .data-grid .group-1 { background: #657bbd; color: #0a1019 }
@@ -16,4 +16,4 @@
 :where(:root[data-theme="dark"]) .inspector .data-grid .group-5 { background: #7eceed; color: #0a1019 }
 :where(:root[data-theme="dark"]) .inspector .data-grid tbody tr:nth-child(even) { background: #0a1019 }
 :where(:root[data-theme="dark"]) .inspector .data-grid td button { color: #b6d7e9 }
-:where(:root[data-theme="dark"]) .inspector .data-grid td button:is(:hover, :where(:root[data-theme="dark"]) :focus) { background: #0e1521; outline: 2px solid #96fff0 }
+:where(:root[data-theme="dark"]) .inspector .data-grid td button:is(:hover,:focus) { background: #0e1521; outline: 2px solid #96fff0 }

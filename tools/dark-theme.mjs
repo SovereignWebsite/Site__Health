@@ -6,7 +6,9 @@
 // themes. Shadows are left as they are. Kept by cl-1.health.site@dinis.
 
 const NAMED = { white: [255, 255, 255, 1], black: [0, 0, 0, 1] };
-const COLOUR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/g;
+// Literal colours only: rgb()/rgba() of plain numbers (never rgb(var(--x))), hex of 3, 4, 6 or 8 digits not inside url(),
+// white and black. Linear in the length of the value.
+const COLOUR = /(?<!url\(\s*['"]?)#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|rgba?\([\d.,%\s/]+\)|\b(?:white|black)\b/g;
 const PROPS = /^(--[\w-]+|color|background(-color|-image)?|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?|outline(-color)?|fill|stroke|text-decoration(-color)?|caret-color|accent-color|column-rule(-color)?|stop-color)$/;
 
 function parse(c) {
@@ -47,8 +49,20 @@ export function darkColour(c) {
 }
 // :where() adds no specificity, so each dark rule weighs what its light rule weighs and the cascade stays as in light
 // (a generic dark "button" rule must not beat a light ".metrics button"). The variables on :root keep :root's weight.
-const scope = (sel) => sel.split(',').map((x) => x.trim()).filter(Boolean).map((x) =>
-  /^(:root|html)\b/.test(x) ? x.replace(/^(:root|html)/, ':root[data-theme="dark"]') : `:where(:root[data-theme="dark"]) ${x}`).join(', ');
+// Selectors split on commas outside (), [] and quotes, so :is(a, b) and [title="a, b"] stay whole.
+function selectors(sel) {
+  const out = []; let depth = 0, quote = '', cur = '';
+  for (const ch of sel) {
+    if (quote) { if (ch === quote) quote = ''; } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth++; else if (ch === ')' || ch === ']') depth--;
+    else if (ch === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  return out.concat(cur).map((x) => x.trim()).filter(Boolean);
+}
+const ROOT = /^(:root|html)(?![\w-])/;
+const scope = (sel) => selectors(sel).map((x) =>
+  ROOT.test(x) ? x.replace(ROOT, ':root[data-theme="dark"]') : `:where(:root[data-theme="dark"]) ${x}`).join(', ');
 // Parts drawn on a dark stage in both themes keep their light colours: the hub's Digital Me, the template's Digital Me
 // portrait (its views, angle, shape and size controls and caption) on the check-up, Digital Me and history pages, and the
 // pages' dark left rail (aside: its steps and collapse button). Their
@@ -59,8 +73,11 @@ const VAR = /var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/g;
 
 // One stylesheet in, its dark rules out (at-rules kept around them; @font-face, @keyframes, print and
 // forced-colors blocks left out).
+// The rules of a block, each under the dark scope, declarations as they are.
+const scoped = (body) => [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, decls]) => `${scope(sel.trim())} { ${decls.trim()} }`).join('\n');
+
 export function darkRules(css, vars) {
-  const out = [];
+  const out = [], own = [];
   css = css.replace(/\/\*[\s\S]*?\*\//g, '');
   // The light values of the sheet's own :root variables, for the kept rules.
   if (!vars) {
@@ -76,6 +93,9 @@ export function darkRules(css, vars) {
     const head = css.slice(i, open).trim(), close = block(open), body = css.slice(open + 1, close);
     i = close + 1;
     if (head.startsWith('@')) {
+      // A sheet's own dark block (the sync keeps it off in the light sheet where the switch is): its hand-made dark
+      // colours, as they are, under the dark scope, after the turned-over rules so they win.
+      if (/^@media\b/.test(head) && /prefers-color-scheme:\s*dark/.test(head)) { own.push(scoped(body)); continue; }
       if (/^@media\b/.test(head) && !/print|forced-colors|prefers-color-scheme/.test(head)) {
         const inner = darkRules(body, vars);
         if (inner) out.push(`${head} {\n${inner}\n}`);
@@ -100,8 +120,8 @@ export function darkRules(css, vars) {
       COLOUR.lastIndex = 0;
       return [`${prop}: ${val.replace(COLOUR, (m) => darkColour(m))}`];
     });
-    if (head === ':root' || /^:root\b/.test(head)) decls.push('color-scheme: dark');
+    if (selectors(head).some((x) => ROOT.test(x))) decls.push('color-scheme: dark');
     if (decls.length) out.push(`${scope(head)} { ${decls.join('; ')} }`);
   }
-  return out.join('\n');
+  return out.concat(own).join('\n');
 }

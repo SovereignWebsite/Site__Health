@@ -16,4 +16,4 @@
 :where(:root[data-theme="dark"]) .ob .ob-weak { color: #0e0048 }
 :where(:root[data-theme="dark"]) .ob-graph { background-image: radial-gradient(circle,rgba(60, 80, 123, 0.133) .85px,transparent 1px) }
 :where(:root[data-theme="dark"]) .ob .ob-node[aria-pressed=true] { color: #0a1019 }
-:where(:root[data-theme="dark"]) .ob .ob-orbit g:is(:focus, :where(:root[data-theme="dark"]) :hover) circle { fill: #97bcce; stroke: #0a1019 }
+:where(:root[data-theme="dark"]) .ob .ob-orbit g:is(:focus,:hover) circle { fill: #97bcce; stroke: #0a1019 }

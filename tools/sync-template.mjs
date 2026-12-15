@@ -124,7 +124,12 @@ const mastNav = partial('masthead-nav.html');
 // Each stylesheet's dark rules sit in assets/dark/<name>.css, linked right after it (darkLinks), so a page takes only
 // the dark rules of the stylesheets it loads, in the same order as the light ones.
 const style = '<script src="/js/health-theme.js"></script>\n<link rel="stylesheet" href="/family/health-family.css">\n<link rel="stylesheet" href="/assets/health-site.css">\n<link rel="stylesheet" href="/assets/dark/health-site.css">';
-const darkLinks = (s) => s.replace(/<link rel="stylesheet" href="([^"]*?)assets\/([\w-]+)\.css">/g, (m, pre, n) => `${m}\n<link rel="stylesheet" href="${pre}assets/dark/${n}.css">`);
+const darkLinks = (s) => s.replace(/<link rel="stylesheet" href="([^"]*?)assets\/([\w-]+)\.css(?:\?[^"]*)?">/g, (m, pre, n) => `${m}\n<link rel="stylesheet" href="${pre}assets/dark/${n}.css">`);
+// A light sheet's own device-dark block (prefers-color-scheme: dark) would override a visitor's Light choice on a dark
+// device. In the sheets that pages with the switch load, it is kept only for when scripts do not run (no data-theme
+// then); its hand-made colours come back through the dark sheet (dark-theme.mjs). The dark block below checks the list.
+const SWITCH_SHEETS = new Set(['assets/admin-timeline.css']);
+const deviceDarkOff = (css) => css.replace(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/g, '@media (prefers-color-scheme:dark) and (scripting:none){');
 const OBS = '<script defer src="/assets/obs/config.js"></script>\n<script defer src="/assets/obs/sg-obs.js"></script>';
 const OBS_HOST = 'https://dev.send.sgraph.ai';
 const pages = JSON.parse(read(join(overlay, 'pages.json')));
@@ -217,6 +222,8 @@ for (const p of walk(from)) {
   if (p.endsWith('.html')) {
     const t = transform(buf.toString('utf8'), p);
     if (t !== buf.toString('utf8')) { written = Buffer.from(t); how = 'transformed'; }
+  } else if (SWITCH_SHEETS.has(p)) {
+    written = Buffer.from(deviceDarkOff(buf.toString('utf8'))); how = 'transformed';
   } else if (p === 'js/api.mjs') {
     written = Buffer.from(pinApi(buf.toString('utf8'))); how = 'transformed';
   }
@@ -243,8 +250,8 @@ for (const [p, page] of Object.entries(pages).sort(([, a], [, b]) => (b.shell ? 
     // The shell's relative links (assets/..., js/..., how-it-works/) are made absolute, so they hold one folder down.
     // Shell pages go first (below), so the shell is the page as the sync wrote it from the template, before its own
     // overlay; the hub's script is stripped all the same, in case a shell page ever carries it.
-    const shellHtml = read(join(site, page.shell)).replace(/<script type="module" src="[^"]*\bhub\.mjs(?:\?[^"]*)?"><\/script>\n?/g, '')
-      .replace(/\b(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)([^"]*)"/gi, (m, a, v) => `${a}="${base}${v.replace(/^\.\/?/, '')}"`)
+    const shellHtml = read(join(site, page.shell)).replace(/<script type="module" src="(?:[^"]*\/)?hub\.mjs(?:\?[^"]*)?"><\/script>\n?/g, '')
+      .replace(/\b(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)([^"]*)"/gi, (m, a, v) => { const u = new URL(v, `https://shell.invalid${base}`); return `${a}="${u.pathname}${u.search}${u.hash}"`; })
       .replace(/(<link rel="canonical" href=")[^"]*"/, `$1${url}"`).replace(/(<meta property="og:url" content=")[^"]*"/, `$1${url}"`);
     mkdirSync(dirname(join(site, p)), { recursive: true });
     writeFileSync(join(site, p), shellHtml);
@@ -305,9 +312,16 @@ writeFileSync('tests/family-profile.test.mjs', profile);
     writeFileSync(join(site, 'assets', 'dark', n), dark);
     files[`assets/dark/${n}`] = { template: null, written: sha(Buffer.from(dark)), how: 'generated' };
   }
-  for (const p of Object.keys(files)) if (p.endsWith('.html') && files[p].written && /href="[^"]*assets\/(?!dark\/)[\w-]+\.css"/.test(read(join(site, p))) && read(join(site, p)).includes('health-theme.js')) {
-    const h = read(join(site, p)), missing = [...h.matchAll(/href="[^"]*assets\/(?!dark\/)([\w-]+)\.css"/g)].map((m) => m[1]).filter((n) => !h.includes(`assets/dark/${n}.css"`));
+  for (const p of Object.keys(files)) if (p.endsWith('.html') && files[p].written && read(join(site, p)).includes('health-theme.js')) {
+    const h = read(join(site, p)), used = [...h.matchAll(/href="[^"]*assets\/(?!dark\/)([\w-]+)\.css(?:\?[^"]*)?"/g)].map((m) => m[1]);
+    const missing = used.filter((n) => !h.includes(`assets/dark/${n}.css"`));
     if (missing.length) throw Error(`${p}: no dark stylesheet after ${missing.join(', ')}`);
+    // A device-dark block that only styles the seed pages (header.top: no switch there) is left alone.
+    const seedOnly = (css) => [...css.matchAll(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)]
+      .every((m) => [...m[1].matchAll(/([^{}]+)\{/g)].every((r) => r[1].split(',').every((x) => x.includes('header.top'))));
+    const deviceDark = used.filter((n) => { const css = read(join(site, 'assets', `${n}.css`)).replace(/\/\*[\s\S]*?\*\//g, '');
+      return !SWITCH_SHEETS.has(`assets/${n}.css`) && /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/.test(css) && !seedOnly(css); });
+    if (deviceDark.length) throw Error(`${p}: ${deviceDark.join(', ')} follow the device's dark mode over the switch; add them to SWITCH_SHEETS`);
   }
 }
 

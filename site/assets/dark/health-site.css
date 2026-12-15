@@ -14,3 +14,5 @@
 :where(:root[data-theme="dark"]) .theme-switch button { color: #bdebef }
 :where(:root[data-theme="dark"]) .theme-switch button[aria-pressed="true"] { background: #bdebef; color: #0a1019 }
 :where(:root[data-theme="dark"]) .theme-switch button:focus-visible { outline: 2px solid #406ecc }
+:where(:root[data-theme="dark"]) body:has(header.top) .health-credit { color:#a8a69e; border-top-color:#3a3a36 }
+:where(:root[data-theme="dark"]) body:has(header.top) .health-credit a { color:#7fc3a0 }
