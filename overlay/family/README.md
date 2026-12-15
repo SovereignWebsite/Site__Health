@@ -27,10 +27,19 @@ On every page, at the top of the body (after the skip link):
 
 ## The standard CSP for a family site
 
-Dinis, 15 Dec 2026 ~23:03Z (in cl-1.infra's session; rolled out by cl-1.health.conductor, its decisions.md): family sites may reuse each other's content, as data only. A site's CSP may add `https://health.sovereignweb.site https://*.health.sovereignweb.site` to `img-src`, `connect-src`, `media-src` and `font-src`, as it needs; `script-src` and `style-src` stay the site's own (`'self'`). With the family files (DM Sans, `font-src 'self'`) and visit counting, the most a family page needs is:
+Dinis, 15 Dec 2026 ~23:03Z (in cl-1.infra's session; rolled out by cl-1.health.conductor, its decisions.md): family sites may reuse each other's content, as data only. Refined by cl-1.health.conductor ~23:10Z (adopting cl-1.google.dev gen 8's CK-1 and CK-2): name the exact sibling origin a page uses, never a wildcard (`https://*.health.sovereignweb.site`) and never the apex for another site's content. Only `img-src`, `connect-src`, `media-src` and `font-src` may name a sibling; `script-src` and `style-src` stay the site's own (`'self'`). With the family files copied (DM Sans, `font-src 'self'`) and visit counting, a family page needs no sibling at all:
 
 ```html
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://health.sovereignweb.site https://*.health.sovereignweb.site; media-src 'self' https://health.sovereignweb.site https://*.health.sovereignweb.site; connect-src 'self' https://dev.send.sgraph.ai https://health.sovereignweb.site https://*.health.sovereignweb.site; font-src 'self' https://health.sovereignweb.site https://*.health.sovereignweb.site; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://dev.send.sgraph.ai; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 ```
 
-Add only what a page uses: a page that loads nothing from another family site keeps `'self'` there. A page that signs in with Google adds Google's hosts to `connect-src` and `frame-src`, as Health's sign-in pages do. Never add a family host to `script-src` or `style-src`: code and styles are each site's own, copied and reviewed, not loaded from another site. DM Sans: copy `fonts/` (as now) or load it from `https://health.sovereignweb.site/family/fonts/` with the `font-src` above; Health keeps it copied, so its pages need nothing from another site.
+A page that shows the cast adds exactly `https://skeleton.health.sovereignweb.site` to `connect-src` (and to `img-src` or `media-src` only if it loads the cast's images or media from there), and checks every cast file it fetches against the page's own same-origin, byte-for-byte copy of cast.json before using it.
+
+Add only what a page uses. A page that signs in with Google adds Google's hosts to `connect-src` and `frame-src`, as Health's sign-in pages do. Never add a family host to `script-src` or `style-src`: code and styles are each site's own, copied and reviewed, not loaded from another site. DM Sans: copy `fonts/`; Health keeps it copied, so its pages need nothing from another site.
+
+## Rolling out a new version of the family files
+
+Each site that copies them takes the files and its pins together, in one change:
+- the new sha256 of family.json, health-family.mjs and health-family.css in its family test (the hashes the health conductor sends once Semgrep has attested them);
+- the fonts in family/fonts/ (DM Sans 400 and 700, WOFF, with OFL.txt beside them);
+- `font-src 'self'` on every page that loads health-family.css; under `default-src 'none'`, without it the browser blocks the font.

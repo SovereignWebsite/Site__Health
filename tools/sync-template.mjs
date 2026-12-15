@@ -234,15 +234,17 @@ for (const p of walk(join(overlay, 'files'))) {
   counts.overlay++;
 }
 
-for (const [p, page] of Object.entries(pages)) {
+for (const [p, page] of Object.entries(pages).sort(([, a], [, b]) => (b.shell ? 1 : 0) - (a.shell ? 1 : 0))) {
   // A page of this site's own, built on another page's shell (its head, masthead and footer as the sync wrote them).
   if (page.shell) {
     if (!files[page.shell] || files[p]) throw Error(`${p}: shell ${page.shell} missing, or ${p} is a template page`);
     const url = `${DOMAIN_TO}/${p.replace(/index\.html$/, '')}`;
     const base = '/' + page.shell.replace(/[^/]*$/, '');
     // The shell's relative links (assets/..., js/..., how-it-works/) are made absolute, so they hold one folder down.
-    const shellHtml = read(join(site, page.shell)).replace('<script type="module" src="/js/hub.mjs"></script>\n', '')
-      .replace(/\b(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)([^"]*)"/gi, (m, a, v) => `${a}="${base}${v}"`)
+    // Shell pages go first (below), so the shell is the page as the sync wrote it from the template, before its own
+    // overlay; the hub's script is stripped all the same, in case a shell page ever carries it.
+    const shellHtml = read(join(site, page.shell)).replace(/<script type="module" src="[^"]*\bhub\.mjs(?:\?[^"]*)?"><\/script>\n?/g, '')
+      .replace(/\b(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)([^"]*)"/gi, (m, a, v) => `${a}="${base}${v.replace(/^\.\/?/, '')}"`)
       .replace(/(<link rel="canonical" href=")[^"]*"/, `$1${url}"`).replace(/(<meta property="og:url" content=")[^"]*"/, `$1${url}"`);
     mkdirSync(dirname(join(site, p)), { recursive: true });
     writeFileSync(join(site, p), shellHtml);
