@@ -1,0 +1,13 @@
+/* The health family bar (health-family.mjs, family.json). One row; on a phone it scrolls sideways instead of wrapping,
+   so its height stays the same on every site and nothing laid out below it (a site's own header, a pop-up) is
+   overlapped. Kept by cl-1.health.site@dinis; every health site copies this folder byte for byte. */
+.health-sites { display:flex; flex-wrap:wrap; gap:.25rem 1.25rem; justify-content:center; align-items:center; min-height:2.3rem;
+  box-sizing:border-box; padding:.45rem 1rem; background:#103e42; font:600 .9rem/1.4 system-ui, sans-serif }
+.health-sites a { color:#fff; text-decoration:none; padding:.2rem 0; white-space:nowrap }
+.health-sites a:hover, .health-sites a:focus-visible { text-decoration:underline; text-underline-offset:.3em }
+.health-sites a[aria-current] { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.3em }
+@media (max-width:899px) {
+  .health-sites { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none }
+  .health-sites::-webkit-scrollbar { display:none }
+}
+@media print { .health-sites { display:none } }

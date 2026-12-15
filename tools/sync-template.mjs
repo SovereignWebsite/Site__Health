@@ -14,6 +14,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const [from, commit, repository] = process.argv.slice(2);
 if (!from || !/^[0-9a-f]{40}$/.test(commit || '')) throw Error('usage: node tools/sync-template.mjs <site dir> <40-hex commit> <repo>');
@@ -98,12 +99,21 @@ if (existsSync(manifestFile)) {
 // 2 and 3. Copy, and rewrite pages.
 const files = {};
 const counts = { copied: 0, transformed: 0, overlay: 0, excluded: 0 };
-const topBar = partial('top-bar.html');
+// The health family bar, drawn from overlay/files/family/family.json with the same familyLinks() the copied module
+// uses in other health sites' pages (Dinis, 15 Dec 2026 ~21:03Z: "build and connect all these sites together").
+const { familyLinks } = await import(pathToFileURL(join(overlay, 'files', 'family', 'health-family.mjs')).href);
+const family = JSON.parse(read(join(overlay, 'files', 'family', 'family.json')));
+const escHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const topBar = '<nav class="health-sites" aria-label="Health family" data-health-family>' +
+  familyLinks(family, new URL(DOMAIN_TO).host).map((l) => `<a href="${escHtml(l.url)}"${l.current ? ' aria-current="page"' : ''}>${escHtml(l.name)}</a>`).join('') + '</nav>';
+// The home page's "Health family" list: every site, live ones linked.
+const familyList = '<ul class="health-family-list">\n' + family.sites.map((f) =>
+  `  <li>${f.live ? `<a href="${escHtml(f.url)}">${escHtml(f.name)}</a>` : `<strong>${escHtml(f.name)}</strong> (not live yet)`}: ${escHtml(f.about)}</li>`).join('\n') + '\n</ul>';
 const credit = partial('footer-credit.html');
 const footAbout = partial('foot-about.html');
 const notice = partial('notice-line.html');
 const mastNav = partial('masthead-nav.html');
-const style = '<link rel="stylesheet" href="/assets/health-site.css">';
+const style = '<link rel="stylesheet" href="/family/health-family.css">\n<link rel="stylesheet" href="/assets/health-site.css">';
 const OBS = '<script defer src="/assets/obs/config.js"></script>\n<script defer src="/assets/obs/sg-obs.js"></script>';
 const OBS_HOST = 'https://dev.send.sgraph.ai';
 const pages = JSON.parse(read(join(overlay, 'pages.json')));
@@ -217,11 +227,11 @@ for (const [p, page] of Object.entries(pages)) {
   const main = page.main ? read(join(overlay, 'pages', page.main)).trimEnd() : null;
   const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const before = s;
-  if (main) s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, main);
+  if (main) s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, () => main.replace('<!-- health-family-list -->', familyList));
   s = s.replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, `$1${esc(page.title)}"`)
     .replace(/(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")[^"]*"/g, `$1${esc(page.description)}"`);
-  if (s === before || (main && !s.includes(main))) throw Error(`${p}: overlay page did not apply`);
+  if (s === before || (main && !s.includes(main.split('<!-- health-family-list -->')[0]))) throw Error(`${p}: overlay page did not apply`);
   refuseGone(s, p);
   writeFileSync(join(site, p), s);
   files[p] = { ...files[p], written: sha(Buffer.from(s)), how: 'overlay' };

@@ -1,0 +1,62 @@
+{
+ "about": "The health family: every site, in bar order, with its name, address and one line on what it is (each site's own meta description, read 15 Dec 2026). live false: not linked yet (no HTTPS yet), so no page links a dead address. Kept by cl-1.health.site@dinis in SovereignWebsite/Site__Health (overlay/files/family/); every health site copies this folder byte for byte (README.md). Dinis, 15 Dec 2026 ~21:03Z: \"build and connect all these sites together\".",
+ "version": 1,
+ "sites": [
+  {
+   "id": "health",
+   "name": "Health",
+   "url": "https://health.sovereignweb.site/",
+   "about": "A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.",
+   "live": true
+  },
+  {
+   "id": "mykneescore",
+   "name": "My Knee Score",
+   "url": "https://mykneescore.health.sovereignweb.site/",
+   "about": "Answer ten questions about your knee. Get a score out of 100, clear guidance on treatment, and a simple way to track your recovery over time.",
+   "live": true
+  },
+  {
+   "id": "metrics",
+   "name": "Health metrics",
+   "url": "https://metrics.health.sovereignweb.site/",
+   "about": "A personal health data repository: your files and records, kept in your own Google Drive, with a Google sign-in.",
+   "live": true
+  },
+  {
+   "id": "supplements",
+   "name": "Supplements",
+   "url": "https://supplements.health.sovereignweb.site/",
+   "about": "Keep a record of the supplements you take, with photos and a daily log, in your own Google Drive, with a Google sign-in.",
+   "live": true
+  },
+  {
+   "id": "skeleton",
+   "name": "Skeleton",
+   "url": "https://skeleton.health.sovereignweb.site/",
+   "about": "A 3D skeleton viewer for biomechanics, starting with the back. Client-side only; no person's data in the repository.",
+   "live": true
+  },
+  {
+   "id": "simulation",
+   "name": "Simulation",
+   "url": "https://simulation.health.sovereignweb.site/",
+   "about": "\"What if\" simulations on a digital body: limitations in, stress points and side effects out. Client-side only; no person's data in the repository.",
+   "live": false
+  },
+  {
+   "id": "elbow",
+   "name": "Elbow",
+   "url": "https://elbow.health.sovereignweb.site/",
+   "about": "Zoomed-in 3D diagrams and animations of the elbow and arm, for biomechanics. Client-side only; no person's data in the repository.",
+   "live": true
+  },
+  {
+   "id": "ankle",
+   "name": "Ankle",
+   "url": "https://ankle.health.sovereignweb.site/",
+   "about": "Zoomed-in 3D diagrams and animations of the ankle, for biomechanics. Client-side only; no person's data in the repository.",
+   "live": true
+  }
+ ]
+}

@@ -31,12 +31,13 @@
 <script type="module" src="js/meter.mjs"></script>
 <script defer src="/assets/obs/config.js"></script>
 <script defer src="/assets/obs/sg-obs.js"></script>
+<link rel="stylesheet" href="/family/health-family.css">
 <link rel="stylesheet" href="/assets/health-site.css">
 <script type="module" src="/js/health-nav.mjs"></script>
 </head>
 <body class="landing health-home">
 <a class="skip" href="#main">Skip to content</a>
-<nav class="health-sites" aria-label="Health family"><a href="https://health.sovereignweb.site/" aria-current="page">Health</a><a href="https://mykneescore.health.sovereignweb.site/">My Knee Score</a><a href="https://metrics.health.sovereignweb.site/">Health metrics</a><a href="https://supplements.health.sovereignweb.site/">Supplements</a></nav>
+<nav class="health-sites" aria-label="Health family" data-health-family><a href="https://health.sovereignweb.site/" aria-current="page">Health</a><a href="https://mykneescore.health.sovereignweb.site/">My Knee Score</a><a href="https://metrics.health.sovereignweb.site/">Health metrics</a><a href="https://supplements.health.sovereignweb.site/">Supplements</a><a href="https://skeleton.health.sovereignweb.site/">Skeleton</a><a href="https://elbow.health.sovereignweb.site/">Elbow</a><a href="https://ankle.health.sovereignweb.site/">Ankle</a></nav>
 <header class="mast">
   <a class="brand" href="./">
     <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="currentColor"/><path d="M5 19h7l3-9 6 16 3-7h7" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
@@ -102,10 +103,28 @@
     </ul>
   </section>
 
+  <section class="band family" id="family" aria-labelledby="family-title">
+    <div class="band-head">
+      <p class="eyebrow">Health family</p>
+      <h2 id="family-title">The health family</h2>
+      <p class="lede">Each site does one thing. Those that keep your records keep them in your own Google Drive, not on our servers.</p>
+    </div>
+    <ul class="health-family-list">
+  <li><a href="https://health.sovereignweb.site/">Health</a>: A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.</li>
+  <li><a href="https://mykneescore.health.sovereignweb.site/">My Knee Score</a>: Answer ten questions about your knee. Get a score out of 100, clear guidance on treatment, and a simple way to track your recovery over time.</li>
+  <li><a href="https://metrics.health.sovereignweb.site/">Health metrics</a>: A personal health data repository: your files and records, kept in your own Google Drive, with a Google sign-in.</li>
+  <li><a href="https://supplements.health.sovereignweb.site/">Supplements</a>: Keep a record of the supplements you take, with photos and a daily log, in your own Google Drive, with a Google sign-in.</li>
+  <li><a href="https://skeleton.health.sovereignweb.site/">Skeleton</a>: A 3D skeleton viewer for biomechanics, starting with the back. Client-side only; no person's data in the repository.</li>
+  <li><strong>Simulation</strong> (not live yet): &quot;What if&quot; simulations on a digital body: limitations in, stress points and side effects out. Client-side only; no person's data in the repository.</li>
+  <li><a href="https://elbow.health.sovereignweb.site/">Elbow</a>: Zoomed-in 3D diagrams and animations of the elbow and arm, for biomechanics. Client-side only; no person's data in the repository.</li>
+  <li><a href="https://ankle.health.sovereignweb.site/">Ankle</a>: Zoomed-in 3D diagrams and animations of the ankle, for biomechanics. Client-side only; no person's data in the repository.</li>
+</ul>
+  </section>
+
   <section class="cta" aria-labelledby="cta-title">
     <div>
       <h2 id="cta-title">More from the health family.</h2>
-      <p>Score your knees with <a href="https://mykneescore.health.sovereignweb.site/">My Knee Score</a>, keep your own health files with <a href="https://metrics.health.sovereignweb.site/">Health metrics</a>, and track what you take with <a href="https://supplements.health.sovereignweb.site/">Supplements</a>.</p>
+      <p>Score your knees with <a href="https://mykneescore.health.sovereignweb.site/">My Knee Score</a>, keep your own health files with <a href="https://metrics.health.sovereignweb.site/">Health metrics</a>, track what you take with <a href="https://supplements.health.sovereignweb.site/">Supplements</a>, or <a href="#family">see every site</a>.</p>
     </div>
     <div class="actions">
       <a class="google-login start" href="google/">Start a check-up</a>

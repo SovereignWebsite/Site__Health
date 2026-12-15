@@ -104,7 +104,7 @@ test('no Google client id while any synced script still names the template domai
 test("this repository's own seed pages carry the family bar and footer", () => {
   for (const p of ['start', 'agents', 'admin', 'policy']) {
     const s = readFileSync(`site/${p}/index.html`, 'utf8');
-    assert.match(s, /<nav class="health-sites" aria-label="Health family">/, p);
+    assert.match(s, /<nav class="health-sites" aria-label="Health family" data-health-family>/, p);
     assert.match(s, /Technology by <a href="https:\/\/riskmandate\.ai\/">RiskMandate<\/a>/, p);
     assert.match(s, /\/assets\/health-site\.css/, p);
   }
@@ -363,4 +363,66 @@ test('the privacy page says what counting visits sends, where, and how to see or
     assert.ok(s.includes(words), words);
   assert.doesNotMatch(s, /no analytics/i);
   for (const p of ['site/index.html', 'site/how-it-works/index.html']) assert.doesNotMatch(readFileSync(p, 'utf8'), /No cookies, analytics/);
+});
+
+// The health family (Dinis, 15 Dec 2026 ~21:03Z: "build and connect all these sites together"): family.json is the one
+// list; the bar on every page and the home page's list are drawn from it; health-family.mjs draws the same links on
+// the other health sites, which copy site/family/ byte for byte.
+const familyMod = () => import(new URL('../site/family/health-family.mjs', import.meta.url));
+const familyData = () => JSON.parse(readFileSync('site/family/family.json', 'utf8'));
+const FAMILY_ORDER = ['health', 'mykneescore', 'metrics', 'supplements', 'skeleton', 'simulation', 'elbow', 'ankle'];
+
+test('family.json lists the eight health sites, in order, each with a name, an https address and a line on what it is', () => {
+  const f = familyData();
+  assert.deepEqual(f.sites.map((s) => s.id), FAMILY_ORDER);
+  for (const s of f.sites) {
+    assert.equal(s.url, `https://${s.id === 'health' ? '' : s.id + '.'}health.sovereignweb.site/`, s.id);
+    assert.ok(s.name && s.about && s.about.length < 200, s.id);
+    assert.equal(typeof s.live, 'boolean', s.id);
+  }
+  for (const k of ['family.json', 'health-family.mjs', 'health-family.css']) assert.equal(manifest.files[`family/${k}`].how, 'overlay', k);
+});
+
+test('every page carries the family bar drawn from family.json, Health marked, and links no site that is not live', async () => {
+  const { familyLinks } = await familyMod();
+  const links = familyLinks(familyData(), 'health.sovereignweb.site');
+  assert.deepEqual(links.filter((l) => l.current).map((l) => l.name), ['Health']);
+  const notLive = familyData().sites.filter((s) => !s.live).map((s) => s.url);
+  const pages = readdirSync('site', { recursive: true }).filter((p) => String(p).endsWith('.html')).map((p) => `site/${p}`);
+  for (const p of pages) {
+    const s = readFileSync(p, 'utf8');
+    const bars = s.match(/<nav class="health-sites"[^>]*>.*?<\/nav>/gs) || [];
+    assert.equal(bars.length, 1, `${p}: one family bar`);
+    const got = [...bars[0].matchAll(/<a href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map((m) => ({ name: m[3], url: m[1], current: !!m[2] }));
+    assert.deepEqual(got, links, p);
+    assert.match(s, /<link rel="stylesheet" href="\/family\/health-family\.css">/, `${p}: the family bar's CSS`);
+    for (const u of notLive) assert.ok(!s.includes(`href="${u}"`), `${p}: links ${u}, which is not live`);
+  }
+});
+
+test('health-family.mjs draws the same links into an empty bar on another site, marking that site', async () => {
+  const { drawFamilyBar, familyLinks } = await familyMod();
+  const made = [];
+  const nav = { children: [], append(a) { this.children.push(a); } };
+  const doc = { querySelectorAll: () => [nav], createElement: () => { const a = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, textContent: '' }; made.push(a); return a; } };
+  assert.equal(drawFamilyBar(doc, familyData(), 'mykneescore.health.sovereignweb.site'), 7);
+  assert.deepEqual(nav.children.map((a) => ({ name: a.textContent, url: a.attrs.href, current: a.attrs['aria-current'] === 'page' })),
+    familyLinks(familyData(), 'mykneescore.health.sovereignweb.site'));
+  assert.deepEqual(nav.children.filter((a) => a.attrs['aria-current']).map((a) => a.textContent), ['My Knee Score']);
+  assert.doesNotMatch(readFileSync('site/family/health-family.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, ''), /innerHTML|https?:\/\//, 'no innerHTML, no cross-origin load');
+});
+
+test('the home page lists every health site, linking the live ones', () => {
+  const s = readFileSync('site/index.html', 'utf8');
+  const list = (s.match(/<ul class="health-family-list">[\s\S]*?<\/ul>/) || [''])[0];
+  for (const f of familyData().sites) {
+    assert.ok(list.includes(f.name), f.name);
+    assert.equal(list.includes(`<a href="${f.url}">${f.name}</a>`), f.live, f.id);
+  }
+});
+
+test('on a phone the family bar keeps one row and scrolls sideways, so it never grows over what follows it', () => {
+  const css = readFileSync('site/family/health-family.css', 'utf8');
+  assert.match(css, /@media \(max-width:899px\) \{\s*\.health-sites \{ flex-wrap:nowrap;[^}]*overflow-x:auto/);
+  assert.match(css, /\.health-sites a \{[^}]*white-space:nowrap/);
 });
