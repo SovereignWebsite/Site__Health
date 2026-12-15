@@ -106,9 +106,15 @@ const family = JSON.parse(read(join(overlay, 'files', 'family', 'family.json')))
 const escHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const topBar = '<nav class="health-sites" aria-label="Health family" data-health-family>' +
   familyLinks(family, new URL(DOMAIN_TO).host).map((l) => `<a href="${escHtml(l.url)}"${l.current ? ' aria-current="page"' : ''}>${escHtml(l.name)}</a>`).join('') + '</nav>';
-// The home page's "Health family" list: every site, live ones linked.
 // Only addresses familyLinks() accepts (live, https, host root) are linked, as in the bar (Semgrep nit on 65b0b65).
 const linkable = new Set(familyLinks(family, new URL(DOMAIN_TO).host).map((l) => l.url));
+// The hub's routes (home page): each family site's body areas, from family.json; anything else is marked in a check-up.
+// hub.mjs reads them from these list items (data-regions), so the figure and the list cannot disagree.
+const hubRoutes = '<ul class="hub-routes">\n' + family.sites.filter((f) => f.part).map((f) => {
+  const linked = linkable.has(f.url);
+  return `  <li data-regions="${escHtml((f.regions || ['*whole']).join(' '))}"${linked ? '' : ' data-not-live'}>${linked ? `<a href="${escHtml(f.url)}">${escHtml(f.name)}</a>` : `<strong>${escHtml(f.name)}</strong> (not live yet)`}: ${escHtml(f.part)}</li>`;
+}).join('\n') + '\n  <li data-regions="*"><a href="/google/">Check in</a>: anywhere else, marked on your own body map in a check-up</li>\n</ul>';
+// The home page's "Health family" list: every site, live ones linked.
 const familyList = '<ul class="health-family-list">\n' + family.sites.map((f) =>
   `  <li>${linkable.has(f.url) ? `<a href="${escHtml(f.url)}">${escHtml(f.name)}</a>` : `<strong>${escHtml(f.name)}</strong> (not live yet)`}: ${escHtml(f.about)}</li>`).join('\n') + '\n</ul>';
 const credit = partial('footer-credit.html');
@@ -224,16 +230,30 @@ for (const p of walk(join(overlay, 'files'))) {
 }
 
 for (const [p, page] of Object.entries(pages)) {
+  // A page of this site's own, built on another page's shell (its head, masthead and footer as the sync wrote them).
+  if (page.shell) {
+    if (!files[page.shell] || files[p]) throw Error(`${p}: shell ${page.shell} missing, or ${p} is a template page`);
+    const url = `${DOMAIN_TO}/${p.replace(/index\.html$/, '')}`;
+    const base = '/' + page.shell.replace(/[^/]*$/, '');
+    // The shell's relative links (assets/..., js/..., how-it-works/) are made absolute, so they hold one folder down.
+    const shellHtml = read(join(site, page.shell)).replace('<script type="module" src="/js/hub.mjs"></script>\n', '')
+      .replace(/\b(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)([^"]*)"/gi, (m, a, v) => `${a}="${base}${v}"`)
+      .replace(/(<link rel="canonical" href=")[^"]*"/, `$1${url}"`).replace(/(<meta property="og:url" content=")[^"]*"/, `$1${url}"`);
+    mkdirSync(dirname(join(site, p)), { recursive: true });
+    writeFileSync(join(site, p), shellHtml);
+    files[p] = { template: null, written: null, how: 'overlay', shell: page.shell };
+  }
   if (!files[p]) throw Error(`${p}: overlay page has no template shell`);
   let s = read(join(site, p));
   const main = page.main ? read(join(overlay, 'pages', page.main)).trimEnd() : null;
   const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const before = s;
-  if (main) s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, () => main.replace('<!-- health-family-list -->', familyList));
+  if (main) s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, () => main.replace('<!-- health-family-list -->', familyList).replace('<!-- hub-routes -->', hubRoutes));
+  if (main && main.includes('data-hub')) s = s.replace('</head>', '<script type="module" src="/js/hub.mjs"></script>\n</head>');
   s = s.replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, `$1${esc(page.title)}"`)
     .replace(/(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")[^"]*"/g, `$1${esc(page.description)}"`);
-  if (s === before || (main && !s.includes(main.split('<!-- health-family-list -->')[0]))) throw Error(`${p}: overlay page did not apply`);
+  if (s === before || (main && !s.includes(main.split('<!--')[0]))) throw Error(`${p}: overlay page did not apply`);
   refuseGone(s, p);
   writeFileSync(join(site, p), s);
   files[p] = { ...files[p], written: sha(Buffer.from(s)), how: 'overlay' };

@@ -1,5 +1,5 @@
 {
- "about": "The health family: every site, in bar order, with its name, address and one line on what it is (each site's own meta description, read 15 Dec 2026). live false: not linked yet (no HTTPS yet), so no page links a dead address. Kept by cl-1.health.site@dinis in SovereignWebsite/Site__Health (overlay/files/family/); every health site copies this folder byte for byte (README.md). Dinis, 15 Dec 2026 ~21:03Z: \"build and connect all these sites together\"; ~21:06Z: My Knee Score leaves the family (it is made independent); ~21:08Z: \"all other websites can be part of the same family\".",
+ "about": "The health family: every site, in bar order, with its name, address and one line on what it is (each site's own meta description, read 15 Dec 2026). regions: the body-map.json areas (template API v0.9) a site is about, so Digital Me can send a touch on that area to it; part: those areas in words. live false: not linked yet (no HTTPS yet), so no page links a dead address. Kept by cl-1.health.site@dinis in SovereignWebsite/Site__Health (overlay/files/family/); every health site copies this folder byte for byte (README.md). Dinis, 15 Dec 2026 ~21:03Z: \"build and connect all these sites together\"; ~21:06Z: My Knee Score leaves the family (it is made independent); ~21:08Z: \"all other websites can be part of the same family\".",
  "version": 1,
  "sites": [
   {
@@ -28,28 +28,47 @@
    "name": "Skeleton",
    "url": "https://skeleton.health.sovereignweb.site/",
    "about": "A 3D skeleton viewer for biomechanics, starting with the back. Client-side only; no person's data in the repository.",
-   "live": true
+   "live": true,
+   "regions": [
+    "neck",
+    "upper_back",
+    "lower_back"
+   ],
+   "part": "the back and neck"
   },
   {
    "id": "simulation",
    "name": "Simulation",
    "url": "https://simulation.health.sovereignweb.site/",
    "about": "\"What if\" simulations on a digital body: limitations in, stress points and side effects out. Client-side only; no person's data in the repository.",
-   "live": false
+   "live": false,
+   "part": "the whole body"
   },
   {
    "id": "elbow",
    "name": "Elbow",
    "url": "https://elbow.health.sovereignweb.site/",
    "about": "Zoomed-in 3D diagrams and animations of the elbow and arm, for biomechanics. Client-side only; no person's data in the repository.",
-   "live": true
+   "live": true,
+   "regions": [
+    "left_arm",
+    "right_arm",
+    "left_elbow",
+    "right_elbow"
+   ],
+   "part": "the elbow and arm"
   },
   {
    "id": "ankle",
    "name": "Ankle",
    "url": "https://ankle.health.sovereignweb.site/",
    "about": "Zoomed-in 3D diagrams and animations of the ankle, for biomechanics. Client-side only; no person's data in the repository.",
-   "live": true
+   "live": true,
+   "regions": [
+    "left_ankle_foot",
+    "right_ankle_foot"
+   ],
+   "part": "the ankle and foot"
   }
  ]
 }

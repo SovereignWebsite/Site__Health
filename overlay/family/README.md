@@ -4,7 +4,7 @@ Dinis, 15 Dec 2026 ~21:03Z (relayed by cl-1.health.conductor): "build and connec
 
 ## Copy these three files byte for byte (served at /family/ on your site)
 
-- [../files/family/family.json](../files/family/family.json): the seven health sites in bar order (My Knee Score left the family: Dinis, 15 Dec 2026 ~21:06Z), each with id, name, address, one line on what it is (the site's own meta description) and `live`. A site whose `live` is false (no HTTPS yet) is listed but never linked, so no page links a dead address.
+- [../files/family/family.json](../files/family/family.json): the seven health sites in bar order (My Knee Score left the family: Dinis, 15 Dec 2026 ~21:06Z), each with id, name, address, one line on what it is (the site's own meta description) and `live`; Skeleton, Elbow and Ankle also have `regions` (body-map.json area ids, template API v0.9) and `part` (the same in words), and Simulation `part` (the whole body), so Digital Me on the hub can send a touch to the right site. A site whose `live` is false (no HTTPS yet) is listed but never linked, so no page links a dead address.
 - [../files/family/health-family.mjs](../files/family/health-family.mjs): draws the bar from /family/family.json (same host, so no cross-origin load and no CSP change beyond `connect-src 'self'`), marks the site the page is on with `aria-current="page"`, builds links node by node (no innerHTML).
 - [../files/family/health-family.css](../files/family/health-family.css): the bar's look. One row; at 899px and below it scrolls sideways instead of wrapping, so its height is the same everywhere and it never grows over a header or the Sovereign Website pop-up below it.
 

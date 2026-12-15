@@ -5,22 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://dev.send.sgraph.ai; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Health | Record how you are, and see it change over time</title>
-<meta name="description" content="A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.">
+<title>Health | How are you feeling today?</title>
+<meta name="description" content="Touch a part of Digital Me to go to the site for it, or check in and keep a record of how you are in your own Google Drive.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Health">
 <meta property="og:locale" content="en_GB">
 <meta property="og:url" content="https://health.sovereignweb.site/">
-<meta property="og:title" content="Health | Record how you are, and see it change over time">
-<meta property="og:description" content="A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.">
+<meta property="og:title" content="Health | How are you feeling today?">
+<meta property="og:description" content="Touch a part of Digital Me to go to the site for it, or check in and keep a record of how you are in your own Google Drive.">
 <meta property="og:image" content="https://health.sovereignweb.site/assets/share/card-1200x630.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Health, sponsored by OmKneeHealth">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Health | Record how you are, and see it change over time">
-<meta name="twitter:description" content="A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.">
+<meta name="twitter:title" content="Health | How are you feeling today?">
+<meta name="twitter:description" content="Touch a part of Digital Me to go to the site for it, or check in and keep a record of how you are in your own Google Drive.">
 <meta name="twitter:image" content="https://health.sovereignweb.site/assets/share/card-1200x630.jpg">
 <link rel="canonical" href="https://health.sovereignweb.site/">
 <link rel="stylesheet" href="assets/visit.css">
@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="/family/health-family.css">
 <link rel="stylesheet" href="/assets/health-site.css">
 <script type="module" src="/js/health-nav.mjs"></script>
+<script type="module" src="/js/hub.mjs"></script>
 </head>
 <body class="landing health-home">
 <a class="skip" href="#main">Skip to content</a>
@@ -46,61 +47,35 @@
   <nav aria-label="Health check"><a href="/google/">Start a check-up</a><a href="/how-it-works/">How it works</a><a href="/privacy/">Privacy</a></nav>
 </header>
 <main id="main">
-  <div class="hero split">
+  <section class="hub hero" aria-labelledby="hub-title">
     <div class="intro">
-      <p class="eyebrow">Your health, in your hands</p>
-      <h1>Record how you are, and see it change over time.</h1>
-      <p class="lede">A short check-up on sleep, activity, energy and how you feel. Compare check-ups side by side. Everything stays with you: in this tab, or in your own Google Drive.</p>
-    </div>
-    <div class="intro hero-next">
+      <p class="eyebrow">Digital Me</p>
+      <h1 id="hub-title">How are you feeling today?</h1>
+      <p class="lede">Touch a part of the body to go to the site for it, or check in and keep a record of how you are, in your own Google Drive.</p>
       <div class="actions">
-        <a class="google-login" href="google/">Sign in with Google</a>
-        <a href="visit/">Try it without an account</a>
+        <a class="google-login start" href="/google/">Check in</a>
+        <a href="/visit/">Try it without an account</a>
       </div>
-      <p class="fine">Signing in saves your check-ups to your own Google Drive, encrypted in your browser first. Without an account, a practice run in this tab sends none of your answers anywhere, and reloading clears it. <a href="visit/?example=1">See an example</a>.</p>
+      <p class="fine">The figure shows no one's data. Signed in, <a href="/digital-me/">your Digital Me</a> shows your own check-ups. <a href="/check-up/">About the check-up</a>.</p>
     </div>
-    <section class="trends" id="example-results" aria-label="Example results">
-      <div class="chart-title"><strong>Example results</strong><span>8 checks</span></div>
-      <p class="fine">Sleep, activity and energy across eight fictional check-ups. <a href="visit/?example=1">Open the example</a>.</p>
-    </section>
-  </div>
-
-  <section class="benefits" aria-labelledby="steps-title">
-    <h2 class="sr" id="steps-title">How a check-up works</h2>
-    <div class="benefit"><span>01</span><div class="copy"><h3>Check in</h3><p>Answer 18 short questions across five areas of daily life.</p></div></div>
-    <div class="benefit"><span>02</span><div class="copy"><h3>Compare</h3><p>See your check-ups in a chart, a table or one at a time.</p></div></div>
-    <div class="benefit"><span>03</span><div class="copy"><h3>Keep it yours</h3><p>Your record lives in your own Google Drive, not on our servers.</p></div></div>
+    <figure class="hub-figure" data-hub hidden>
+      <canvas width="600" height="940" tabindex="0" role="img" aria-label="Digital Me. Drag, or use the left and right arrow keys, to turn. Select a body area to see where to go." aria-describedby="hub-pick"></canvas>
+      <figcaption id="hub-pick" aria-live="polite">Select a body area.</figcaption>
+    </figure>
   </section>
 
-  <section class="band keep" aria-labelledby="keep-title">
+  <section class="band routes" aria-labelledby="routes-title">
     <div class="band-head">
-      <p class="eyebrow">Your data</p>
-      <h2 id="keep-title">Kept by you, not by us.</h2>
-      <p class="lede">This site is a set of static pages. Your browser does the work; nothing you enter is sent to us.</p>
-      <a class="more" href="privacy/">Read the privacy page <span aria-hidden="true">→</span></a>
+      <p class="eyebrow">Where to go</p>
+      <h2 id="routes-title">Each part of the body has a place</h2>
     </div>
-    <ul class="facts">
-      <li>
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 7.5 7.5 3h9L21 7.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 8h18M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
-        <h3>In your Drive</h3>
-        <p>Each check-up is a row in a spreadsheet in your own Drive. The site has no database of its own.</p>
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3M12 14.5V17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <h3>Encrypted in your browser</h3>
-        <p>Your answers are encrypted before they are saved, with a key kept in your Drive's app data.</p>
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM4 20 20 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-        <h3>No tracking</h3>
-        <p>No cookies or advertising. Visits are counted with a sealed note that holds no health data: <a href="privacy/#counting">see exactly what</a>.</p>
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
-        <h3>Delete it any time</h3>
-        <p>Delete the spreadsheet and the app data in your Drive, and it is gone. The privacy page says how.</p>
-      </li>
-    </ul>
+    <ul class="hub-routes">
+  <li data-regions="neck upper_back lower_back"><a href="https://skeleton.health.sovereignweb.site/">Skeleton</a>: the back and neck</li>
+  <li data-regions="*whole" data-not-live><strong>Simulation</strong> (not live yet): the whole body</li>
+  <li data-regions="left_arm right_arm left_elbow right_elbow"><a href="https://elbow.health.sovereignweb.site/">Elbow</a>: the elbow and arm</li>
+  <li data-regions="left_ankle_foot right_ankle_foot"><a href="https://ankle.health.sovereignweb.site/">Ankle</a>: the ankle and foot</li>
+  <li data-regions="*"><a href="/google/">Check in</a>: anywhere else, marked on your own body map in a check-up</li>
+</ul>
   </section>
 
   <section class="band family" id="family" aria-labelledby="family-title">
@@ -118,16 +93,6 @@
   <li><a href="https://elbow.health.sovereignweb.site/">Elbow</a>: Zoomed-in 3D diagrams and animations of the elbow and arm, for biomechanics. Client-side only; no person's data in the repository.</li>
   <li><a href="https://ankle.health.sovereignweb.site/">Ankle</a>: Zoomed-in 3D diagrams and animations of the ankle, for biomechanics. Client-side only; no person's data in the repository.</li>
 </ul>
-  </section>
-
-  <section class="cta" aria-labelledby="cta-title">
-    <div>
-      <h2 id="cta-title">More from the health family.</h2>
-      <p>Keep your own health files with <a href="https://metrics.health.sovereignweb.site/">Health metrics</a>, track what you take with <a href="https://supplements.health.sovereignweb.site/">Supplements</a>, or <a href="#family">see every site</a>.</p>
-    </div>
-    <div class="actions">
-      <a class="google-login start" href="google/">Start a check-up</a>
-    </div>
   </section>
 </main>
 <footer class="site-foot">
