@@ -495,6 +495,7 @@ test('hub.mjs sends a body area to its site, anything else to a check-up', async
   assert.equal(routeFor(items, 'lower_back').name, 'Skeleton');
   assert.equal(routeFor(items, 'right_knee').name, 'Check in');
   assert.equal(routeFor(items, null), null);
+  assert.equal(routeFor([...items, li('*whole', 'Simulation')], 'whole').name, 'Simulation', 'Whole body goes to Simulation');
   assert.deepEqual(linkedAreas(items[1], 'left_ankle_foot'), ['right_ankle_foot']);
   const src = readFileSync('site/js/hub.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(src, /innerHTML|fetch\(|localStorage|https?:\/\//, 'no innerHTML, no requests, nothing stored');
@@ -506,4 +507,19 @@ test('DM Sans ships with its OFL licence in the family files, and the bar uses i
   const css = readFileSync('site/family/health-family.css', 'utf8');
   assert.match(css, /@font-face \{ font-family:"DM Sans"; src:url\(\/family\/fonts\/DMSans_400Regular\.woff\)/);
   assert.match(css, /\.health-sites \{[^}]*font:600 \.9rem\/1\.4 var\(--fam-font\)/);
+});
+
+test('the hub has region buttons and figure controls for areas the twin knows, and no signed-in redirect', async () => {
+  const s = readFileSync('site/index.html', 'utf8');
+  const { project } = await import(new URL('../site/js/twin-mesh.mjs', import.meta.url));
+  const known = new Set(project(0).map((x) => x.id).concat(project(180).map((x) => x.id)));
+  const areas = [...s.matchAll(/<button type="button" data-area="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(areas, ['whole', 'upper_back', 'left_elbow', 'left_knee', 'left_ankle_foot']);
+  for (const a of areas.filter((x) => x !== 'whole')) assert.ok(known.has(a), `${a} is drawn on the twin`);
+  for (const a of ['rotate', 'reset']) assert.match(s, new RegExp(`data-action="${a}"`));
+  assert.match(s, /<select data-control="shape">/);
+  assert.match(s, /<select data-control="size">/);
+  const nav = readFileSync('site/js/health-nav.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(nav, /location\.replace|\/digital-me\/'\);/, 'no redirect from the hub');
+  assert.match(nav, /'Your Digital Me'/);
 });

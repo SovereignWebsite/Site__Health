@@ -10,6 +10,7 @@ import { twinView } from './twin-view.mjs';
 export function routeFor(items, id) {
   if (!id) return null;
   const words = (li) => (li.getAttribute('data-regions') || '').split(/\s+/);
+  if (id === 'whole') return items.find((li) => words(li).includes('*whole')) || null;
   return items.find((li) => words(li).includes(id)) || items.find((li) => words(li).includes('*')) || null;
 }
 
@@ -19,7 +20,7 @@ export function linkedAreas(item, id) {
   return all.filter((w) => w !== id);
 }
 
-const areaName = (id) => id.replace(/_/g, ' ').replace(/\b(left|right) /, '$1 ').replace(/ foot$/, ' and foot').replace(/ hand$/, ' and hand');
+const areaName = (id) => id === 'whole' ? 'whole body' : id.replace(/_/g, ' ').replace(/\b(left|right) /, '$1 ').replace(/ foot$/, ' and foot').replace(/ hand$/, ' and hand');
 
 export function mountHub(doc) {
   const figure = doc.querySelector('[data-hub]');
@@ -30,15 +31,15 @@ export function mountHub(doc) {
   const state = { selected: null, shape: 'neutral', size: 'regular', angle: 0, inside: false, values: new Map(), linked: [] };
   let view = null;
   const show = (id) => {
-    state.selected = id || null;
-    const item = routeFor(items, state.selected);
-    state.linked = linkedAreas(item, state.selected);
+    const item = routeFor(items, id || null);
+    state.selected = id && id !== 'whole' ? id : null;
+    state.linked = id === 'whole' ? [] : linkedAreas(item, state.selected);
     caption.textContent = '';
     if (!item) { caption.textContent = 'Select a body area.'; }
     else {
       const link = item.querySelector('a');
       const lead = doc.createElement('span');
-      lead.textContent = areaName(state.selected).replace(/^./, (c) => c.toUpperCase()) + ': ';
+      lead.textContent = areaName(id).replace(/^./, (c) => c.toUpperCase()) + ': ';
       caption.append(lead);
       if (link) {
         const a = doc.createElement('a');
@@ -52,6 +53,18 @@ export function mountHub(doc) {
     view?.draw(state);
   };
   view = twinView(canvas, (id) => show(id), (angle, inside) => { state.angle = angle; state.inside = inside; view.draw(state); });
+  // The region buttons and the figure's own controls (Site__Health__Skeleton PR #10's pattern).
+  for (const b of figure.querySelectorAll('button[data-area]')) b.addEventListener('click', () => show(b.getAttribute('data-area')));
+  const shape = figure.querySelector('select[data-control="shape"]'), size = figure.querySelector('select[data-control="size"]');
+  shape?.addEventListener('change', () => { state.shape = shape.value; view.draw(state); });
+  size?.addEventListener('change', () => { state.size = size.value; view.draw(state); });
+  figure.querySelector('button[data-action="rotate"]')?.addEventListener('click', () => { state.angle = (state.angle + 45) % 360; view.draw(state); });
+  figure.querySelector('button[data-action="reset"]')?.addEventListener('click', () => {
+    Object.assign(state, { angle: 0, shape: 'neutral', size: 'regular' });
+    if (shape) shape.value = 'neutral';
+    if (size) size.value = 'regular';
+    show(null);
+  });
   figure.hidden = false;
   view.draw(state);
   return { show, state };
