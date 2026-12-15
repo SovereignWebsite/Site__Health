@@ -388,7 +388,7 @@ test('the privacy page says what counting visits sends, where, and how to see or
 // the other health sites, which copy site/family/ byte for byte.
 const familyMod = () => import(new URL('../site/family/health-family.mjs', import.meta.url));
 const familyData = () => JSON.parse(readFileSync('site/family/family.json', 'utf8'));
-const FAMILY_ORDER = ['health', 'metrics', 'supplements', 'skeleton', 'simulation', 'shoulder', 'elbow', 'ankle']; // My Knee Score left the family (Dinis, 15 Dec ~21:06Z)
+const FAMILY_ORDER = ['health', 'wellness', 'metrics', 'supplements', 'skeleton', 'simulation', 'shoulder', 'elbow', 'ankle', 'platform']; // My Knee Score left the family (Dinis, 15 Dec ~21:06Z); Wellness and Platform joined (~23:20Z)
 
 test('family.json lists the eight health sites, in order, each with a name, an https address and a line on what it is', () => {
   const f = familyData();
