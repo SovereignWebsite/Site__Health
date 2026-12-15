@@ -233,3 +233,20 @@ test('the recorder adds no request and passes each one through unchanged', async
   assert.ok(!calls.flat().some((a) => typeof a === 'string' && a.includes('timeline')), 'the timeline is in no request');
   assert.doesNotMatch(stored, /fictional|abc123|fields=/, 'no body, id or query kept');
 });
+
+// The privacy page states the API's one rating scale as body-map.json and body-score.mjs define it (API v0.9, B18):
+// the bands, and that the head, chest and organs (7 to 10) and the neck and back (3 to 10) take part of it.
+test('the privacy page describes the rating scale as the pinned API defines it', async () => {
+  const privacy = readFileSync('site/privacy/index.html', 'utf8');
+  const { bandFor } = await import(new URL(`../site${manifest.api.path}body-score.mjs`, import.meta.url));
+  const bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => bandFor(n)).join(',');
+  assert.equal(bands, 'weak,weak,weak,stiff,stiff,stiff,stiff,pain,pain,pain,pain');
+  assert.match(privacy, /0 to 2 is weakness, 3 to 6 stiffness and 7 to 10 pain/);
+  const map = JSON.parse(readFileSync(`site${manifest.api.path}data/body-map.json`, 'utf8'));
+  const ranged = Object.fromEntries(map.areas.filter((a) => a.range).map((a) => [a.id, a.range.join('-')]));
+  const words = { '7-10': (id) => id === 'head' || id === 'chest' || map.areas.find((a) => a.id === id).group === 'organ',
+    '3-10': (id) => id === 'neck' || /_back$/.test(id) };
+  for (const [id, r] of Object.entries(ranged)) assert.ok(words[r]?.(id), `${id} ${r} is not what the privacy page says`);
+  assert.match(privacy, /the head, the chest and the organs take only 7 to 10, and the neck and the back 3 to 10/);
+  assert.match(privacy, /typed answers included, are encrypted in your browser/);
+});

@@ -1,9 +1,9 @@
-import { configure as configureHealthSite } from '../api/v0/v0.7/site-config.mjs';
+import { configure as configureHealthSite } from '../api/v0/v0.9/site-config.mjs';
 import { healthConfig } from './health-config.mjs';
 // Site__Health: this site's settings, set once and locked before any page code runs (tools/sync-template.mjs).
 configureHealthSite(healthConfig, { lock: true });
 // The one place this site's page code reaches the API (docs/api-guide.md). Every page module imports from here,
-// never from ../api/ itself, so a site that copies the pages changes only this file: replace '../api/v0/v0.7/' with an
+// never from ../api/ itself, so a site that copies the pages changes only this file: replace '../api/v0/v0.9/' with an
 // exact version such as '../api/v0/v0.2/' (or another site's https://.../api/v0/v0.2/) on every line below.
 //
 // A site's own configuration goes here too, once, before any page code runs: this module's body runs after the API's
@@ -15,7 +15,7 @@ configureHealthSite(healthConfig, { lock: true });
 // no earlier configure() call set (configuredKeys(), v0.6): a site that configured itself first keeps its own values,
 // even unlocked (review HC70-1); and if that site locked its configuration, they are not applied at all, so nothing
 // throws (review HC69-2).
-import * as siteConfig from '../api/v0/v0.7/site-config.mjs';
+import * as siteConfig from '../api/v0/v0.9/site-config.mjs';
 import { siteSettings } from './site-settings.mjs';
 
 // Add settings to a site-config module's configuration in force, for the keys it was not explicitly given. Returns
@@ -30,43 +30,43 @@ export function addSiteSettings(settings, cfg = siteConfig) {
   return added;
 }
 addSiteSettings(siteSettings);
-export * from '../api/v0/v0.7/site-config.mjs';
-export * from '../api/v0/v0.7/site-origin.mjs';
-export * from '../api/v0/v0.7/body-score.mjs';
-export * from '../api/v0/v0.7/crypto.mjs';
-export * from '../api/v0/v0.7/device.mjs';
-export * from '../api/v0/v0.7/device-key.mjs';
-export * from '../api/v0/v0.7/doctor-link.mjs';
-export * from '../api/v0/v0.7/drive-error.mjs';
-export * from '../api/v0/v0.7/entry-log.mjs';
-export * from '../api/v0/v0.7/gis.mjs';
-export * from '../api/v0/v0.7/import-csv.mjs';
-export * from '../api/v0/v0.7/measures.mjs';
-export * from '../api/v0/v0.7/person-keys.mjs';
-export * from '../api/v0/v0.7/question-overrides.mjs';
-export * from '../api/v0/v0.7/questionnaire.mjs';
-export * from '../api/v0/v0.7/rehearsal.mjs';
-export * from '../api/v0/v0.7/results.mjs';
-export * from '../api/v0/v0.7/resume-within.mjs';
-export * from '../api/v0/v0.7/sheet-format.mjs';
-export * from '../api/v0/v0.7/synthetic.mjs';
-export * from '../api/v0/v0.7/verify-release.mjs';
+export * from '../api/v0/v0.9/site-config.mjs';
+export * from '../api/v0/v0.9/site-origin.mjs';
+export * from '../api/v0/v0.9/body-score.mjs';
+export * from '../api/v0/v0.9/crypto.mjs';
+export * from '../api/v0/v0.9/device.mjs';
+export * from '../api/v0/v0.9/device-key.mjs';
+export * from '../api/v0/v0.9/doctor-link.mjs';
+export * from '../api/v0/v0.9/drive-error.mjs';
+export * from '../api/v0/v0.9/entry-log.mjs';
+export * from '../api/v0/v0.9/gis.mjs';
+export * from '../api/v0/v0.9/import-csv.mjs';
+export * from '../api/v0/v0.9/measures.mjs';
+export * from '../api/v0/v0.9/person-keys.mjs';
+export * from '../api/v0/v0.9/question-overrides.mjs';
+export * from '../api/v0/v0.9/questionnaire.mjs';
+export * from '../api/v0/v0.9/rehearsal.mjs';
+export * from '../api/v0/v0.9/results.mjs';
+export * from '../api/v0/v0.9/resume-within.mjs';
+export * from '../api/v0/v0.9/sheet-format.mjs';
+export * from '../api/v0/v0.9/synthetic.mjs';
+export * from '../api/v0/v0.9/verify-release.mjs';
 
 // The API's data files, as URLs (the build versions them like the modules).
-export const QUESTIONS_URL = new URL('../api/v0/v0.7/data/questions.json', import.meta.url).href;
-export const BODY_MAP_URL = new URL('../api/v0/v0.7/data/body-map.json', import.meta.url).href;
-export const MEASURES_URL = new URL('../api/v0/v0.7/data/measures.json', import.meta.url).href;
+export const QUESTIONS_URL = new URL('../api/v0/v0.9/data/questions.json', import.meta.url).href;
+export const BODY_MAP_URL = new URL('../api/v0/v0.9/data/body-map.json', import.meta.url).href;
+export const MEASURES_URL = new URL('../api/v0/v0.9/data/measures.json', import.meta.url).href;
 
 // The Google tier: store.mjs, drive-store.mjs and the G17 library they import. Loaded on demand, never by a static
 // import here: the visit checks G17's manifest and every file's hash (verifyRelease) before anything imports G17,
 // and the many pages that use only the light modules above (the meter on every article) never fetch it. The build
 // (tools/stamp-assets.mjs) preloads each one, without running it, on the pages whose code imports its loader.
-export const loadStore = () => import(/* preload if imported */ '../api/v0/v0.7/store.mjs');
-export const loadDriveStore = () => import(/* preload if imported */ '../api/v0/v0.7/drive-store.mjs');
-export const loadG17 = () => import(/* preload if imported */ '../api/v0/v0.7/g17/v0.11.0/index.mjs');
+export const loadStore = () => import(/* preload if imported */ '../api/v0/v0.9/store.mjs');
+export const loadDriveStore = () => import(/* preload if imported */ '../api/v0/v0.9/drive-store.mjs');
+export const loadG17 = () => import(/* preload if imported */ '../api/v0/v0.9/g17/v0.11.0/index.mjs');
 
 // Agent access (agent-grants.mjs and its QR encoder, qr.mjs): never imported statically, and never preloaded (no
 // preload marker), so a page loads them only when it calls these: the visit does so only when config.agentAccess is
 // true, or in the rehearsal's own in-memory flow. A site with agent access off never fetches either file.
-export const loadAgentGrants = () => import('../api/v0/v0.7/agent-grants.mjs');
-export const loadQr = () => import('../api/v0/v0.7/qr.mjs');
+export const loadAgentGrants = () => import('../api/v0/v0.9/agent-grants.mjs');
+export const loadQr = () => import('../api/v0/v0.9/qr.mjs');

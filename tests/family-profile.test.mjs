@@ -139,7 +139,7 @@ async function child({ settings, config, visits }) {
   const spy = globalThis.__familySpy = { doctorCalls: [], requests: [], modules: new Set(), agentImports: [] };
   try {
     const { registerHooks } = await import('node:module');
-    const SETTINGS = site('js/site-settings.mjs'), DOCTOR = site('api/v0/v0.7/doctor-link.mjs'), REHEARSAL = site('api/v0/v0.7/rehearsal.mjs');
+    const SETTINGS = site('js/site-settings.mjs'), DOCTOR = site('api/v0/v0.9/doctor-link.mjs'), REHEARSAL = site('api/v0/v0.9/rehearsal.mjs');
     // Every function doctor-link.mjs exports, read first from its own instance (it only reads the configuration).
     const doctorNames = Object.entries(await import(DOCTOR + '?names')).filter(([, v]) => typeof v === 'function').map(([k]) => k);
     const shims = {
@@ -167,7 +167,7 @@ async function child({ settings, config, visits }) {
       },
     });
     // The family site's own configuration first, locked; then the template's glue.
-    const cfg = await import(site('api/v0/v0.7/site-config.mjs'));
+    const cfg = await import(site('api/v0/v0.9/site-config.mjs'));
     if (config) cfg.configure(config, { lock: true });
     const api = await import(site('js/api.mjs'));
     const pick = c => ({ sharing: c.sharing, agentAccess: c.agentAccess, agentAccessDemo: c.agentAccessDemo, productName: c.productName });
@@ -198,10 +198,10 @@ async function observe(mode, api, pick) {
   const live = mode === 'live';
   const { mountVisit, visitLogs } = await import(site('js/visit.mjs'));
   const { liveOrigin, driveClientId } = await import(site('js/visit-config.mjs'));
-  const { createRehearsal } = await import(site('api/v0/v0.7/rehearsal.mjs'));
+  const { createRehearsal } = await import(site('api/v0/v0.9/rehearsal.mjs'));
   const read = rel => JSON.parse(readFileSync(new URL('../' + rel, import.meta.url), 'utf8'));
-  const questions = read('site/api/v0/v0.7/data/questions.json').questions;
-  const map = read('site/api/v0/v0.7/data/body-map.json');
+  const questions = read('site/api/v0/v0.9/data/questions.json').questions;
+  const map = read('site/api/v0/v0.9/data/body-map.json');
   const headings = [], titles = [], history = [];
 
   class Element {

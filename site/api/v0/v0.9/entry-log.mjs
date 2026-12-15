@@ -17,7 +17,7 @@
 //
 //   const log = createEntryLog({ questions, map, label });
 //   log.attach(driveStore.sheet(ENTRY_SHEET, ENTRY_QUESTIONS));  // or memorySheet() in the rehearsal; none: in memory
-//   log.record({ kind: 'pain', target: 'right_knee', symptom: 'pain', value: 4, previous: 6, source: 'digital-me' });
+//   log.record({ kind: 'pain', target: 'right_knee', value: 4, previous: 6, source: 'digital-me' });
 //   log.onStatus(s => ...);   // s.state: 'idle' | 'local' | 'saving' | 'saved' | 'error'
 //   await log.load();         // the entries already saved, then log.list() oldest first; latest(log.list())
 //
@@ -32,8 +32,8 @@
 // before. So nothing is lost and the earlier spreadsheet's rows are carried over, with their own ids and times. If
 // that fails too, the error is shown and Retry does the same again. status.moved: how many entries were carried
 // over; status.unreadable: how many earlier spreadsheets could not be read (their rows not in memory are not shown).
-import { validateAnswers } from './questionnaire.mjs';
-import { kindsFor } from './body-score.mjs';
+import { validateAnswers, normaliseText, textAnswerError } from './questionnaire.mjs';
+import { bandFor, levelAllowed, rangeFor, foldPains } from './body-score.mjs';
 import { MEASURES, measureById, measureValueOk } from './measures.mjs';
 
 export const ENTRY_SHEET = 'entries';
@@ -44,6 +44,9 @@ export const MAX_APPEND = 500;
 export const MAX_RECORD = 5000;
 // undo: an entry that puts back the value before another entry (the log never deletes; Dinis, 14 Dec 2026).
 export const ENTRY_SOURCES = Object.freeze(['digital-me', 'check', 'import', 'edit', 'undo']);
+// The symptom column of a rating (B18, v0.9: one rating per area from 0 to 10). A new rating's symptom is the band of
+// its value (body-score.mjs bandFor), never chosen: the column stays so a reader from before v0.9 still opens the row.
+// Older rows hold the kind the person chose then; they are read as they are, and folded to one per area (latest).
 export const SYMPTOMS = Object.freeze(['pain', 'stiff', 'weak']);
 // The sheet's own columns, after response_id, saved_at and label. Each cell holds a JSON value; optional ones may be empty.
 export const ENTRY_QUESTIONS = Object.freeze([
@@ -73,12 +76,17 @@ function observedTime(v) {
 }
 
 // One entry, checked against the questions and the body map: a known question with a value it accepts, or a body
-// area with a symptom it allows (body-score.mjs kindsFor) and a whole number from 0 to 10. null is "no value" (a
+// area and a whole number from 0 to 10 inside the area's range (body-score.mjs rangeFor; v0.9, B18). A rating's
+// symptom is set here to the band of its value (bandFor), or of the value before for a cleared rating; a symptom given
+// is not used. An undo may put back an older value outside the area's range (a rating from before v0.9) only when a
+// real earlier entry of the log for that area (earlier: the log's entries, given by record) had that value, or is the
+// entry it undoes (its value the undo's previous and its previous the undo's value); otherwise it is held to the range
+// as any rating is (review HC76-3). null is "no value" (a
 // cleared rating, or no value before). A measure (v0.4): a measure of the catalogue (measures), a value in its range
 // and on its step, and optionally observedAt, the ISO time the reading was taken (the log stamps savedAt when there is
 // none); only a measure may have an observedAt other than its savedAt. Returns a plain copy with only the entry's own
 // fields (observedAt only for a measure, null when not given).
-export function validateEntry(entry, { questions = [], map = null, measures = MEASURES } = {}) {
+export function validateEntry(entry, { questions = [], map = null, measures = MEASURES, earlier = [] } = {}) {
   if (!entry || typeof entry !== 'object') fail('An entry must be an object.');
   const { kind, target, source } = entry;
   const value = entry.value ?? null, previous = entry.previous ?? null, checkId = entry.checkId ?? null;
@@ -105,38 +113,70 @@ export function validateEntry(entry, { questions = [], map = null, measures = ME
     if (!q) fail(`No question has the id ${target}.`);
     if (present(entry.symptom)) fail('An answer has no symptom.');
     const accepts = q.recorded ? v => recordedOk(q, v) : v => validateAnswers([q], { [q.id]: v }).ok;
-    for (const v of [value, previous]) if (v !== null && !accepts(v)) fail(`${q.id}: the value is not one this question accepts.`);
-    return { kind, target, symptom: null, value, previous, source, checkId };
+    // A text answer (v0.8) is kept tidied (CRLF to LF, trimmed); a blank one is no value (null), as a cleared rating.
+    const tidy = v => (q.type === 'text' && typeof v === 'string' ? (normaliseText(v) || null) : v);
+    const [now, before] = [tidy(value), tidy(previous)];
+    for (const v of [now, before]) if (v !== null && !accepts(v)) fail(`${q.id}: the value is not one this question accepts.`);
+    return { kind, target, symptom: null, value: now, previous: before, source, checkId };
   }
   if (!map?.areas?.some(a => a.id === target)) fail(`No body area has the id ${target}.`);
-  if (!kindsFor(map, target).includes(entry.symptom)) fail(`${target}: the symptom must be one of ${kindsFor(map, target).join(', ')}.`);
+  if (present(entry.symptom) && !SYMPTOMS.includes(entry.symptom)) fail(`A rating's symptom must be one of ${SYMPTOMS.join(', ')}.`);
   for (const v of [value, previous]) if (v !== null && !level(v)) fail('A rating is a whole number from 0 to 10.');
-  return { kind, target, symptom: entry.symptom, value, previous, source, checkId };
+  if (value !== null && !levelAllowed(map, target, value) && !(source === 'undo' && undoes(earlier, target, value, previous))) {
+    const r = rangeFor(map, target);
+    fail(`${target}: a rating is a whole number from ${r.min} to ${r.max}.`);
+  }
+  const symptom = bandFor(value) ?? bandFor(previous) ?? 'pain';
+  return { kind, target, symptom, value, previous, source, checkId };
+}
+
+// Whether an undo's value outside the area's range was the value of a real earlier rating of that area (HC76-3): an
+// entry of the log (not an undo itself) whose value it is, or whose value before it is with the undo's previous as its
+// value (the entry it undoes).
+// It trusts a stored entry's previous, which validateEntry checks only to be 0 to 10 (review HC77-2): a person could put
+// a value outside the area's range through their own log. Accepted: it is the person's own data and still within 0 to
+// 10; the per-area range is a presentation rule.
+function undoes(earlier, target, value, previous) {
+  return Array.isArray(earlier) && earlier.some(e => e && e.kind === 'pain' && e.target === target && e.source !== 'undo' &&
+    (e.value === value || (e.previous === value && e.value === previous)));
 }
 
 // A question marked recorded (question-overrides.mjs history, B10): one of the person's own questions, read back from
 // the log. Its range or options may have changed since an answer was given, so a stored answer is checked by its kind
 // only: a number for a number or a rating, one of the values an option may have for a choice.
-// type 'any': a question of the person's own whose definition is not known here (review HC62-2): a number or a choice.
+// A text answer (v0.8): a string as a text question of the most characters allowed accepts (its maxLength may have
+// changed since), never empty.
+// type 'any': a question of the person's own whose definition is not known here (review HC62-2): a number, a choice or
+// (v0.8) a text answer.
 function recordedOk(q, v) {
   if (q.type === 'number' || q.type === 'scale') return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e9;
   if (q.type === 'choice') return typeof v === 'string' && v.length <= 40 && /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(v);
-  if (q.type === 'any') return recordedOk({ type: 'number' }, v) || recordedOk({ type: 'choice' }, v);
+  if (q.type === 'text') return typeof v === 'string' && normaliseText(v) !== '' && textAnswerError({ type: 'text' }, v) === null;
+  if (q.type === 'any') return recordedOk({ type: 'number' }, v) || recordedOk({ type: 'choice' }, v) || recordedOk({ type: 'text' }, v);
   return false;
 }
 // The id of a question of the person's own (question-overrides.mjs ADDED_ID).
 const OWN_ID = /^my-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-// A key per thing that has a value: an answer, or an area and symptom.
-export const entryKey = e => e.kind === 'answer' ? 'answer:' + e.target : e.kind === 'measure' ? 'measure:' + e.target : 'pain:' + e.target + ':' + e.symptom;
+// A key per thing that has a value: an answer, a measure, or a body area (v0.9: one rating per area, whatever the
+// symptom of an older row).
+export const entryKey = e => e.kind === 'answer' ? 'answer:' + e.target : e.kind === 'measure' ? 'measure:' + e.target : 'pain:' + e.target;
 const byTime = (a, b) => Date.parse(a.savedAt) - Date.parse(b.savedAt);
 // When the value was so: its observedAt (a measurement's own date), or else when it was saved.
 export const observedAt = e => e?.observedAt || e?.savedAt;
 const byObserved = (a, b) => Date.parse(observedAt(a)) - Date.parse(observedAt(b)) || byTime(a, b);
+// Older ratings of one area saved together by one check (before v0.9 a check's pain, stiffness and weakness, at the
+// same moment): the highest level is the one kept, and on equal levels the last given, as body-score.mjs foldPains keeps
+// (reviews HC76-1, HC76-2). Other entries at one moment (taps, an undo) keep the order given: the last is the value.
+const sameCheck = (a, b) => a.kind === 'pain' && b.kind === 'pain' && a.source === 'check' && b.source === 'check' &&
+  a.checkId === b.checkId && Date.parse(observedAt(a)) === Date.parse(observedAt(b)) && a.savedAt === b.savedAt;
 
 // Fold entries into the latest value of each thing (newest wins: by observedAt, then saved_at; the order given breaks
 // a tie), so a weight imported today for last March does not replace one taken yesterday. A null value (a
-// cleared rating) removes it. "Newest" is by saved_at, which each device stamps from its own clock (review HC54-4): two
+// cleared rating) removes it. A body area has one rating (v0.9, B18): its newest, whatever the symptom of an older
+// row; among older ratings of one area saved by one check at the same moment, the highest level wins (the last given on
+// equal levels). A rating's
+// kind is the band of its level (bandFor): an older stiffness of 8 reads as 8, pain. "Newest" is by saved_at, which each device stamps from its own clock (review HC54-4): two
 // devices with clocks apart can fold in the order their clocks say, not the order the changes were made. saved_at is
 // bound into each encrypted cell of the row (crypto.mjs sealField, enc3), so it cannot be changed in the sheet without
 // the row failing to open; rows saved before (enc2) are not bound to it. -> { answers: { <question id>: { value, at, source } },
@@ -145,6 +185,8 @@ const byObserved = (a, b) => Date.parse(observedAt(a)) - Date.parse(observedAt(b
 export function latest(entries = []) {
   const now = new Map();
   for (const e of entries.map((e, i) => [e, i]).sort(([a, i], [b, j]) => byObserved(a, b) || i - j).map(([e]) => e)) {
+    const was = now.get(entryKey(e));
+    if (was && sameCheck(was, e) && Number.isInteger(e.value) && was.value > e.value) continue;
     if (e.value === null || e.value === undefined) now.delete(entryKey(e));
     else now.set(entryKey(e), e);
   }
@@ -152,19 +194,19 @@ export function latest(entries = []) {
   for (const e of now.values()) {
     if (e.kind === 'answer') answers[e.target] = { value: e.value, at: e.savedAt, source: e.source };
     else if (e.kind === 'measure') measures.push({ measure: e.target, value: e.value, at: observedAt(e), savedAt: e.savedAt, source: e.source });
-    else pains.push({ area: e.target, kind: e.symptom, level: e.value, at: e.savedAt, source: e.source });
+    else pains.push({ area: e.target, kind: bandFor(e.value) ?? e.symptom, level: e.value, at: e.savedAt, source: e.source });
   }
   return { answers, pains, measures };
 }
 
 // A saved check as entries, for folding checks saved before the log, or never logged, with the log (not stored).
-// pains: the check's entries for where it hurts, [{ area, kind, level }].
+// pains: the check's entries for where it hurts, [{ area, kind, level }], folded to one per area (foldPains).
 export function fromCheck(check, pains = []) {
   const base = { savedAt: check.savedAt, source: 'check', checkId: check.id, previous: null, derived: true };
   return [
     ...Object.entries(check.answers || {}).filter(([, v]) => present(v))
       .map(([target, value]) => ({ ...base, id: check.id + '-' + target, kind: 'answer', target, symptom: null, value })),
-    ...pains.filter(p => p && level(p.level))
+    ...foldPains(pains)
       .map(p => ({ ...base, id: check.id + '-' + p.area + '-' + p.kind, kind: 'pain', target: p.area, symptom: p.kind, value: p.level })),
   ];
 }
@@ -184,12 +226,13 @@ export function fromCheck(check, pains = []) {
 // never two. A 'check' entry whose check is not in checks (deleted, or not read yet) is left out: the check no longer
 // counts (as in the visit's latest values). An entry point: one entry from Digital Me, an edit, an undo or an import,
 // with only its own value: answers { [question]: value } or pains [{ area, kind, level }]. A cleared rating has level
-// null (a point with no reading). source is the entry's source, or 'check'.
+// null (a point with no reading). source is the entry's source, or 'check'. A point has one rating per area (v0.9):
+// a check's older separate ratings are folded (foldPains), and kind is the band of the level.
 //
 // The double point (Dinis, 14 Dec 2026: "A rating tapped and then saved in a check shows twice in Over time, once as
 // the Entry and once as the Visit"). While the person fills in a check, each rating they tap and each answer they give
 // is saved at once as an entry; the check saved a moment later carries the same values. Drawn as they are, each value
-// would be two points a few minutes apart. The rule: for each value a check carries (an answer, or an area, symptom and
+// would be two points a few minutes apart. The rule: for each value a check carries (an answer, or an area and its
 // level), take the most recent entry for that same thing (made in Digital Me, an edit or an undo, not an import) that
 // is before the check, or at most a minute after it (clocks). If its value is the check's value, and it was made in this
 // session (at or after since) or within the same minute as the check (minuteMs either side), and no other check that
@@ -210,12 +253,12 @@ export function timeline(entries = [], checks = [], { pains = {}, since = null, 
     const rated = Array.isArray(pains?.[c.id]) ? pains[c.id] :
       own.filter(e => e.kind === 'pain').map(e => ({ area: e.target, kind: e.symptom, level: e.value }));
     return { id: c.id, kind: 'check', at: c.savedAt, savedAt: c.savedAt, checkId: c.id, source: 'check',
-      answers: c.answers || {}, locked: c.locked || [], pains: rated.filter(p => p && level(p.level)), measures: [], entries: own, folded: [] };
+      answers: c.answers || {}, locked: c.locked || [], pains: foldPains(rated), measures: [], entries: own, folded: [] };
   });
   // What each check carries, by entry key (entryKey): an answer given, or a rating.
   const carried = points.map(p => new Map([
     ...Object.entries(p.answers).filter(([id, v]) => present(v) && !p.locked.includes(id)).map(([id, v]) => ['answer:' + id, v]),
-    ...p.pains.map(r => ['pain:' + r.area + ':' + r.kind, r.level])]));
+    ...p.pains.map(r => ['pain:' + r.area, r.level])]));
   const loose = logged.filter(e => e.source !== 'check');
   const folded = new Set();
   points.forEach((p, n) => {
@@ -237,7 +280,7 @@ export function timeline(entries = [], checks = [], { pains = {}, since = null, 
   const single = loose.filter(e => !folded.has(e)).map(e => ({
     id: e.id, kind: 'entry', at: observedAt(e), savedAt: e.savedAt, checkId: null, source: e.source,
     answers: e.kind === 'answer' ? { [e.target]: e.value ?? null } : {}, locked: [],
-    pains: e.kind === 'pain' ? [{ area: e.target, kind: e.symptom, level: e.value ?? null }] : [],
+    pains: e.kind === 'pain' ? [{ area: e.target, kind: bandFor(e.value) ?? e.symptom, level: e.value ?? null }] : [],
     measures: e.kind === 'measure' ? [{ measure: e.target, value: e.value ?? null }] : [], entries: [e], folded: [] }));
   // Oldest first; at the same moment, a check before an entry.
   const rank = p => (p.kind === 'check' ? 0 : 1);
@@ -247,12 +290,24 @@ export function timeline(entries = [], checks = [], { pains = {}, since = null, 
 
 // An entry as a row of the sheet (drive-store sheet().append), and back. A measure's value cell holds
 // { value, observedAt } (v0.4), so the sheet keeps the columns it had; every other value cell holds the value.
+// text (v0.8): the entry answers a text question, so its value and previous cells, an empty one too, are padded as a
+// note is (store.mjs toRow longCells; crypto.mjs LONG_CELL), and their size does not show the note's length (review
+// HC74-1). Every other entry's cells keep their size.
 const packed = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 2 && 'value' in v && typeof v.observedAt === 'string';
-export function toItem(entry) {
+export const TEXT_CELLS = Object.freeze(['value', 'previous']);
+export function toItem(entry, { text = false } = {}) {
   const value = entry.kind === 'measure' ? { value: entry.value ?? null, observedAt: observedAt(entry) } : entry.value ?? null;
   return { id: entry.id, savedAt: entry.savedAt, label: entry.label, answers: {
     kind: entry.kind, target: entry.target, symptom: entry.symptom ?? null, value,
-    previous: entry.previous ?? null, source: entry.source, check_id: entry.checkId ?? null } };
+    previous: entry.previous ?? null, source: entry.source, check_id: entry.checkId ?? null }, ...(text ? { longCells: [...TEXT_CELLS] } : {}) };
+}
+// Whether an entry answers a text question (v0.8), for toItem: by the question's type when it is known (questions, then
+// history); an answer to a question of the person's own whose definition is not known here, when a value is a string.
+export function textEntry(entry, questions = []) {
+  if (entry?.kind !== 'answer') return false;
+  const q = questions.find(x => x?.id === entry.target);
+  if (q) return q.type === 'text';
+  return OWN_ID.test(String(entry.target)) && [entry.value, entry.previous].some(v => typeof v === 'string');
 }
 // A row read back as an entry (fromItem), checked again (review HC54-5): an id, a time, and an entry validateEntry
 // accepts against the questions and the body map as far as they are known (an empty questions list, or no map yet,
@@ -275,7 +330,10 @@ export function checkStoredEntry(e, { questions = [], map = null, measures = MEA
   if (e.kind === 'answer' && questions.length && typeof e.target === 'string' && e.target.length <= 48 && OWN_ID.test(e.target) && !questions.some(q => q.id === e.target)) {
     return validateEntry(e, { questions: [{ id: e.target, type: 'any', recorded: true }] });
   }
-  if ((e.kind === 'answer' && questions.length) || (e.kind === 'pain' && map)) return validateEntry(e, { questions, map });
+  if (e.kind === 'answer' && questions.length) return validateEntry(e, { questions, map });
+  // A rating read back (v0.9): a known area, as when it was made; its symptom and levels are checked below as they
+  // were saved, not against the area's range now, so an older pain, stiffness or weakness rating still reads.
+  if (e.kind === 'pain' && map && !map.areas?.some(a => a.id === e.target)) fail(`No body area has the id ${e.target}.`);
   if (!ENTRY_SOURCES.includes(e.source)) fail(`An entry's source must be one of ${ENTRY_SOURCES.join(', ')}.`);
   if (e.checkId !== null && !validId(e.checkId)) fail('A check id is letters, digits, _ or -.');
   if (typeof e.target !== 'string' || !e.target) fail('An entry needs a target.');
@@ -326,6 +384,8 @@ export function createEntryLog({ sheet = null, questions = [], history = null, m
   const mapNow = () => (typeof map === 'function' ? map() : map);
   const questionsNow = () => (typeof questions === 'function' ? questions() : questions) || [];
   const historyNow = () => (history === null ? questionsNow() : (typeof history === 'function' ? history() : history) || []);
+  // An entry as a row, an answer to a text question with its cells padded as a note's (toItem, textEntry).
+  const asItem = e => toItem(e, { text: textEntry(e, [...questionsNow(), ...historyNow()]) });
   function emit(next) {
     status = Object.freeze({ ...status, ...next, pending: queue.length, memory: Boolean(sink?.memory) });
     for (const fn of listeners) { try { fn(status); } catch { /* a listener's fault is its own */ } }
@@ -369,7 +429,7 @@ export function createEntryLog({ sheet = null, questions = [], history = null, m
       send = batch.filter(e => !have.has(e.id));
     }
     unsure = true;
-    if (send.length) await target.append(send.map(toItem));
+    if (send.length) await target.append(send.map(asItem));
     unsure = false;
     return null;
   }
@@ -400,7 +460,7 @@ export function createEntryLog({ sheet = null, questions = [], history = null, m
     unsure = true;
     let i = 0;
     try {
-      for (; i < send.length; i += MAX_APPEND) await target.append(send.slice(i, i + MAX_APPEND).map(toItem));
+      for (; i < send.length; i += MAX_APPEND) await target.append(send.slice(i, i + MAX_APPEND).map(asItem));
     } catch (err) {
       if (target === sink) {
         const sent = send.slice(0, i), sentIds = new Set(sent.map(e => e.id));
@@ -466,7 +526,7 @@ export function createEntryLog({ sheet = null, questions = [], history = null, m
   return {
     // Validate, stamp (id, saved_at, label) and queue one entry; it is saved after the pause. -> the entry as stored.
     record(entry) {
-      const checked = validateEntry(entry, { questions: questionsNow(), map: mapNow() });
+      const checked = validateEntry(entry, { questions: questionsNow(), map: mapNow(), earlier: [...stored, ...queue] });
       const savedAt = now().toISOString();
       const e = Object.freeze({ id: id(), savedAt, label, ...checked, observedAt: checked.observedAt ?? savedAt });
       queue.push(e);
@@ -483,7 +543,7 @@ export function createEntryLog({ sheet = null, questions = [], history = null, m
       if (!Array.isArray(list) || list.length > MAX_RECORD) throw new EntryLogError('invalid_entry', 'Record 0 to ' + MAX_RECORD + ' entries at a time.');
       const m = mapNow(), qs = questionsNow();
       const checked = list.map((entry, index) => {
-        try { return validateEntry(entry, { questions: qs, map: m }); }
+        try { return validateEntry(entry, { questions: qs, map: m, earlier: [...stored, ...queue] }); }
         catch (err) { if (err instanceof EntryLogError) err.index = index; throw err; }
       });
       if (!checked.length) return [];
