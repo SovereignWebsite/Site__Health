@@ -279,7 +279,9 @@ test('every page loads the counting config, then sg-obs, deferred; has the panel
     assert.ok(a > 0 && b > a && b < s.indexOf('</head>'), `${p}: config then sg-obs in the head`);
     assert.match(s, /<span data-sg-obs-panel><\/span>/, `${p}: the "What this page sent" panel`);
     const csp = (s.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1];
-    if (csp) {
+    assert.ok(csp, `${p}: has a Content-Security-Policy (the seed pages too: review and Semgrep nit, 15 Dec 2026)`);
+    assert.doesNotMatch(s, /<style>|\sstyle="|<script>/, `${p}: no inline style or script`);
+    {
       const connect = (csp.match(/connect-src ([^;]*)/) || [])[1] || '';
       assert.ok(connect.split(' ').includes('https://dev.send.sgraph.ai'), `${p}: connect-src allows the counting host`);
     }
