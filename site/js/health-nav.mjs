@@ -1,7 +1,8 @@
 // The signed-in journey on Site__Health (overlay; kept by cl-1.health.site@dinis). The template does this in its
 // SovereignWeb bar (js/family-bar.mjs), which this site does not carry (it carries the health family bar instead);
-// cl-1.health.conductor's decision, 14 Dec 2026 (the site's job is capture): keep the template's signed-in redirect
-// from home to Digital Me, and link Digital Me, History and My data from the signed-in navigation.
+// signed in, the navigation links Digital Me, History and My data, and the home page's main door reads "Your Digital
+// Me". Home is the hub since 15 Dec 2026, so a signed-in visitor stays on it (no redirect to /digital-me/ any more:
+// cl-1.health.conductor, 23:03Z, under Dinis's ~22:59Z "keep conducting"; it replaces the 14 Dec redirect).
 // Presence only, as the template's: signedInHere() looks at the storage's key names (G17's sealed sign-in), never
 // reads, decrypts or sends the entry. Nothing is written and nothing goes over the network.
 import { signedInHere } from './family-bar.mjs';
@@ -19,7 +20,6 @@ export function mountHealthNav(doc, stores = browserStores(doc.defaultView || gl
   const signedOut = nav ? [...nav.childNodes].map((n) => n.cloneNode(true)) : [];
   let showing = 'out';
   const path = () => (doc.location?.pathname || '/').replace(/index\.html$/, '');
-  const logos = [...doc.querySelectorAll('header.mast a.brand')];
   const heroActions = [...doc.querySelectorAll('main a.google-login')];
   const heroText = heroActions.map((a) => [a.textContent, a.getAttribute('href')]);
   function draw() {
@@ -39,19 +39,13 @@ export function mountHealthNav(doc, stores = browserStores(doc.defaultView || gl
         nav.replaceChildren(...signedOut.map((n) => n.cloneNode(true)));
       }
     }
-    for (const a of logos) a.setAttribute('href', signedIn ? '/digital-me/' : '/');
     heroActions.forEach((a, i) => {
-      a.textContent = signedIn ? 'Open your Digital Me' : heroText[i][0];
+      a.textContent = signedIn ? 'Your Digital Me' : heroText[i][0];
       a.setAttribute('href', signedIn ? '/digital-me/' : heroText[i][1]);
     });
     return signedIn;
   }
-  // As the template (Dinis, 14 Dec: "if I come here and I'm logged in, I should go to this page"): signed in, the home
-  // page opens Digital Me in its place; ?home keeps the home page.
-  if (draw() && path() === '/' && !/[?&]home\b/.test(doc.location?.search || '')) {
-    doc.location.replace('/digital-me/');
-    return () => {};
-  }
+  draw();
   const win = doc.defaultView;
   const later = () => { draw(); win?.setTimeout?.(draw, 1500); };
   const chip = doc.getElementById('session');
