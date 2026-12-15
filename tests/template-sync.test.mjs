@@ -251,16 +251,17 @@ test('the privacy page describes the rating scale as the pinned API defines it',
   assert.match(privacy, /typed answers included, are encrypted in your browser/);
 });
 
-// Visit counting (sg-obs v1.2.0 from SovereignWebsite/Site__Template__Observability d1a6863; Dinis, 15 Dec 2026 ~17:12Z,
+// Visit counting (sg-obs v1.3.1 from SovereignWebsite/Site__Template__Observability 45e91f1, visitor id off; Dinis, 15 Dec 2026 ~17:12Z,
 // relayed by cl-1.health.conductor, Site__Agent__Conductor 5e8b193). Byte for byte, on every page, and no note can hold
 // anything but the published fields.
 const OBS_FIELDS = ['v', 'type', 'site', 'path', 'pv', 'ref', 'screen', 'country', 'via', 'agent', 'visible_s', 'scroll', 'name', 'value'];
 
-test('sg-obs.js is v1.2.0 byte for byte and its config adds nothing that widens a note', () => {
-  assert.equal(sha('site/assets/obs/sg-obs.js'), '730d36677ccfeb2b53a993734103c9be7a5c255807b78caab05e2a541fe47799');
+test('sg-obs.js is v1.3.1 byte for byte and its config adds nothing that widens a note', () => {
+  assert.equal(sha('site/assets/obs/sg-obs.js'), 'a188ce57f7996595dc5a0a493df5da39c524ac294688f3688b4be4c3d50f3f49');
   const src = readFileSync('site/assets/obs/config.js', 'utf8');
   const cfg = JSON.parse(src.slice(src.indexOf('= ') + 2, src.lastIndexOf(';')));
   assert.equal(cfg.enabled, true);
+  assert.equal(cfg.visitor, false, 'no visitor id until Dinis decides on consent (review HS-OBS-3)');
   assert.equal(cfg.site, 'health.sovereignweb.site');
   assert.deepEqual(cfg.hosts, ['health.sovereignweb.site']);
   assert.equal(cfg.endpoint, 'https://dev.send.sgraph.ai');
@@ -315,9 +316,10 @@ test('a note holds only the published fields, and nothing is sent with Do Not Tr
     win.SGObs.event('visit.example');
     assert.equal(win.SGObs.event('pain', '8 of 10'), false, 'a value outside the pattern is refused');
     for (const f of listeners.pagehide || []) f();
-    return { notes: win.SGObs.sent().map((i) => i.note), posts };
+    return { notes: win.SGObs.sent().map((i) => i.note), posts, store };
   };
-  const { notes, posts } = await run();
+  const { notes, posts, store } = await run();
+  assert.equal(store.size, 0, 'nothing is stored in the browser (no visitor id)');
   assert.deepEqual(notes.map((n) => n.type), ['view', 'event', 'read']);
   for (const n of notes) {
     for (const k of Object.keys(n)) assert.ok(OBS_FIELDS.includes(k), `note field ${k} is not published`);
