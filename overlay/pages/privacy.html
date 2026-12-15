@@ -64,6 +64,7 @@
 <ul>
 <li>The sealed sign-in, in this browser's local storage (<code>g17.device.v1.</code> followed by this site's Google client ID): the access token, its permissions, when it ends and your email address, none of it readable without the key. The key is kept in this browser's storage (IndexedDB, <code>g17-tabseal</code>), cannot be read out, and is deleted when you end the session; a copy of the sealed item on another browser opens nothing.</li>
 <li><code>health.signed-in.v1</code>: the time you last signed in, and nothing else.</li>
+<li><code>sovereign-health.appearance</code>, only if you choose Light or Dark with the switch at the top of the page: <code>light</code> or <code>dark</code>, and nothing else. Without a choice, the page follows your device's setting.</li>
 <li><code>sg.obs.vid</code>, once this browser has sent a visit note: the random visitor code above and the day it was made, and nothing else; replaced after 30 days.</li>
 <li><code>sg.obs.off</code>, only if you pause counting visits: <code>1</code>, and nothing else.</li>
 <li><code>health.layout.v1</code>: how the check-up page's left column is laid out.</li>

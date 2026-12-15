@@ -72,4 +72,38 @@ export function markExample(win) {
   return false;
 }
 
-if (typeof document !== 'undefined') { mountHealthNav(document); markExample(window); }
+// The Light/Dark switch (Site__Health__Skeleton PR #7's pattern), in the masthead. A choice is kept in this browser
+// (localStorage "sovereign-health.appearance", named on the privacy page); with none, the page follows the device.
+// js/health-theme.js applies it before the page paints; this only draws the switch and records a choice.
+export const APPEARANCE_KEY = 'sovereign-health.appearance';
+export function mountThemeSwitch(doc, win = doc.defaultView) {
+  const header = doc.querySelector('header.mast');
+  if (!header || header.querySelector('.theme-switch')) return null;
+  const root = doc.documentElement;
+  const device = win?.matchMedia?.('(prefers-color-scheme: dark)');
+  const chosen = () => { try { const v = win.localStorage.getItem(APPEARANCE_KEY); return v === 'light' || v === 'dark' ? v : null; } catch { return null; } };
+  const group = doc.createElement('div');
+  group.className = 'theme-switch';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Appearance');
+  const buttons = ['light', 'dark'].map((mode) => {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.textContent = mode === 'light' ? 'Light' : 'Dark';
+    b.setAttribute('data-mode', mode);
+    b.addEventListener('click', () => {
+      root.setAttribute('data-theme', mode);
+      try { win.localStorage.setItem(APPEARANCE_KEY, mode); } catch { /* kept for this page only */ }
+      show();
+    });
+    return b;
+  });
+  const show = () => { for (const b of buttons) b.setAttribute('aria-pressed', String(root.getAttribute('data-theme') === b.getAttribute('data-mode'))); };
+  device?.addEventListener?.('change', () => { if (!chosen()) { root.setAttribute('data-theme', device.matches ? 'dark' : 'light'); show(); } });
+  group.append(...buttons);
+  header.append(group);
+  show();
+  return group;
+}
+
+if (typeof document !== 'undefined') { mountHealthNav(document); mountThemeSwitch(document); markExample(window); }
