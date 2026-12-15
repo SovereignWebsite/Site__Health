@@ -523,3 +523,49 @@ test('the hub has region buttons and figure controls for areas the twin knows, a
   assert.doesNotMatch(nav, /location\.replace|\/digital-me\/'\);/, 'no redirect from the hub');
   assert.match(nav, /'Your Digital Me'/);
 });
+
+test('dark theme: one generated dark sheet per stylesheet, linked right after it on every page with the switch', () => {
+  const sheets = readdirSync('site/assets').filter((n) => n.endsWith('.css'));
+  assert.deepEqual(readdirSync('site/assets/dark').sort(), [...sheets].sort());
+  for (const n of sheets) assert.equal(manifest.files[`assets/dark/${n}`]?.how, 'generated', n);
+  assert.equal(existsSync('site/assets/health-dark.css'), false, 'the old single dark sheet is gone');
+  assert.equal(existsSync('site/assets/dark/health-family.css'), false, 'the family bar has no dark rules: the same band on every family site');
+  const pages = Object.keys(manifest.files).filter((p) => p.endsWith('.html') && readFileSync(`site/${p}`, 'utf8').includes('<header class="mast">'));
+  assert.ok(pages.length > 10);
+  for (const p of pages) {
+    const s = readFileSync(`site/${p}`, 'utf8');
+    assert.match(s, /<script src="\/js\/health-theme\.js"><\/script>/, `${p}: theme script`);
+    assert.ok(s.indexOf('health-theme.js') < s.indexOf('</head>'), `${p}: theme script in the head`);
+    for (const m of s.matchAll(/<link rel="stylesheet" href="([^"]*?)assets\/(?!dark\/)([\w-]+)\.css">\n<link rel="stylesheet" href="([^"]*)">/g)) {
+      assert.equal(m[3], `${m[1]}assets/dark/${m[2]}.css`, `${p}: ${m[2]}.css is followed by its dark sheet`);
+    }
+    const light = [...s.matchAll(/href="[^"]*assets\/(?!dark\/)([\w-]+)\.css"/g)].length, dark = [...s.matchAll(/href="[^"]*assets\/dark\/[\w-]+\.css"/g)].length;
+    assert.equal(dark, light, `${p}: one dark sheet per light sheet`);
+  }
+});
+
+test('dark theme: colours turn over under :where(), keeping weight; dark stages keep their light colours', async () => {
+  const { darkColour, darkRules } = await import('../tools/dark-theme.mjs');
+  const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  assert.ok(lum(darkColour('#ffffff')) < 0.02, 'white paper turns dark');
+  assert.ok(lum(darkColour('#17324d')) > 0.5, 'dark ink turns light');
+  assert.ok(ratio(darkColour('#17324d'), darkColour('#ffffff')) >= 4.5, 'ink on paper keeps AA contrast');
+  assert.match(darkColour('rgba(255, 255, 255, 0.5)'), /^rgba\(\d+, \d+, \d+, 0\.5\)$/);
+  const out = darkRules(':root { --deep: #103f43; --ink: #17324d }\n.metrics button { color: #17324d; padding: 1rem }\n.me-portrait { color: #f3fffb; background: #091b2b }\n.rail-portrait button[aria-pressed=true] { background: var(--deep) }\n@media print { a { color: black } }');
+  assert.match(out, /^:root\[data-theme="dark"\] \{ --deep: #[0-9a-f]{6}; --ink: #[0-9a-f]{6}; color-scheme: dark \}$/m);
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) \.metrics button \{ color: #[0-9a-f]{6} \}$/m, 'no padding, no added weight');
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) \.me-portrait \{ color: #f3fffb; background: #091b2b \}$/m, 'the stage keeps its colours');
+  assert.match(out, /\.rail-portrait button\[aria-pressed=true\] \{ background: #103f43 \}/, 'with the light value of its variables');
+  assert.doesNotMatch(out, /print|black/);
+});
+
+test('the Light/Dark switch: stored under one named key, named on the privacy page', async () => {
+  const theme = readFileSync('site/js/health-theme.js', 'utf8');
+  assert.match(theme, /'sovereign-health\.appearance'/);
+  assert.doesNotMatch(theme.replace(/^\s*\/\/.*$/gm, ''), /fetch|XMLHttpRequest|sendBeacon|cookie/);
+  const nav = await import('../site/js/health-nav.mjs');
+  assert.equal(nav.APPEARANCE_KEY, 'sovereign-health.appearance');
+  assert.equal(typeof nav.mountThemeSwitch, 'function');
+  assert.match(readFileSync('site/privacy/index.html', 'utf8'), /<code>sovereign-health\.appearance<\/code>/);
+});
