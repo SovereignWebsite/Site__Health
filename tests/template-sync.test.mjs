@@ -569,3 +569,10 @@ test('the Light/Dark switch: stored under one named key, named on the privacy pa
   assert.equal(typeof nav.mountThemeSwitch, 'function');
   assert.match(readFileSync('site/privacy/index.html', 'utf8'), /<code>sovereign-health\.appearance<\/code>/);
 });
+
+test('shell pages: links made absolute cleanly (no "/./"), and no hub script', () => {
+  const s = readFileSync('site/check-up/index.html', 'utf8');
+  assert.doesNotMatch(s, /(href|src)="\/\.\//);
+  assert.doesNotMatch(s, /hub\.mjs/);
+  assert.match(s, /<a class="brand" href="\/">/);
+});

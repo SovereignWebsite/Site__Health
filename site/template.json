@@ -1073,12 +1073,12 @@
   },
   "js/hub.mjs": {
    "template": null,
-   "written": "53169fabd983aac7d72a7a82579033b2fbea0e54482391a90863e79852a4df0d",
+   "written": "2b8b4d53c35ecb8fe01aa3bebe888ff1a7b2926544456189108a63b7119b92e6",
    "how": "overlay"
   },
   "check-up/index.html": {
    "template": null,
-   "written": "8511ee33a7a7412cfece1485cb6338b99b91cbd81ec52d09bc7d1f968d492a04",
+   "written": "c7d0527ae2fc0ac344f37d32137a75df2186b8525b9eb2d21e87a4489646fe77",
    "how": "overlay",
    "shell": "index.html"
   },
