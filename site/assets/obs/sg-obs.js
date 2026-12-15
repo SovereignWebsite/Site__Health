@@ -1,18 +1,22 @@
-/* sg-obs v1.2.0: as v1.1.0, plus an optional country, estimated in the browser from its own time zone.
+/* sg-obs v1.3.0: as v1.2.0, plus an optional anonymous visitor id, so returning visitors can be counted.
  *
- * From SovereignWebsite/Site__Template__Observability (cl-1.observability@dinis). v1.2.0 changes nothing v1.1.0
- * sends unless the site's config says "country": true. Then every note also carries `country`: a two-letter ISO
- * code looked up from the browser's time zone (Intl.DateTimeFormat().resolvedOptions().timeZone) in the table
- * below, which is built from the IANA time zone database (zone.tab, tzdata 2026e) by tools/tz_table.py. Only the
- * code leaves the browser: never the zone, the language or anything else, and no other host is asked. A zone that
- * is not in the table (UTC, for example) sends no country. It is an estimate from the device's clock settings,
- * not a location. Asked for by Dinis Cruz on 15 December 2026 ("Capture that country from the browser").
+ * From SovereignWebsite/Site__Template__Observability (cl-1.observability@dinis). v1.3.0 changes nothing v1.2.0
+ * sends unless the site's config says "visitor": true. Then every note also carries `vid`: 16 hex characters drawn
+ * at random (crypto.getRandomValues) the first time this browser sends a note to this site, and kept in
+ * localStorage under `visitor_key` (default "sg.obs.vid"). It is not derived from anything about the device or the
+ * person, it is never a cookie, and it is not shared with any other site (localStorage is per site). It survives a
+ * browser restart; another browser, a private window or clearing the site's data gives a new one. It is created only
+ * when a note is actually sent: never with Do Not Track or Global Privacy Control on, never while paused, never on
+ * a copy of the site that does not count. Pause removes it. The transparency panel shows it in every note.
+ * Asked for by Dinis Cruz on 15 December 2026 ("we should have a unique identifier ... We should not know who they
+ * are ... put that into their local storage ... They should survive restart ... of the browser").
  *
- * Everything else is v1.1.0: read its header for what a note holds, the transparency panel and SGObs.event.
+ * Everything else is v1.2.0 (country from the time zone, optional) and v1.1.0 (what a note holds, the panel,
+ * SGObs.event): read their headers.
  */
 (function () {
   'use strict'
-  var api = { sent: function () { return [] }, event: function () { return false }, version: '1.2.0' }
+  var api = { sent: function () { return [] }, event: function () { return false }, version: '1.3.0' }
   window.SGObs = api
   try {
     var el = document.getElementById('sg-obs-config')
@@ -41,9 +45,19 @@
     var country = ''
     if (c.country === true) { try { var zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; TZ.split('|').some(function (g) { var p = g.split(':'); if ((',' + p[1] + ',').indexOf(',' + zone + ',') >= 0) { country = p[0]; return true } }) } catch (e) { } }
     if (!/^[A-Z]{2}$/.test(country)) country = ''
+    var VID = c.visitor_key || 'sg.obs.vid'
+    var visitor = function () {                              // read or make the id, only when a note is really sent
+      if (c.visitor !== true || whyNot()) return ''
+      try {
+        var v = localStorage.getItem(VID)
+        if (!/^[0-9a-f]{16}$/.test(v || '')) { v = hex(8); localStorage.setItem(VID, v) }
+        return v
+      } catch (e) { return '' }
+    }
     var common = function (type) {
       var e = { v: 1, type: type, site: c.site, path: path, pv: pv, ref: ref, screen: w < 600 ? 'phone' : w < 1000 ? 'tablet' : 'desktop' }
       if (country) e.country = country
+      var vid = visitor(); if (vid) e.vid = vid
       if (c.version) e.ver = String(c.version).slice(0, 20)
       if (via) e.via = via
       if (agent) e.agent = agent
@@ -186,7 +200,7 @@
         t.textContent = paused() ? 'Page counting is paused on this device: nothing is sent. ' : 'Page counting is on: opening and leaving a page each send one sealed, anonymous note. '
         var b = document.createElement('button'); b.type = 'button'; b.className = 'sg-obs-btn'
         b.textContent = paused() ? 'Resume' : 'Pause'
-        b.onclick = function () { try { if (paused()) localStorage.removeItem(OFF); else localStorage.setItem(OFF, '1') } catch (e) { } drawSwitch(); redraw() }
+        b.onclick = function () { try { if (paused()) localStorage.removeItem(OFF); else { localStorage.setItem(OFF, '1'); localStorage.removeItem(VID) } } catch (e) { } drawSwitch(); redraw() }
         s.appendChild(t); s.appendChild(b)
       })
       Array.prototype.forEach.call(document.querySelectorAll('[data-sg-obs-panel]'), function (s) {
