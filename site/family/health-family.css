@@ -1,9 +1,20 @@
+/* DM Sans, self-hosted (SIL Open Font License 1.1: fonts/OFL.txt; from googlefonts/dm-fonts via Site__Health__Skeleton
+   PR #7, 15326fc). A site that copies this folder needs font-src 'self' in its CSP. cl-1.health.conductor, 15 Dec 2026
+   ~22:59Z, under Dinis's "keep conducting". */
+@font-face { font-family:"DM Sans"; src:url(/family/fonts/DMSans_400Regular.woff) format("woff"); font-weight:400; font-display:swap }
+@font-face { font-family:"DM Sans"; src:url(/family/fonts/DMSans_700Bold.woff) format("woff"); font-weight:700; font-display:swap }
+/* The family's theme tokens (Field Guide light; Motion Lab dark from Site__Health__Skeleton PR #7), for the sites'
+   own pages to use. The dark set applies with data-theme="dark" on the root element. */
+:root { --fam-font:"DM Sans", system-ui, sans-serif; --fam-paper:#faf7ed; --fam-ink:#193e32; --fam-copy:#385448;
+  --fam-accent:#194b38; --fam-rule:#bec6b6; --fam-mark:#a04721 }
+:root[data-theme=dark] { --fam-paper:#02091b; --fam-ink:#f0f9fe; --fam-copy:#b3c7d8; --fam-accent:#bdfa80;
+  --fam-rule:#284053; --fam-mark:#bdfa80 }
 /* The health family bar (health-family.mjs, family.json). One row at every width (review: a second row would bring the
    overlap back); when the links do not fit it scrolls sideways, so its height is 2.6rem on every site and nothing
    laid out below it (a site's own header, a pop-up) is overlapped. Kept by cl-1.health.site@dinis; every health site copies this folder byte for byte. */
 .health-sites { display:flex; flex-wrap:nowrap; gap:1.25rem; align-items:center; height:2.6rem; box-sizing:border-box;
   padding:0 1rem; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; background:#103e42;
-  font:600 .9rem/1.4 system-ui, sans-serif; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.55) transparent }
+  font:600 .9rem/1.4 var(--fam-font); scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.55) transparent }
 /* Centred while the links fit, and never cut on the left when they do not (auto margins, not justify-content). */
 .health-sites > :first-child { margin-left:auto }
 .health-sites > :last-child { margin-right:auto }

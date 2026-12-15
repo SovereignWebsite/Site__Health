@@ -142,6 +142,8 @@ function transform(html, path) {
   // both deferred, and the one host its notes go to added to the page's connect-src.
   s = s.replace(/<\/head>/, `${OBS}\n</head>`);
   s = s.replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*connect-src 'self')/, `$1 ${OBS_HOST}`);
+  // DM Sans from /family/fonts/ (the family files): font-src 'self' (cl-1.health.conductor, 15 Dec 2026 ~22:59Z).
+  s = s.replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*?)(; base-uri)/, "$1; font-src 'self'$2");
   const mast = /<header class="mast">/.test(s);
   const foot = s.lastIndexOf('</footer>');
   if (mast) {
