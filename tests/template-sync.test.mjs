@@ -288,6 +288,7 @@ test('every page loads the counting config, then sg-obs, deferred; has the panel
     {
       const connect = (csp.match(/connect-src ([^;]*)/) || [])[1] || '';
       assert.ok(connect.split(' ').includes('https://dev.send.sgraph.ai'), `${p}: connect-src allows the counting host`);
+      assert.match(csp, /font-src 'self'(;|$)/, `${p}: font-src 'self' for DM Sans (the family files)`);
     }
   }
 });
@@ -447,4 +448,78 @@ test('the family bar keeps one row at every width and scrolls sideways, so it ne
   assert.doesNotMatch(css, /flex-wrap:wrap/);
   assert.match(css, /\.health-sites a \{[^}]*white-space:nowrap/);
   assert.match(css, /body:has\(\.health-sites\) \.family-credit \{ --family-top:4\.4rem \}/, 'the Sovereign Website menu clears the version strip and the bar');
+});
+
+// The hub (Dinis, 15 Dec 2026 ~22:52Z, relayed by cl-1.health.conductor): health.sovereignweb.site opens with "How are
+// you feeling today?" and Digital Me; a touch on a body area says where to go, from family.json's regions.
+test('family.json regions are body-map areas of the pinned API, each in one site only', () => {
+  const map = JSON.parse(readFileSync(`site${manifest.api.path}data/body-map.json`, 'utf8'));
+  const ids = new Set(map.areas.map((a) => a.id));
+  const seen = new Map();
+  for (const s of familyData().sites) for (const r of s.regions || []) {
+    assert.ok(ids.has(r), `${s.id}: ${r} is not a body-map area`);
+    assert.ok(!seen.has(r), `${r} is in ${seen.get(r)} and ${s.id}`);
+    seen.set(r, s.id);
+  }
+  assert.ok(seen.size >= 9);
+});
+
+test('the home page is the hub: Digital Me, the routes from family.json, Check in; the old home is /check-up/', () => {
+  const s = readFileSync('site/index.html', 'utf8');
+  assert.match(s, /<h1 id="hub-title">How are you feeling today\?<\/h1>/);
+  assert.match(s, /<script type="module" src="\/js\/hub\.mjs"><\/script>/);
+  assert.match(s, /<a class="google-login start" href="\/google\/">Check in<\/a>/);
+  const routes = [...s.matchAll(/<li data-regions="([^"]+)"( data-not-live)?>(?:<a href="([^"]+)">|<strong>)([^<]+)/g)].map((m) => ({ regions: m[1], live: !m[2], url: m[3], name: m[4] }));
+  const fam = familyData().sites.filter((f) => f.part);
+  for (const f of fam) {
+    const r = routes.find((x) => x.name === f.name);
+    assert.ok(r, f.name);
+    assert.equal(r.live, f.live, f.name);
+    if (f.live) assert.equal(r.url, f.url);
+    if (f.regions) assert.equal(r.regions, f.regions.join(' '));
+  }
+  assert.deepEqual(routes.at(-1), { regions: '*', live: true, url: '/google/', name: 'Check in' });
+  const pages = readdirSync('site', { recursive: true }).filter((p) => String(p).endsWith('.html'));
+  assert.deepEqual(pages.filter((p) => readFileSync(`site/${p}`, 'utf8').includes('/js/hub.mjs')), ['index.html'], 'the hub module loads on the home page only');
+  const c = readFileSync('site/check-up/index.html', 'utf8');
+  assert.match(c, /<h1>Record how you are, and see it change over time\.<\/h1>/);
+  assert.match(c, /<link rel="canonical" href="https:\/\/health\.sovereignweb\.site\/check-up\/">/);
+  assert.equal(manifest.files['check-up/index.html'].shell, 'index.html');
+});
+
+test('hub.mjs sends a body area to its site, anything else to a check-up', async () => {
+  const { routeFor, linkedAreas } = await import(new URL('../site/js/hub.mjs', import.meta.url));
+  const li = (regions, name) => ({ name, getAttribute: (k) => (k === 'data-regions' ? regions : null) });
+  const items = [li('neck upper_back lower_back', 'Skeleton'), li('left_ankle_foot right_ankle_foot', 'Ankle'), li('*', 'Check in')];
+  assert.equal(routeFor(items, 'left_ankle_foot').name, 'Ankle');
+  assert.equal(routeFor(items, 'lower_back').name, 'Skeleton');
+  assert.equal(routeFor(items, 'right_knee').name, 'Check in');
+  assert.equal(routeFor(items, null), null);
+  assert.equal(routeFor([...items, li('*whole', 'Simulation')], 'whole').name, 'Simulation', 'Whole body goes to Simulation');
+  assert.deepEqual(linkedAreas(items[1], 'left_ankle_foot'), ['right_ankle_foot']);
+  const src = readFileSync('site/js/hub.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(src, /innerHTML|fetch\(|localStorage|https?:\/\//, 'no innerHTML, no requests, nothing stored');
+});
+
+test('DM Sans ships with its OFL licence in the family files, and the bar uses it', () => {
+  for (const f of ['DMSans_400Regular.woff', 'DMSans_700Bold.woff', 'OFL.txt']) assert.equal(manifest.files[`family/fonts/${f}`]?.how, 'overlay', f);
+  assert.match(readFileSync('site/family/fonts/OFL.txt', 'utf8'), /SIL Open Font License, Version 1\.1/);
+  const css = readFileSync('site/family/health-family.css', 'utf8');
+  assert.match(css, /@font-face \{ font-family:"DM Sans"; src:url\(\/family\/fonts\/DMSans_400Regular\.woff\)/);
+  assert.match(css, /\.health-sites \{[^}]*font:600 \.9rem\/1\.4 var\(--fam-font\)/);
+});
+
+test('the hub has region buttons and figure controls for areas the twin knows, and no signed-in redirect', async () => {
+  const s = readFileSync('site/index.html', 'utf8');
+  const { project } = await import(new URL('../site/js/twin-mesh.mjs', import.meta.url));
+  const known = new Set(project(0).map((x) => x.id).concat(project(180).map((x) => x.id)));
+  const areas = [...s.matchAll(/<button type="button" data-area="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(areas, ['whole', 'upper_back', 'left_elbow', 'left_knee', 'left_ankle_foot']);
+  for (const a of areas.filter((x) => x !== 'whole')) assert.ok(known.has(a), `${a} is drawn on the twin`);
+  for (const a of ['rotate', 'reset']) assert.match(s, new RegExp(`data-action="${a}"`));
+  assert.match(s, /<select data-control="shape">/);
+  assert.match(s, /<select data-control="size">/);
+  const nav = readFileSync('site/js/health-nav.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(nav, /location\.replace|\/digital-me\/'\);/, 'no redirect from the hub');
+  assert.match(nav, /'Your Digital Me'/);
 });

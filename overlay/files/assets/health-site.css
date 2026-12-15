@@ -18,3 +18,20 @@
 /* Home page: the health family list. */
 .health-family-list { margin:1rem 0 0; padding-left:1.2rem }
 .health-family-list li { margin:.35rem 0 }
+/* The hub (home page): Digital Me on a dark stage, as on /digital-me/, with its caption; the routes list below. */
+.hub-figure { margin:0; justify-self:center; width:min(100%,22rem); padding:1rem 1rem .75rem; border-radius:1.25rem; background:#0b1e33; color:#d6e7ef; text-align:center }
+.hub-figure canvas { display:block; width:100%; max-width:300px; height:auto; aspect-ratio:300/470; margin:0 auto; touch-action:pan-y; cursor:grab }
+.hub-figure canvas:focus-visible { outline:2px solid #60ffe2; outline-offset:4px; border-radius:.5rem }
+.hub-figure .hub-pick { min-height:2.8em; margin-top:.5rem; font-size:.95rem; line-height:1.4 }
+.hub-figure .hub-pick a { color:#9fffe9; font-weight:650 }
+.hub-routes { margin:1rem 0 0; padding-left:1.2rem }
+.hub-routes li { margin:.35rem 0 }
+@media (max-width:860px) { .hub.hero { grid-template-columns:1fr } }
+.hub-areas, .hub-controls { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:center; margin:.25rem 0 .75rem }
+.hub-areas button, .hub-controls button, .hub-controls select { font:600 .85rem/1.2 var(--fam-font); color:#d6e7ef; background:#102a45; border:1px solid #2c4c6b; border-radius:.5rem; padding:.45rem .7rem; cursor:pointer }
+.hub-areas button:hover, .hub-controls button:hover { border-color:#60ffe2 }
+.hub-areas button:focus-visible, .hub-controls button:focus-visible, .hub-controls select:focus-visible { outline:2px solid #60ffe2; outline-offset:2px }
+.hub-controls { margin:.75rem 0 .25rem }
+.hub-controls label { display:flex; align-items:center; gap:.3rem; font-size:.8rem; white-space:nowrap; flex:none }
+.hub-controls select { padding:.4rem .45rem }
+.hub-note { margin:.5rem 0 0; font-size:.75rem; color:#9fb6c4 }
