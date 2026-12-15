@@ -234,6 +234,10 @@ for (const [p, page] of Object.entries(pages)) {
     .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, `$1${esc(page.title)}"`)
     .replace(/(<meta (?:name="description"|property="og:description"|name="twitter:description") content=")[^"]*"/g, `$1${esc(page.description)}"`);
   if (s === before || (main && !s.includes(main.split('<!-- health-family-list -->')[0]))) throw Error(`${p}: overlay page did not apply`);
+  if (p === 'index.html') s = s.replace('</head>', `<link rel="stylesheet" href="/assets/surface.css">
+<script type="module" src="/assets/mode.mjs"></script>
+<script type="module" src="/js/hub.mjs"></script>
+</head>`);
   refuseGone(s, p);
   writeFileSync(join(site, p), s);
   files[p] = { ...files[p], written: sha(Buffer.from(s)), how: 'overlay' };

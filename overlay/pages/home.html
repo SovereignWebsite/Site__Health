@@ -1,23 +1,46 @@
 <main id="main">
-  <div class="hero split">
-    <div class="intro">
-      <p class="eyebrow">Your health, in your hands</p>
-      <h1>Record how you are, and see it change over time.</h1>
-      <p class="lede">A short check-up on sleep, activity, energy and how you feel. Compare check-ups side by side. Everything stays with you: in this tab, or in your own Google Drive.</p>
-    </div>
-    <div class="intro hero-next">
+  <section class="study" aria-labelledby="hub-title">
+    <div class="words">
+      <p class="eyebrow">Digital Me</p>
+      <h1 id="hub-title">How are you <em>feeling today?</em></h1>
+      <p class="lede">Touch a part of the body to go to the site for it, or check in and keep a record of how you are, in your own Google Drive.</p>
       <div class="actions">
-        <a class="google-login" href="google/">Sign in with Google</a>
-        <a href="visit/">Try it without an account</a>
+        <a class="google-login start" href="/google/">Start a check-up</a>
+        <a href="/visit/">Try it without an account</a>
       </div>
-      <p class="fine">Signing in saves your check-ups to your own Google Drive, encrypted in your browser first. Without an account, a practice run in this tab sends none of your answers anywhere, and reloading clears it. <a href="visit/?example=1">See an example</a>.</p>
+      <p class="fine">The figure shows no one's data. Signed in, <a href="/digital-me/">your Digital Me</a> shows your own check-ups. <a href="/how-it-works/">About the check-up</a>.</p>
+      <div class="switcher" role="group" aria-label="Appearance" hidden><button type="button" data-appearance-choice="light">Light</button><button type="button" data-appearance-choice="dark">Dark</button></div>
     </div>
-    <section class="trends" id="example-results" aria-label="Example results">
-      <div class="chart-title"><strong>Example results</strong><span>8 checks</span></div>
-      <p class="fine">Sleep, activity and energy across eight fictional check-ups. <a href="visit/?example=1">Open the example</a>.</p>
-    </section>
-  </div>
-
+    <figure class="hub-figure" data-hub hidden>
+      <div class="tools" role="group" aria-label="Go to a part of the body">
+        <button type="button" data-area="whole">Whole body</button><button type="button" data-area="upper_back">Back</button><button type="button" data-area="left_shoulder">Shoulder</button><button type="button" data-area="left_elbow">Elbow</button><button type="button" data-area="left_knee">Knee</button><button type="button" data-area="left_ankle_foot">Ankle</button>
+      </div>
+      <div class="orbit"><canvas class="person" width="600" height="940" tabindex="0" role="img" aria-label="Digital Me. Drag, or use the left and right arrow keys, to turn. Select a body area to see where to go." aria-describedby="hub-pick"></canvas></div>
+      <p id="hub-pick" class="hub-pick" aria-live="polite">Select a body area.</p>
+      <div class="tools" role="group" aria-label="Figure">
+        <button type="button" data-action="rotate">Rotate</button>
+        <label>Shape <select data-control="shape"><option value="neutral">Neutral</option><option value="female">Female</option><option value="male">Male</option></select></label>
+        <label>Size <select data-control="size"><option value="smaller">Smaller</option><option value="regular" selected>Regular</option><option value="larger">Larger</option></select></label>
+        <button type="button" data-action="reset">Reset</button>
+      </div>
+      <p class="fine">Illustrative figure · No personal data</p>
+    </figure>
+  </section>
+<section class="band motion">
+  <p class="eyebrow">Movement studies</p>
+  <h2>Follow a step through the body</h2>
+  <p>Watch Digital Me reveal the skeleton and follow the left ankle as it moves. The movement is illustrative.</p>
+  <a class="more" href="https://skeleton.health.sovereignweb.site/experiments/cast/">Watch the walking study →</a>
+  <ul class="hub-routes">
+  <li data-regions="neck upper_back lower_back"><a href="https://skeleton.health.sovereignweb.site/experiments/atlas/">Skeleton</a>: the back and neck</li>
+  <li data-regions="*whole"><a href="https://sovereignwebsite.github.io/Site__Health__Simulation/">Simulation</a>: the whole body</li>
+  <li data-regions="left_shoulder right_shoulder"><a href="https://shoulder.health.sovereignweb.site/">Shoulder</a>: the shoulder</li>
+  <li data-regions="left_arm right_arm left_elbow right_elbow"><a href="https://elbow.health.sovereignweb.site/">Elbow</a>: the elbow and arm</li>
+  <li data-regions="left_ankle_foot right_ankle_foot"><a href="https://ankle.health.sovereignweb.site/">Ankle</a>: the ankle and foot</li>
+  <li data-regions="*"><a href="/google/">Check in</a>: anywhere else, marked on your own body map in a check-up</li>
+</ul>
+  <p>For a general check-up, use the <a href="/visit/">sample visit</a> or <a href="/google/">sign in with Google</a>. Your existing history stays in your Drive.</p>
+</section>
   <section class="benefits" aria-labelledby="steps-title">
     <h2 class="sr" id="steps-title">How a check-up works</h2>
     <div class="benefit"><span>01</span><div class="copy"><h3>Check in</h3><p>Answer 18 short questions across five areas of daily life.</p></div></div>
@@ -74,4 +97,5 @@
       <a class="google-login start" href="google/">Start a check-up</a>
     </div>
   </section>
+  <p class="band"><a href="https://sovereignwebsite.github.io/Site__Health__Platform/">Build your own</a></p>
 </main>

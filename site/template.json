@@ -563,7 +563,7 @@
   },
   "index.html": {
    "template": "1862a0f2461955dd620aaf314aaf7b09fd2753d83c89c43f960304ff98a3ead4",
-   "written": "21cd4a0ed6a1ba6f3b08ad6244713085fa44a2996587e7917f787e41e72eff40",
+   "written": "e0457845e5b4a1b31ed00abe1f89cceee95e7ea9fc5ac6d6b49634ee3be44fab",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -1016,6 +1016,11 @@
    "written": "e042e4a865345e6f5ea833660a3c6746af97c4b1707baa449fcafefad174bb35",
    "how": "overlay"
   },
+  "assets/mode.mjs": {
+   "template": null,
+   "written": "8d184ef6e0463ca52dd112808a1bff5a4eaaec9dab4992ce2beca5a243448bc7",
+   "how": "overlay"
+  },
   "assets/obs/config.js": {
    "template": null,
    "written": "ae3199e4a9e961a4d167573428ef80b9eb155b450140844c9636588aa3f813c3",
@@ -1024,6 +1029,11 @@
   "assets/obs/sg-obs.js": {
    "template": null,
    "written": "b7c3053ef8cba81304963edb4962d4bb5622f9c5030fc76d4f7148c0c13b295b",
+   "how": "overlay"
+  },
+  "assets/surface.css": {
+   "template": null,
+   "written": "1e0d7cab5fb8b8741964b47b7647f0af1534e49b8a9b9d9ff2857aed7fd490e1",
    "how": "overlay"
   },
   "family/family.json": {
@@ -1049,6 +1059,11 @@
   "js/health-nav.mjs": {
    "template": null,
    "written": "e7b6bfb578954b7b27ab99b46bbb1ce5384ea2d41ec26b2556963a7549bf3f3e",
+   "how": "overlay"
+  },
+  "js/hub.mjs": {
+   "template": null,
+   "written": "2b8b4d53c35ecb8fe01aa3bebe888ff1a7b2926544456189108a63b7119b92e6",
    "how": "overlay"
   }
  },
