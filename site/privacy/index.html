@@ -94,7 +94,7 @@
 <ul>
 <li>this site's name and the page's address, without anything after a <code>?</code> or <code>#</code> (so the example is counted as <code>/visit/</code>, marked with one event named <code>visit.example</code>);</li>
 <li>a random number for this page load, kept in memory only and new on every page;</li>
-<li>a random visitor code (16 letters and digits), made the first time this browser sends a note and kept in this browser's local storage as <code>sg.obs.vid</code>, so we can tell a returning visitor from a new one without knowing who you are: it is not a cookie, it is not made from anything about you or your device, it survives closing the browser, and another browser, a private window or clearing this site's data gives a new one;</li>
+<li>a random visitor code (16 characters, 0 to 9 and a to f), made the first time this browser sends a note and kept in this browser's local storage as <code>sg.obs.vid</code>, so we can tell a returning visitor from a new one without knowing who you are (it links this browser's visits to one another, so the notes are not anonymous, only free of who you are): it is not a cookie, it is not made from anything about you or your device, it survives closing the browser, and another browser, a private window or clearing this site's data gives a new one;</li>
 <li>the name of the site that linked here, if any (not the page), or that you came from this site;</li>
 <li>whether the screen is a phone's, a tablet's or a computer's;</li>
 <li>a country, as two letters, estimated from your device's time zone (not your location; none if the time zone is not a country's);</li>
