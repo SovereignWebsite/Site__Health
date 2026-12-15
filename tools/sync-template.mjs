@@ -107,8 +107,10 @@ const escHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 const topBar = '<nav class="health-sites" aria-label="Health family" data-health-family>' +
   familyLinks(family, new URL(DOMAIN_TO).host).map((l) => `<a href="${escHtml(l.url)}"${l.current ? ' aria-current="page"' : ''}>${escHtml(l.name)}</a>`).join('') + '</nav>';
 // The home page's "Health family" list: every site, live ones linked.
+// Only addresses familyLinks() accepts (live, https, host root) are linked, as in the bar (Semgrep nit on 65b0b65).
+const linkable = new Set(familyLinks(family, new URL(DOMAIN_TO).host).map((l) => l.url));
 const familyList = '<ul class="health-family-list">\n' + family.sites.map((f) =>
-  `  <li>${f.live ? `<a href="${escHtml(f.url)}">${escHtml(f.name)}</a>` : `<strong>${escHtml(f.name)}</strong> (not live yet)`}: ${escHtml(f.about)}</li>`).join('\n') + '\n</ul>';
+  `  <li>${linkable.has(f.url) ? `<a href="${escHtml(f.url)}">${escHtml(f.name)}</a>` : `<strong>${escHtml(f.name)}</strong> (not live yet)`}: ${escHtml(f.about)}</li>`).join('\n') + '\n</ul>';
 const credit = partial('footer-credit.html');
 const footAbout = partial('foot-about.html');
 const notice = partial('notice-line.html');
