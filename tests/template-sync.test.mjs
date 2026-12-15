@@ -388,9 +388,9 @@ test('the privacy page says what counting visits sends, where, and how to see or
 // the other health sites, which copy site/family/ byte for byte.
 const familyMod = () => import(new URL('../site/family/health-family.mjs', import.meta.url));
 const familyData = () => JSON.parse(readFileSync('site/family/family.json', 'utf8'));
-const FAMILY_ORDER = ['health', 'metrics', 'supplements', 'skeleton', 'simulation', 'elbow', 'ankle']; // My Knee Score left the family (Dinis, 15 Dec ~21:06Z)
+const FAMILY_ORDER = ['health', 'metrics', 'supplements', 'skeleton', 'simulation', 'shoulder', 'elbow', 'ankle']; // My Knee Score left the family (Dinis, 15 Dec ~21:06Z)
 
-test('family.json lists the seven health sites, in order, each with a name, an https address and a line on what it is', () => {
+test('family.json lists the eight health sites, in order, each with a name, an https address and a line on what it is', () => {
   const f = familyData();
   assert.deepEqual(f.sites.map((s) => s.id), FAMILY_ORDER);
   for (const s of f.sites) {
@@ -514,7 +514,7 @@ test('the hub has region buttons and figure controls for areas the twin knows, a
   const { project } = await import(new URL('../site/js/twin-mesh.mjs', import.meta.url));
   const known = new Set(project(0).map((x) => x.id).concat(project(180).map((x) => x.id)));
   const areas = [...s.matchAll(/<button type="button" data-area="([^"]+)">/g)].map((m) => m[1]);
-  assert.deepEqual(areas, ['whole', 'upper_back', 'left_elbow', 'left_knee', 'left_ankle_foot']);
+  assert.deepEqual(areas, ['whole', 'upper_back', 'left_shoulder', 'left_elbow', 'left_knee', 'left_ankle_foot']);
   for (const a of areas.filter((x) => x !== 'whole')) assert.ok(known.has(a), `${a} is drawn on the twin`);
   for (const a of ['rotate', 'reset']) assert.match(s, new RegExp(`data-action="${a}"`));
   assert.match(s, /<select data-control="shape">/);
