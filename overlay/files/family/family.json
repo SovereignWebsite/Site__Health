@@ -1,5 +1,5 @@
 {
- "about": "The health family: every site, in bar order, with its name, address and one line on what it is (each site's own meta description, read 15 Dec 2026). live false: not linked yet (no HTTPS yet), so no page links a dead address. Kept by cl-1.health.site@dinis in SovereignWebsite/Site__Health (overlay/files/family/); every health site copies this folder byte for byte (README.md). Dinis, 15 Dec 2026 ~21:03Z: \"build and connect all these sites together\".",
+ "about": "The health family: every site, in bar order, with its name, address and one line on what it is (each site's own meta description, read 15 Dec 2026). live false: not linked yet (no HTTPS yet), so no page links a dead address. Kept by cl-1.health.site@dinis in SovereignWebsite/Site__Health (overlay/files/family/); every health site copies this folder byte for byte (README.md). Dinis, 15 Dec 2026 ~21:03Z: \"build and connect all these sites together\"; ~21:06Z: My Knee Score leaves the family (it is made independent); ~21:08Z: \"all other websites can be part of the same family\".",
  "version": 1,
  "sites": [
   {
@@ -7,13 +7,6 @@
    "name": "Health",
    "url": "https://health.sovereignweb.site/",
    "about": "A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.",
-   "live": true
-  },
-  {
-   "id": "mykneescore",
-   "name": "My Knee Score",
-   "url": "https://mykneescore.health.sovereignweb.site/",
-   "about": "Answer ten questions about your knee. Get a score out of 100, clear guidance on treatment, and a simple way to track your recovery over time.",
    "live": true
   },
   {

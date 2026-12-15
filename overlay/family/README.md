@@ -4,7 +4,7 @@ Dinis, 15 Dec 2026 ~21:03Z (relayed by cl-1.health.conductor): "build and connec
 
 ## Copy these three files byte for byte (served at /family/ on your site)
 
-- [../files/family/family.json](../files/family/family.json): the eight health sites in bar order, each with id, name, address, one line on what it is (the site's own meta description) and `live`. A site whose `live` is false (no HTTPS yet) is listed but never linked, so no page links a dead address.
+- [../files/family/family.json](../files/family/family.json): the seven health sites in bar order (My Knee Score left the family: Dinis, 15 Dec 2026 ~21:06Z), each with id, name, address, one line on what it is (the site's own meta description) and `live`. A site whose `live` is false (no HTTPS yet) is listed but never linked, so no page links a dead address.
 - [../files/family/health-family.mjs](../files/family/health-family.mjs): draws the bar from /family/family.json (same host, so no cross-origin load and no CSP change beyond `connect-src 'self'`), marks the site the page is on with `aria-current="page"`, builds links node by node (no innerHTML).
 - [../files/family/health-family.css](../files/family/health-family.css): the bar's look. One row; at 899px and below it scrolls sideways instead of wrapping, so its height is the same everywhere and it never grows over a header or the Sovereign Website pop-up below it.
 
@@ -22,4 +22,4 @@ On every page, at the top of the body (after the skip link):
 
 - tools/sync-template.mjs draws the bar into every page it writes and the home page's "Health family" list (`<!-- health-family-list -->` in pages/home.html) from family.json; the seed pages (start, agents, admin, policy) carry the same bar by hand, checked by a test.
 - Footer: [../partials/footer-credit.html](../partials/footer-credit.html), inside the page's one footer: Technology by RiskMandate (https://riskmandate.ai/), sponsor OmKneeHealth, information not medical advice, the site's Privacy page, Contact us (mailto:agent@riskmandate.ai; Dinis, 14 Dec 2026), based on the health check template, and the visit-counting panel.
-- Seed pages: the Sovereign Website pop-up sits below the bar (`--family-top` 4.4rem in assets/health-site.css); they follow dark mode, so the credit uses #a8a69e text and #7fc3a0 links there.
+- The Sovereign Website menu (`.family-credit`) sits below the build's version strip and the bar: `--family-top` 4.4rem, set in health-family.css, so every site that copies it is fixed at phone width. Seed pages; they follow dark mode, so the credit uses #a8a69e text and #7fc3a0 links there.

@@ -23,13 +23,16 @@ export function drawFamilyBar(doc, family, host) {
   const links = familyLinks(family, host);
   for (const nav of doc.querySelectorAll('nav[data-health-family]')) {
     if (nav.children.length) continue;
+    let mine = null;
     for (const l of links) {
       const a = doc.createElement('a');
       a.setAttribute('href', l.url);
-      if (l.current) a.setAttribute('aria-current', 'page');
+      if (l.current) { a.setAttribute('aria-current', 'page'); mine = a; }
       a.textContent = l.name;
       nav.append(a);
     }
+    // On a phone the bar scrolls sideways: bring this site's own link into view.
+    if (mine && typeof mine.offsetLeft === 'number' && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, mine.offsetLeft - 16);
   }
   return links.length;
 }

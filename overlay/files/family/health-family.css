@@ -1,7 +1,7 @@
 /* The health family bar (health-family.mjs, family.json). One row; on a phone it scrolls sideways instead of wrapping,
    so its height stays the same on every site and nothing laid out below it (a site's own header, a pop-up) is
    overlapped. Kept by cl-1.health.site@dinis; every health site copies this folder byte for byte. */
-.health-sites { display:flex; flex-wrap:wrap; gap:.25rem 1.25rem; justify-content:center; align-items:center; min-height:2.3rem;
+.health-sites { display:flex; flex-wrap:wrap; gap:.25rem 1.25rem; justify-content:center; align-items:center; 
   box-sizing:border-box; padding:.45rem 1rem; background:#103e42; font:600 .9rem/1.4 system-ui, sans-serif }
 .health-sites a { color:#fff; text-decoration:none; padding:.2rem 0; white-space:nowrap }
 .health-sites a:hover, .health-sites a:focus-visible { text-decoration:underline; text-underline-offset:.3em }
@@ -10,4 +10,10 @@
   .health-sites { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none }
   .health-sites::-webkit-scrollbar { display:none }
 }
+/* The Sovereign Website menu (.family-credit, position:absolute at the page's top right, moved by --family-top) sits
+   below the build's version strip (.sws-top, about 1.7rem) and this bar (2.6rem): 4.4rem clears both on every width,
+   since the bar keeps one row on a phone. A site without the strip only gets a small gap. */
+.health-sites { height:2.6rem }
+@media (min-width:900px) { .health-sites { height:auto; min-height:2.6rem } }
+.health-sites ~ .family-credit, body:has(.health-sites) .family-credit { --family-top:4.4rem }
 @media print { .health-sites { display:none } }

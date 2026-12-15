@@ -370,9 +370,9 @@ test('the privacy page says what counting visits sends, where, and how to see or
 // the other health sites, which copy site/family/ byte for byte.
 const familyMod = () => import(new URL('../site/family/health-family.mjs', import.meta.url));
 const familyData = () => JSON.parse(readFileSync('site/family/family.json', 'utf8'));
-const FAMILY_ORDER = ['health', 'mykneescore', 'metrics', 'supplements', 'skeleton', 'simulation', 'elbow', 'ankle'];
+const FAMILY_ORDER = ['health', 'metrics', 'supplements', 'skeleton', 'simulation', 'elbow', 'ankle']; // My Knee Score left the family (Dinis, 15 Dec ~21:06Z)
 
-test('family.json lists the eight health sites, in order, each with a name, an https address and a line on what it is', () => {
+test('family.json lists the seven health sites, in order, each with a name, an https address and a line on what it is', () => {
   const f = familyData();
   assert.deepEqual(f.sites.map((s) => s.id), FAMILY_ORDER);
   for (const s of f.sites) {
@@ -383,7 +383,7 @@ test('family.json lists the eight health sites, in order, each with a name, an h
   for (const k of ['family.json', 'health-family.mjs', 'health-family.css']) assert.equal(manifest.files[`family/${k}`].how, 'overlay', k);
 });
 
-test('every page carries the family bar drawn from family.json, Health marked, and links no site that is not live', async () => {
+test('every page carries the family bar drawn from family.json, Health marked, and links no site that is not live, nor My Knee Score', async () => {
   const { familyLinks } = await familyMod();
   const links = familyLinks(familyData(), 'health.sovereignweb.site');
   assert.deepEqual(links.filter((l) => l.current).map((l) => l.name), ['Health']);
@@ -397,6 +397,7 @@ test('every page carries the family bar drawn from family.json, Health marked, a
     assert.deepEqual(got, links, p);
     assert.match(s, /<link rel="stylesheet" href="\/family\/health-family\.css">/, `${p}: the family bar's CSS`);
     for (const u of notLive) assert.ok(!s.includes(`href="${u}"`), `${p}: links ${u}, which is not live`);
+    assert.ok(!/mykneescore\.health/.test(s), `${p}: no link to My Knee Score (it left the family)`);
   }
 });
 
@@ -405,10 +406,10 @@ test('health-family.mjs draws the same links into an empty bar on another site, 
   const made = [];
   const nav = { children: [], append(a) { this.children.push(a); } };
   const doc = { querySelectorAll: () => [nav], createElement: () => { const a = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, textContent: '' }; made.push(a); return a; } };
-  assert.equal(drawFamilyBar(doc, familyData(), 'mykneescore.health.sovereignweb.site'), 7);
+  assert.equal(drawFamilyBar(doc, familyData(), 'skeleton.health.sovereignweb.site'), familyData().sites.filter((s) => s.live).length);
   assert.deepEqual(nav.children.map((a) => ({ name: a.textContent, url: a.attrs.href, current: a.attrs['aria-current'] === 'page' })),
-    familyLinks(familyData(), 'mykneescore.health.sovereignweb.site'));
-  assert.deepEqual(nav.children.filter((a) => a.attrs['aria-current']).map((a) => a.textContent), ['My Knee Score']);
+    familyLinks(familyData(), 'skeleton.health.sovereignweb.site'));
+  assert.deepEqual(nav.children.filter((a) => a.attrs['aria-current']).map((a) => a.textContent), ['Skeleton']);
   assert.doesNotMatch(readFileSync('site/family/health-family.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, ''), /innerHTML|https?:\/\//, 'no innerHTML, no cross-origin load');
 });
 
@@ -425,4 +426,6 @@ test('on a phone the family bar keeps one row and scrolls sideways, so it never 
   const css = readFileSync('site/family/health-family.css', 'utf8');
   assert.match(css, /@media \(max-width:899px\) \{\s*\.health-sites \{ flex-wrap:nowrap;[^}]*overflow-x:auto/);
   assert.match(css, /\.health-sites a \{[^}]*white-space:nowrap/);
+  assert.match(css, /\.health-sites \{ height:2\.6rem \}/, 'a fixed height, so the menu offset below holds');
+  assert.match(css, /body:has\(\.health-sites\) \.family-credit \{ --family-top:4\.4rem \}/, 'the Sovereign Website menu clears the version strip and the bar');
 });
