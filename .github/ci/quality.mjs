@@ -71,7 +71,7 @@ const abp = [];
     // Site__Health is the repository's name only: the template adds the SovereignWebsite/ prefix itself (sites.b, 21 Nov).
     if (p.repository !== undefined && !/^SovereignWebsite\/[A-Za-z0-9._-]+$/.test(p.repository)) abp.push(`policy/abp.json: repository must be SovereignWebsite/<name>, not ${p.repository}`);
     // The floor (security.b, review 026): a keeper may add rules, never remove the core ones or widen what the pipeline may do.
-    const CORE = ["push to main", "print, commit or read a private key or token", "name a private person without their consent", "invent a fact, a price or a customer", "add a server, cookies or tracking"];
+    const CORE = ["push to main", "print, commit or read a private key or token", "name a private person without their consent", "invent a fact, a price or a customer", "add a server or cookies, or tracking beyond the visit counting described at /privacy/#counting (a random visitor code, nothing identifying)"];
     for (const c of CORE) if (!(k?.never || []).includes(c)) abp.push(`policy/abp.json: roles.keeper.never must keep "${c}"`);
     const ALLOWED = ["build the site", "deploy it to GitHub Pages", "tag the released commit with its version"];
     for (const a of p.pipelines?.pages?.allowed || []) if (!ALLOWED.includes(a)) abp.push(`policy/abp.json: pipelines.pages.allowed may not add "${a}"`);
