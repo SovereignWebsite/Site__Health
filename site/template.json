@@ -173,7 +173,7 @@
  "files": {
   "admin/timeline/index.html": {
    "template": "42e096497e824e66f8241f17beb4806413a2219819589dd19ff124fb41c9a72d",
-   "written": "db0d6f2f0e30c794be6dd3c8448c1092650444ae2df1803f62f38ee01ade7143",
+   "written": "f2b8f5e15bff5968118c5c7db1558f0d4a256e7712bcc41f79b608f97fcc6c5d",
    "how": "transformed"
   },
   "api/v0/v0.9/agent-grants.mjs": {
@@ -513,7 +513,7 @@
   },
   "changes/index.html": {
    "template": "e52a28b0801c4ebdfe81a6cc903f8f0ee76c216b79dec386af7637ce2163c82c",
-   "written": "1a9e452faf7659736b2dfb407e003b2acd621e250bb657301c11ec01e52af33a",
+   "written": "fac18e147b6dcc47beb96795652f1013d7a9936230c508b0084a5ad2f2df189a",
    "how": "transformed"
   },
   "data/sample-measurements.csv": {
@@ -523,47 +523,47 @@
   },
   "digital-me/index.html": {
    "template": "3f0c91a1291d110e254d08562d57db203a8d93f908d4639f45bc3b8a8760007c",
-   "written": "269d5b27f084909d528ed951a46c6504861272ffcf696380ac73168775053f67",
+   "written": "91f69aded459361e2b7bb5003a4fc75c285cd0a9b2b171f5443379f8ab2d1174",
    "how": "transformed"
   },
   "example-digital-me/index.html": {
    "template": "e18aa32795df56dfd1906584b2278129c8402f3b00fc7d32e4d1615b1013d17f",
-   "written": "318bbb0f8a266f1aaf036a4aaa5fd17ed71dc76ff53aaf0307cc913112cca898",
+   "written": "4a4fbc2b261dae834ae35a6d2dae82bccc9cc7b61b8f5f198d5bd0083d857202",
    "how": "transformed"
   },
   "example-history/index.html": {
    "template": "b38e5c325914afa2a065ab4d3b23a0c95412e0feb2b21bb6d515f02f62da598f",
-   "written": "645675c8d5c2de175eb650ca7a0114c319d4b4e5b95a7dc74bad764744f17481",
+   "written": "a22d28264e87e0e054d9a0e35112dace306d1b17abf714a82ac44ebdf5f70ee4",
    "how": "transformed"
   },
   "example-my-data/index.html": {
    "template": "ee2a19438fd3a720b3ddcec3ac4fda82721e0299357310d774b59077dab8fe42",
-   "written": "47894deb419d9fd30c6ce62351802d263196277e5913a9546242b1c10c5d15f1",
+   "written": "663350013a093ae8594f103eb9591f3847d857a4c29ee45de5f8398d2a03e1ac",
    "how": "transformed"
   },
   "example-review/index.html": {
    "template": "276d445200a2544341ba1d0edf7a9c86ae9d4f3d798a5dcc6ac9a78fb1a04c3c",
-   "written": "7634a5258f910b1d2eb7e956239deb29ae90eceb550df6b28739ad1e473e7d21",
+   "written": "2d1299dee89b6c6711b99f4ffdc1cb79c24d2f1cae6c3c8ad1b08159acf6eb51",
    "how": "transformed"
   },
   "google/index.html": {
    "template": "7e64297434ce7d020756abc5ecd5361e8dd381fffa538c59ac87dd0e976ed150",
-   "written": "bdc0212d78cb9e3364750fc75547e353f898e03b5c0f8c689889d6821b55a1f4",
+   "written": "f9b3839960703719f61eebd7f3950c0e8d02e6eef81b221fe8f6baec2efb70a6",
    "how": "overlay"
   },
   "history/index.html": {
    "template": "0f16955820a2337cfaf8f4927e14c071bc912f587d701bdf782df4339c525ca3",
-   "written": "c6ee0b0509f8de6e6b1b1934e3256779d8a23cd83e709f40e5bea9b314eb021f",
+   "written": "59d6215d71efbe2bbfa65b70bde313ace0d3d923496992d58d2243b0a211e7a5",
    "how": "transformed"
   },
   "how-it-works/index.html": {
    "template": "ccc9db10c7917e6884017bf8f0df0e74772ce6b5e72e7516f2f3b1358b80f9b2",
-   "written": "0050237e7f49993d806f716336da35cc905ea349ee297b9bc64e3eace21ba1ca",
+   "written": "dd437f86c95843032d225efab2b3aee9168ee8e1368c4f90aac4be0901733eaf",
    "how": "overlay"
   },
   "index.html": {
    "template": "1862a0f2461955dd620aaf314aaf7b09fd2753d83c89c43f960304ff98a3ead4",
-   "written": "be9833b793468c7c3ae274b83757271708ed1a114de665e3fd9a11a7302cfdf4",
+   "written": "ef3f21f519f164fbc3decfd5cc3049b14de9be6f88a74580ca8ef253b7ce46f2",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -793,22 +793,22 @@
   },
   "my-data/index.html": {
    "template": "80f8791d7291a9d963c84ace745e688f8eb7839dcaec0da1c0d7c15fd650e826",
-   "written": "91fe5007a4768bf284ec5659a95648d45e4f7f58718d3e247fa258db595cb65a",
+   "written": "1270109768a6cd571b169711ffff30dc2833dbc0c21ec4afac49749837a2938b",
    "how": "transformed"
   },
   "privacy/index.html": {
    "template": "db7f69c1c4ad478d05ab8f95c247fc8e5c02604fbc7da12cbbddce30f2969d8b",
-   "written": "c69ec626b2cd056c7e72bfd0b1de8ae507fdd8aaf25e92a2d48623c40981b2b2",
+   "written": "2df0416aff41dd7439361b86f625273be72c9889f22c011e4ee223851e8fa1ff",
    "how": "overlay"
   },
   "review/index.html": {
    "template": "61b09fc00c4c357fe7c44b13abf89f9935de9dcbd9db89825c179cd61c1728e4",
-   "written": "fa834ecca1a0d17cca50cf3ecffc4093c16a5e268745654ee571d728996b8725",
+   "written": "a95f8038248f4cd1d730bdbc8261441565e9ea0a283ad9c14b749e571ce0e98d",
    "how": "transformed"
   },
   "terms/index.html": {
    "template": "e035422c1e173c367c9383771cfeaef631a096d8435be543bb34679207daf54c",
-   "written": "718fc912b522e14515480e773bc09343f88d1a34906e266ff97acbdc5ea90591",
+   "written": "43e169c8846c9c6689bf22f33128a9fb7071fc2c2e256bcc2e1f574b75ad6c0b",
    "how": "overlay"
   },
   "vendor/g17/v0.10.0/README.md": {
@@ -1008,12 +1008,22 @@
   },
   "visit/index.html": {
    "template": "9746ebef9a2c62cdebfa8da9adc972fc1f59953bc24d0a3ee25a15653ad8bc30",
-   "written": "b31a3c669da9eafa924efcc8b1b41d9c73fa707f821883bb0e6aacc1e1de0d6f",
+   "written": "a4c0ccbdcd147761f3166aa29f3f627c78fedeb6df054033b48449c1abda88fa",
+   "how": "overlay"
+  },
+  "assets/brand.LICENCES.json": {
+   "template": null,
+   "written": "4a4980327aa1415c2473015d32f2c4fbfc98eb517c09705c3d3e8b5474aca49f",
+   "how": "overlay"
+  },
+  "assets/brand.svg": {
+   "template": null,
+   "written": "3ff42632fc2a4562d881ed8d33be4cd56fe9905e7d6f21ba97e7225f5658cda2",
    "how": "overlay"
   },
   "assets/health-site.css": {
    "template": null,
-   "written": "7a2e181b2f7d72493e40ca507bb1fbd392816f99116cd28e85613b45bff653e6",
+   "written": "3637c7c97ec1a6961737659f78968b1e4b4cad232c4609c76edb1bb978b0d82d",
    "how": "overlay"
   },
   "assets/obs/config.js": {
@@ -1028,7 +1038,7 @@
   },
   "family/family.json": {
    "template": null,
-   "written": "06db6865c4921ebbaef68ad96ce7dcb910bab4f65eb6214cc6b877afd8fdb8a4",
+   "written": "85464596b2071920eb3ea8962386caaa471eb24322b1c1dd8c5cb764e01871a7",
    "how": "overlay"
   },
   "family/fonts/DMSans_400Regular.woff": {
@@ -1078,7 +1088,7 @@
   },
   "check-up/index.html": {
    "template": null,
-   "written": "571bb9f14a7a3f9d5b65640d712b20697ec866484ba1c347a12e995361c4af6b",
+   "written": "3f30e3dc4578c1fbc67a6ea4f189106073da7246c7490700eecbafeca02fdfb9",
    "how": "overlay",
    "shell": "index.html"
   },
