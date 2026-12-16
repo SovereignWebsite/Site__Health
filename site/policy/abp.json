@@ -32,7 +32,7 @@
         "print, commit or read a private key or token",
         "name a private person without their consent",
         "invent a fact, a price or a customer",
-        "add a server, cookies or tracking"
+        "add a server or cookies, or tracking beyond the visit counting described at /privacy/#counting (a random visitor code, nothing identifying)"
       ]
     },
     "factory": {

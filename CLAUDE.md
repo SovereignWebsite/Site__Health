@@ -5,5 +5,5 @@
 - Push to dev only, never main. Sign every commit with your own key, published by you at site/keys/<name>.json in this repository (never in the Factory's team/keys.json); add `Agent:` and `Claude-Session:` trailers.
 - Before every push, run `bash tools/check.sh`: it runs each check the deploy runs (build, link previews, quality, HTML validity, accessibility). Every new page needs its Open Graph and Twitter tags (copy the head of an existing page), or the deploy fails.
 - Never print, commit or read a private key or token. Never name a private person without their consent. Never invent a fact, a price or a customer.
-- Plain British English, no em dashes. The site is static files in site/: no server code, no cookies, no tracking.
+- Plain British English, no em dashes. The site is static files in site/: no server code, no cookies, and no tracking beyond the visit counting described at /privacy/#counting (a random visitor code, nothing identifying).
 - This repository is the owner's: its files, its history and its address can move anywhere, at any time.
