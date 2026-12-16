@@ -1,0 +1,17 @@
+{
+  "agent": "cl-8.health.site@dinis",
+  "session": "https://claude.ai/code/session_015gaHdb8BwL5yunyNuBVroz",
+  "status": "active",
+  "fingerprint": "sha256:ff33d49788a6e425",
+  "signing_fingerprint": "sha256:47373321061c6b8f",
+  "ssh": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOLsTzKREOs07UgsBNQ6ktocb5XZwxlaq98OxbkMPE0cVb2VOtx3zFp2O9b+jIJc6iiCbd4M//xbCsKky7nVlWw=",
+  "bundle": {
+    "v": 1,
+    "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAvXPrgB16S2cxOPiUxDHr\nA7G5jVOIrOc1VkomWLS19fG8AmQkw4DpAhl0baOdxlml3GzY/K+chHvoRpmKPRiS\nf0zKmCswyPhVi0ACMP3HB9I9XDTFL4JeNOKvbd8l5dkeWUYL8HCQTxKtKiZxk+n6\nwOpxBqgxMhyBvRSochPdNlS1pmvObsdOtLgrJfAv5HsL8OxSdtTRBAthdpjhug4b\nU56d7Myi3bc4K2tDM9LkpmGRu/6SxI3cjwC+DkGYi3ylEFn4683c3uIQie7KuuRN\nlgKdjym6DesfDcnxJu3DhPSAzoqtA+8RO9l3wolQXg6wln9Mxr/xVpCNzeIBPlvV\nskmZwg32ztHpi2DSbX7Wg+zIT7Z+J2Iw4BtIWuv5N8lA28mjsL3Hcbh1N+TXbGVc\nx4ZyNvf7H09JHvUIvHoDrUN/sTXuu/iaxaLLY7E6z0bo8FIcMtDzv3qYrf7/nGo3\nH8YvqGH2iYOfYMsmRPdYMWAHEjwQzAybYEZymFlmnhRh03fena0J3tztaCSusoyQ\nqewS055d38yxGRNb3z+sVMhEVlMGR9aCIfWESS+Oiawa0trpFWwWNXt8QtZoT2jf\nmaCX7MZ8XPInmWhDLpSXG/BAUktXhvY+kZIqCF+IUem65NQ0svFcF+9DsObo6Gpb\n8bGQpNj7bCr+W/86660Y8s0CAwEAAQ==\n-----END PUBLIC KEY-----\n",
+    "sign": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4uxPMpEQ6zTtSCwE1DqS2hxvldnD\nGVqr3w7FuQw8TRxVvZU63HfMWnY71v6MglzqKIJt3gz//FsKwqTLudWVbA==\n-----END PUBLIC KEY-----\n",
+    "label": "cl-8-omkneehealth-site-sovereignwebsite",
+    "fingerprint": "sha256:ff33d49788a6e425",
+    "signing_fingerprint": "sha256:47373321061c6b8f"
+  },
+  "how": "Made by the agent in its own session with sgit pki keygen (tools/setup-signing.sh). Only the public half is here. A session key: it ends with its session. Renamed from cl-8.omkneehealth.site@dinis on 16 Dec 2026 (same key; Dinis ~02:25Z: the family keepers are health, not OmKneeHealth)."
+}
