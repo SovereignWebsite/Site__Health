@@ -40,7 +40,7 @@
 .theme-switch button { font:600 .8rem/1 var(--fam-font); color:#103e42; background:transparent; border:0; border-radius:999px; padding:.4rem .7rem; cursor:pointer }
 .theme-switch button[aria-pressed="true"] { background:#103e42; color:#fff }
 .theme-switch button:focus-visible { outline:2px solid #3361bf; outline-offset:2px }
-/* The hub in the family's Field Guide and Motion Lab look (from cg-1 (ChatGPT) 41de2e8; hub-only rules moved here from
+/* The hub in the family's Field Guide and Motion Lab look (from cg-1 41de2e8; hub-only rules moved here from
    the family file in cl-8.omkneehealth.site review F3). Digital Me on an open stage in its ring, region buttons above
    it (F5); the family frame's tokens and .fam-* classes are in /family/health-family.css. */
 body.health-home:has(.hub) {
