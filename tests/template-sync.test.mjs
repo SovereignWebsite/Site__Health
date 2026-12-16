@@ -445,7 +445,31 @@ test('the home page lists every health site, linking the live ones', () => {
 test('the family bar keeps one row at every width and scrolls sideways, so it never grows over what follows it', () => {
   const css = readFileSync('site/family/health-family.css', 'utf8');
   assert.match(css, /\.health-sites \{ display:flex; flex-wrap:nowrap;[^}]*height:2\.6rem;[^}]*overflow-x:auto/, 'one row at every width');
-  assert.doesNotMatch(css, /flex-wrap:wrap/);
+  // The bar is styled only in the family file, and only by rules that start at .health-sites: it never wraps, keeps its
+  // teal band and white links, and gets no generated text (cl-8 review of cg-1 41de2e8, F1 and F2; programme.dev HB-R1).
+  // Comments are stripped and selector lists split, in the family file and in every stylesheet under site/assets/.
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+  const split = (sel) => { const out = []; let depth = 0, cur = ''; for (const ch of sel) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { out.push(cur.trim()); cur = ''; } else cur += ch; } out.push(cur.trim()); return out.filter(Boolean); };
+  const rules = (t) => [...strip(t).matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(([, sel, body]) => [split(sel), body]);
+  const credit = new Set(['body:has(.health-sites) .family-credit', '.health-sites ~ .family-credit']);
+  let found = 0;
+  for (const [sels, body] of rules(css)) for (const sel of sels.filter((x) => x.includes('.health-sites'))) {
+    found++;
+    if (credit.has(sel)) continue;
+    assert.ok(sel.startsWith('.health-sites'), `${sel}: a bar rule starts at .health-sites (no body, html, :root or page prefix)`);
+    assert.doesNotMatch(sel, /::?(before|after)/, `${sel}: no generated text on the bar`);
+    assert.doesNotMatch(body, /flex-wrap:\s*wrap/, `${sel}: the bar keeps one row`);
+    const bg = body.match(/background(-color)?:\s*([^;}]+)/);
+    if (sel === '.health-sites') { if (bg) assert.equal(bg[2].trim(), '#103e42', `${sel}: the teal band`); }
+    else if (bg) assert.match(sel, /::-webkit-scrollbar-thumb$/, `${sel}: only the band and the scrollbar thumb set a background`);
+    const fg = body.match(/(?:^|[\s;{])color:\s*([^;}]+)/);
+    if (fg) assert.ok(/^\.health-sites a\b/.test(sel) && fg[1].trim() === '#fff', `${sel}: the bar's links are white`);
+  }
+  assert.ok(found >= 9, 'the bar rules are found');
+  assert.match(strip(css), /\.health-sites \{[^}]*background:#103e42/, 'the teal band');
+  const sheets = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? sheets(`${dir}/${e.name}`) : e.name.endsWith('.css') ? [`${dir}/${e.name}`] : []);
+  for (const file of sheets('site/assets')) for (const [sels] of rules(readFileSync(file, 'utf8')))
+    assert.ok(!sels.some((x) => x.includes('.health-sites')), `${file}: the family bar is styled only in /family/health-family.css`);
   assert.match(css, /\.health-sites a \{[^}]*white-space:nowrap/);
   assert.match(css, /body:has\(\.health-sites\) \.family-credit \{ --family-top:4\.4rem \}/, 'the Sovereign Website menu clears the version strip and the bar');
 });
