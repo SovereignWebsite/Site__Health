@@ -563,7 +563,7 @@
   },
   "index.html": {
    "template": "1862a0f2461955dd620aaf314aaf7b09fd2753d83c89c43f960304ff98a3ead4",
-   "written": "ef3f21f519f164fbc3decfd5cc3049b14de9be6f88a74580ca8ef253b7ce46f2",
+   "written": "e8ad5739381c6eafb83ae176b40861a3b96a48820c036363f388ba539de16cac",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -1038,7 +1038,7 @@
   },
   "family/family.json": {
    "template": null,
-   "written": "85464596b2071920eb3ea8962386caaa471eb24322b1c1dd8c5cb764e01871a7",
+   "written": "c464d249a6f8372db2ec2c3ca42df266c20844792f725733f5b1b418210bf9a3",
    "how": "overlay"
   },
   "family/fonts/DMSans_400Regular.woff": {
