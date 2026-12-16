@@ -40,3 +40,95 @@
 .theme-switch button { font:600 .8rem/1 var(--fam-font); color:#103e42; background:transparent; border:0; border-radius:999px; padding:.4rem .7rem; cursor:pointer }
 .theme-switch button[aria-pressed="true"] { background:#103e42; color:#fff }
 .theme-switch button:focus-visible { outline:2px solid #3361bf; outline-offset:2px }
+/* The hub in the family's Field Guide and Motion Lab look (from cg-1 (ChatGPT) 41de2e8; hub-only rules moved here from
+   the family file in cl-8.omkneehealth.site review F3). Digital Me on an open stage in its ring, region buttons above
+   it (F5); the family frame's tokens and .fam-* classes are in /family/health-family.css. */
+body.health-home:has(.hub) {
+  --home-width:min(75rem,100% - 2 * var(--gutter,1rem));
+  background:var(--fam-paper); color:var(--fam-ink); font-family:var(--fam-font);
+}
+.health-home:has(.hub) .mast { border-color:var(--fam-rule); background:transparent; padding-block:.55rem }
+.health-home:has(.hub) .mast :is(.brand,nav a) { color:var(--fam-ink) }
+.health-home:has(.hub) .mast .brand { font-size:1.15rem }
+.health-home:has(.hub) .mast .brand svg { width:1.6rem; height:1.6rem }
+.health-home:has(.hub) .mast .theme-switch { border-color:var(--fam-rule) }
+.health-home:has(.hub) .mast .theme-switch button { color:var(--fam-ink) }
+.health-home:has(.hub) .mast .theme-switch button[aria-pressed=true] { background:var(--fam-accent); color:var(--fam-on) }
+body main > .hub.hero {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);
+  gap:2.5%; align-items:center; padding-block:clamp(1rem,2.6vw,2.5rem);
+}
+.hub.hero .intro { min-width:0; max-width:35rem }
+.hub.hero .intro h1 {
+  margin:.85rem 0 1.35rem; max-width:8.6em; text-wrap:balance;
+  color:var(--fam-em); font:italic 400 clamp(3.4rem,6vw,5.6rem)/1.01 var(--fam-display);
+  letter-spacing:-.063em;
+}
+.hub.hero .intro h1::first-line { font-style:normal; color:var(--fam-ink) }
+:is(.hub.hero,.health-home .band) .eyebrow {
+  font:700 .76rem/1.4 var(--fam-font); letter-spacing:.13em; text-transform:uppercase; color:var(--fam-em);
+}
+:is(.hub.hero,.health-home .band) .eyebrow::before {
+  content:""; display:inline-block; width:1.8rem; height:1px; margin:0 .7rem .28em 0; background:currentColor;
+}
+.hub.hero .intro .lede { max-width:39ch; font:400 clamp(1.05rem,1.44vw,1.26rem)/1.52 var(--fam-font); color:var(--fam-copy) }
+.hub.hero .actions { gap:1.25rem; margin:1.55rem 0 1.2rem }
+.hub.hero .intro .fine { max-width:52ch; color:var(--fam-copy); font:.88rem/1.55 var(--fam-font) }
+.health-home:has(.hub) main a { color:var(--fam-accent); text-underline-offset:.2em }
+.health-home .hub.hero a.google-login {
+  background:var(--fam-accent); color:var(--fam-on); border:0; border-radius:.55rem; padding:.85rem 1.45rem;
+}
+.hub.hero .hub-figure:not([hidden]) {
+  display:grid; grid-template-columns:minmax(0,1fr); width:100%; min-width:0; margin:0;
+  padding:0; background:transparent; color:var(--fam-copy); justify-items:center; position:relative; isolation:isolate;
+}
+.hub-figure[hidden] { display:none }
+.hub.hero .hub-figure::before {
+  content:""; grid-area:2/1; align-self:center; justify-self:center;
+  position:relative; align-self:stretch; height:auto; width:100%; pointer-events:none; z-index:-1;
+  background:radial-gradient(circle closest-side,transparent 75%,var(--fam-rule) 75.25%,transparent 75.6%,transparent 97%,var(--fam-rule) 97.25%,transparent 97.6%),
+    radial-gradient(ellipse closest-side,var(--fam-glow),transparent);
+  opacity:.72;
+}
+.hub.hero .hub-figure canvas {
+  grid-area:2/1; display:block; width:auto; max-width:100%; height:clamp(21rem,min(51vh,36vw),30rem);
+  object-fit:contain; margin:auto;
+}
+.hub.hero :is(.hub-areas,.hub-controls) {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.45rem;
+  margin:.4rem 0; color:var(--fam-copy);
+}
+.hub.hero :is(.hub-areas,.hub-controls) :is(button,select) {
+  background:var(--fam-sheet); border:1px solid var(--fam-rule); border-radius:.5rem;
+  font:700 .81rem/1.2 var(--fam-font); color:var(--fam-ink); min-height:2.35rem; padding:.45rem .68rem; cursor:pointer;
+}
+.hub.hero :is(.hub-areas,.hub-controls) button:is(:hover,[aria-pressed=true]) { color:var(--fam-on); background:var(--fam-accent) }
+.hub.hero :is(button,select,canvas,a):focus-visible { outline:3px solid var(--fam-em); outline-offset:3px }
+.hub.hero .hub-figure .hub-pick { color:var(--fam-ink); margin:.25rem 0; font:.94rem/1.4 var(--fam-font); min-height:1.4em }
+.hub.hero .hub-controls label { color:var(--fam-copy) }
+.hub.hero .hub-note { color:var(--fam-copy); margin:.35rem auto; font-size:.8rem }
+.health-home:has(.hub) main .band { border-top:1px solid var(--fam-rule); margin:0; padding:2.1rem 0; color:var(--fam-copy) }
+.health-home:has(.hub) .band .band-head {
+  max-width:none; display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1fr) auto; gap:.5rem 2.2rem; align-items:start
+}
+.health-home:has(.hub) .band .band-head :is(h2,.lede,.eyebrow,.more) { margin:0; text-align:left }
+.health-home:has(.hub) .band .band-head h2 { grid-column:1; color:var(--fam-ink); font:400 clamp(1.7rem,2.7vw,2.45rem)/1.1 var(--fam-display); letter-spacing:-.04em }
+.health-home:has(.hub) .band .band-head .lede { grid-area:1/2/3/3; color:var(--fam-copy); font:1rem/1.55 var(--fam-font) }
+.health-home:has(.hub) .band .more { grid-area:1/3/3/4; align-self:center }
+@media(max-width:850px) {
+  body main > .hub.hero { grid-template-columns:minmax(0,1fr); gap:1rem }
+  .hub.hero .intro h1 { font-size:clamp(2.6rem,11vw,4rem); margin:.55rem 0 .8rem }
+  .hub.hero .actions { gap:.8rem; margin:1rem 0 }
+  .hub.hero .hub-figure canvas { height:min(81vw,23rem) }
+  .health-home:has(.hub) .band .band-head { display:flex; flex-direction:column; gap:.75rem }
+}
+@media(max-width:680px) {
+  .health-home:has(.hub) header.mast { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.25rem; padding-block:.5rem 0 }
+  .health-home:has(.hub) header.mast .theme-switch { grid-area:1/2; margin:0 }
+  .health-home:has(.hub) header.mast nav { grid-area:2/1/3/3; display:flex; flex-wrap:wrap; width:100%; gap:0 1rem; justify-content:flex-start }
+  .health-home:has(.hub) header.mast nav a { min-height:2.45rem }
+  .health-home .hub.hero .intro .actions { justify-content:flex-start; gap:.55rem 1rem; margin:.85rem 0 }
+  .health-home .hub.hero .intro .actions a { width:auto; font-size:.88rem }
+  .health-home .hub.hero .intro a.google-login { padding:.75rem 1rem }
+  .health-home .hub.hero .intro .fine { margin:.5rem 0 }
+}
