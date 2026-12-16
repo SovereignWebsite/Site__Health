@@ -132,3 +132,19 @@ body main > .hub.hero {
   .health-home .hub.hero .intro a.google-login { padding:.75rem 1rem }
   .health-home .hub.hero .intro .fine { margin:.5rem 0 }
 }
+
+.health-home .stride {
+  display:grid; grid-template-columns:1fr minmax(0,46%); align-items:center;
+  gap:clamp(1.5rem,6vw,6rem); font:1.05rem/1.55 var(--fam-font);
+}
+.health-home .stride h2 {
+  color:var(--fam-ink); font:400 clamp(2rem,4vw,3.6rem)/1.06 var(--fam-display);
+  letter-spacing:-.04em; margin:.35em 0;
+}
+.health-home .stride video { display:block; width:100%; height:auto; border-radius:1rem; background:#061125 }
+.health-home .stride details { margin-top:1.3rem; font-size:.9rem; overflow-wrap:anywhere }
+.health-home .stride summary { cursor:pointer }
+.health-home .stride :focus-visible { outline:3px solid var(--fam-em); outline-offset:4px }
+@media (max-width:760px) {
+  .health-home .stride { grid-template-columns:minmax(0,1fr) }
+}

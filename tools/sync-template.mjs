@@ -263,6 +263,11 @@ for (const [p, page] of Object.entries(pages).sort(([, a], [, b]) => (b.shell ? 
   const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const before = s;
   if (main) s = s.replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/, () => main.replace('<!-- health-family-list -->', familyList).replace('<!-- hub-routes -->', hubRoutes));
+  // Only the hub's silent walking film needs same-origin media.
+  if (p === 'index.html' && main?.includes('<video ')) {
+    s = s.replace("default-src 'none';", "default-src 'none'; media-src 'self';");
+    if (!s.includes("media-src 'self';")) throw Error('Recheck the homepage video policy');
+  }
   if (main && main.includes('data-hub')) s = s.replace('</head>', '<script type="module" src="/js/hub.mjs"></script>\n</head>');
   s = s.replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, `$1${esc(page.title)}"`)

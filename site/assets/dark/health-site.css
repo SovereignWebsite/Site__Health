@@ -23,5 +23,6 @@
 :where(:root[data-theme="dark"]) .hub.hero .hub-figure .hub-pick { color: var(--fam-ink) }
 :where(:root[data-theme="dark"]) .hub.hero .hub-controls label { color: var(--fam-copy) }
 :where(:root[data-theme="dark"]) .hub.hero .hub-note { color: var(--fam-copy) }
+:where(:root[data-theme="dark"]) .health-home .stride video { background: #dae5f9 }
 :where(:root[data-theme="dark"]) body:has(header.top) .health-credit { color:#a8a69e; border-top-color:#3a3a36 }
 :where(:root[data-theme="dark"]) body:has(header.top) .health-credit a { color:#7fc3a0 }

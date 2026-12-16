@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://dev.send.sgraph.ai; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://dev.send.sgraph.ai; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Health | How are you feeling today?</title>
 <meta name="description" content="Touch a part of Digital Me to go to the site for it, or check in and keep a record of how you are in your own Google Drive.">
@@ -78,6 +78,26 @@
       </div>
       <p class="hub-note">Digital Me · Illustrative · No one's data</p>
     </figure>
+  </section>
+
+  <section class="band stride" aria-labelledby="stride-title">
+    <div>
+      <p class="eyebrow">Digital Me in motion</p>
+      <h2 id="stride-title">Follow one step</h2>
+      <p id="stride-description">Watch Digital Me walk. As the outer surface fades, the skeleton comes into view. Follow the left ankle as the heel lifts and the foot swings forward.</p>
+      <p>Play the silent nine-second clip or drag the timeline to study a moment. The movement is illustrative.</p>
+      <a class="more" href="https://skeleton.health.sovereignweb.site/experiments/cast/">Explore the walk in 3D <span aria-hidden="true">→</span></a>
+      <details>
+        <summary>Animation credits and video file</summary>
+        <p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Adapted and rigged for the <a href="https://skeleton.health.sovereignweb.site/assets/models/LICENCES.json">Skeleton viewer</a>.</p>
+        <p>The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. <a href="https://skeleton.health.sovereignweb.site/assets/motion/LICENCES.json">Motion credits</a></p>
+        <a href="/assets/stride.mp4" download>Download the silent film (MP4)</a>
+      </details>
+    </div>
+    <video aria-label="Digital Me walking, from the whole body to the left ankle" aria-describedby="stride-description" controls playsinline muted preload="none" width="640" height="520" poster="/assets/stride.jpg">
+      <source src="/assets/stride.mp4" type="video/mp4">
+      <source src="/assets/stride.webm" type="video/webm">
+    </video>
   </section>
 
   <section class="band notes" aria-labelledby="notes-title">
