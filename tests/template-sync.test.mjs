@@ -388,9 +388,9 @@ test('the privacy page says what counting visits sends, where, and how to see or
 // the other health sites, which copy site/family/ byte for byte.
 const familyMod = () => import(new URL('../site/family/health-family.mjs', import.meta.url));
 const familyData = () => JSON.parse(readFileSync('site/family/family.json', 'utf8'));
-const FAMILY_ORDER = ['health', 'metrics', 'supplements', 'skeleton', 'simulation', 'elbow', 'ankle']; // My Knee Score left the family (Dinis, 15 Dec ~21:06Z)
+const FAMILY_ORDER = ['health', 'wellness', 'metrics', 'supplements', 'skeleton', 'simulation', 'shoulder', 'elbow', 'ankle', 'platform']; // My Knee Score left the family (Dinis, 15 Dec ~21:06Z); Wellness and Platform joined (~23:20Z)
 
-test('family.json lists the seven health sites, in order, each with a name, an https address and a line on what it is', () => {
+test('family.json lists the eight health sites, in order, each with a name, an https address and a line on what it is', () => {
   const f = familyData();
   assert.deepEqual(f.sites.map((s) => s.id), FAMILY_ORDER);
   for (const s of f.sites) {
@@ -514,7 +514,7 @@ test('the hub has region buttons and figure controls for areas the twin knows, a
   const { project } = await import(new URL('../site/js/twin-mesh.mjs', import.meta.url));
   const known = new Set(project(0).map((x) => x.id).concat(project(180).map((x) => x.id)));
   const areas = [...s.matchAll(/<button type="button" data-area="([^"]+)">/g)].map((m) => m[1]);
-  assert.deepEqual(areas, ['whole', 'upper_back', 'left_elbow', 'left_knee', 'left_ankle_foot']);
+  assert.deepEqual(areas, ['whole', 'upper_back', 'left_shoulder', 'left_elbow', 'left_knee', 'left_ankle_foot']);
   for (const a of areas.filter((x) => x !== 'whole')) assert.ok(known.has(a), `${a} is drawn on the twin`);
   for (const a of ['rotate', 'reset']) assert.match(s, new RegExp(`data-action="${a}"`));
   assert.match(s, /<select data-control="shape">/);
@@ -522,4 +522,75 @@ test('the hub has region buttons and figure controls for areas the twin knows, a
   const nav = readFileSync('site/js/health-nav.mjs', 'utf8').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(nav, /location\.replace|\/digital-me\/'\);/, 'no redirect from the hub');
   assert.match(nav, /'Your Digital Me'/);
+});
+
+test('dark theme: one generated dark sheet per stylesheet, linked right after it on every page with the switch', () => {
+  const sheets = readdirSync('site/assets').filter((n) => n.endsWith('.css'));
+  assert.deepEqual(readdirSync('site/assets/dark').sort(), [...sheets].sort());
+  for (const n of sheets) assert.equal(manifest.files[`assets/dark/${n}`]?.how, 'generated', n);
+  assert.equal(existsSync('site/assets/health-dark.css'), false, 'the old single dark sheet is gone');
+  assert.equal(existsSync('site/assets/dark/health-family.css'), false, 'the family bar has no dark rules: the same band on every family site');
+  const pages = Object.keys(manifest.files).filter((p) => p.endsWith('.html') && readFileSync(`site/${p}`, 'utf8').includes('<header class="mast">'));
+  assert.ok(pages.length > 10);
+  for (const p of pages) {
+    const s = readFileSync(`site/${p}`, 'utf8');
+    assert.match(s, /<script src="\/js\/health-theme\.js"><\/script>/, `${p}: theme script`);
+    assert.ok(s.indexOf('health-theme.js') < s.indexOf('</head>'), `${p}: theme script in the head`);
+    for (const m of s.matchAll(/<link rel="stylesheet" href="([^"]*?)assets\/(?!dark\/)([\w-]+)\.css">\n<link rel="stylesheet" href="([^"]*)">/g)) {
+      assert.equal(m[3], `${m[1]}assets/dark/${m[2]}.css`, `${p}: ${m[2]}.css is followed by its dark sheet`);
+    }
+    const light = [...s.matchAll(/href="[^"]*assets\/(?!dark\/)([\w-]+)\.css"/g)].length, dark = [...s.matchAll(/href="[^"]*assets\/dark\/[\w-]+\.css"/g)].length;
+    assert.equal(dark, light, `${p}: one dark sheet per light sheet`);
+  }
+});
+
+test('dark theme: colours turn over under :where(), keeping weight; dark stages keep their light colours', async () => {
+  const { darkColour, darkRules } = await import('../tools/dark-theme.mjs');
+  const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  assert.ok(lum(darkColour('#ffffff')) < 0.02, 'white paper turns dark');
+  assert.ok(lum(darkColour('#17324d')) > 0.5, 'dark ink turns light');
+  assert.ok(ratio(darkColour('#17324d'), darkColour('#ffffff')) >= 4.5, 'ink on paper keeps AA contrast');
+  assert.match(darkColour('rgba(255, 255, 255, 0.5)'), /^rgba\(\d+, \d+, \d+, 0\.5\)$/);
+  const out = darkRules(':root { --deep: #103f43; --ink: #17324d }\n.metrics button { color: #17324d; padding: 1rem }\n.me-portrait { color: #f3fffb; background: #091b2b }\n.rail-portrait button[aria-pressed=true] { background: var(--deep) }\n@media print { a { color: black } }');
+  assert.match(out, /^:root\[data-theme="dark"\] \{ --deep: #[0-9a-f]{6}; --ink: #[0-9a-f]{6}; color-scheme: dark \}$/m);
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) \.metrics button \{ color: #[0-9a-f]{6} \}$/m, 'no padding, no added weight');
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) \.me-portrait \{ color: #f3fffb; background: #091b2b \}$/m, 'the stage keeps its colours');
+  assert.match(out, /\.rail-portrait button\[aria-pressed=true\] \{ background: #103f43 \}/, 'with the light value of its variables');
+  assert.doesNotMatch(out, /print|black/);
+});
+
+test('the Light/Dark switch: stored under one named key, named on the privacy page', async () => {
+  const theme = readFileSync('site/js/health-theme.js', 'utf8');
+  assert.match(theme, /'sovereign-health\.appearance'/);
+  assert.doesNotMatch(theme.replace(/^\s*\/\/.*$/gm, ''), /fetch|XMLHttpRequest|sendBeacon|cookie/);
+  const nav = await import('../site/js/health-nav.mjs');
+  assert.equal(nav.APPEARANCE_KEY, 'sovereign-health.appearance');
+  assert.equal(typeof nav.mountThemeSwitch, 'function');
+  assert.match(readFileSync('site/privacy/index.html', 'utf8'), /<code>sovereign-health\.appearance<\/code>/);
+});
+
+test('shell pages: links made absolute cleanly (no "/./"), and no hub script', () => {
+  const s = readFileSync('site/check-up/index.html', 'utf8');
+  assert.doesNotMatch(s, /(href|src)="\/\.\//);
+  assert.doesNotMatch(s, /hub\.mjs/);
+  assert.match(s, /<a class="brand" href="\/">/);
+});
+
+test('dark theme generator: robust on var(), url(#id), commas inside :is() and [], and a sheet\'s own dark block', async () => {
+  const { darkRules } = await import('../tools/dark-theme.mjs');
+  const out = darkRules('a { color: rgb(var(--x)); fill: url(#fade); stroke: #fff }\n.a :is(b, c), [title="d, e"] { color: #000 }\n' +
+    'html-el, :root-ish { color: #000 }\n@media (prefers-color-scheme:dark) { .t { color: #a9c3c8 } }');
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) a \{ stroke: #[0-9a-f]{6} \}$/m, 'rgb(var()) and url(#fade) left alone');
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) \.a :is\(b, c\), :where\(:root\[data-theme="dark"\]\) \[title="d, e"\] \{/m);
+  assert.match(out, /^:where\(:root\[data-theme="dark"\]\) html-el, :where\(:root\[data-theme="dark"\]\) :root-ish \{/m, ':root and html as whole tokens');
+  assert.ok(out.trimEnd().endsWith(':where(:root[data-theme="dark"]) .t { color: #a9c3c8 }'), 'the own dark block, as it is, last');
+});
+
+test('a Light choice wins on a dark device: switch pages\' sheets keep their device-dark blocks only without scripts', () => {
+  const t = readFileSync('site/assets/admin-timeline.css', 'utf8');
+  assert.doesNotMatch(t, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/);
+  assert.match(t, /@media \(prefers-color-scheme:dark\) and \(scripting:none\)\{/);
+  assert.equal(manifest.files['assets/admin-timeline.css'].how, 'transformed');
+  assert.match(readFileSync('site/assets/dark/admin-timeline.css', 'utf8'), /\.timeline-page \.tl-track \{ background:#1c3539 \}/);
 });

@@ -1,8 +1,9 @@
 // The hub's first screen (home page): Digital Me as a way in. Touch a body area and the page says where to go for it:
 // the family site whose family.json "regions" include that area, or a check-up for anything else. The routes come
 // from the list the sync writes under the figure (li[data-regions]), so the figure and the list cannot disagree.
-// The figure is the template's own twin (twin-view.mjs, twin-mesh.mjs: Site__Template__Health-Check, API v0.9 era,
-// Apache License 2.0, as the template (its LICENSE)), drawn neutral: no one's data. Dinis, 15 Dec 2026 ~22:52Z (relayed by
+// The figure is the template's own twin (twin-view.mjs, twin-mesh.mjs: Site__Template__Health-Check at the pinned 329ab10),
+// drawn neutral: no one's data. Licence: the template had no LICENSE file at 329ab10; SovereignWebsite__IaC seeded the
+// Apache License 2.0 into it at e8052a0 and into this site at 77bfe08 (both 15 Dec 2026, ~10:51Z), same organisation. Dinis, 15 Dec 2026 ~22:52Z (relayed by
 // cl-1.health.conductor): health.sovereignweb.site becomes the hub, Digital Me on its first screen.
 import { twinView } from './twin-view.mjs';
 

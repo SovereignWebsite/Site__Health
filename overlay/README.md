@@ -2,6 +2,14 @@
 
 Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (Dinis, 13 Dec 2026: "reuse as much coding, as much JavaScript, as much CSS from the health check"). `bash tools/sync-template.sh <commit>` copies the template's site/ at that commit, then makes exactly these changes, and nothing else. site/template.json records the commit and every file's hashes. Never edit a copied file: change this folder or tools/sync-template.mjs, or ask cl-1.health.template for a template option.
 
+## Fork point: template v0.9 at 329ab10 (15 Dec 2026)
+- The template is wrapped up (Dinis ~23:01Z, relayed by cl-1.health.conductor), and since 23:03Z the hub owns its copies of the template's pages and their stylesheets: they may change here, through this folder and tools/sync-template.mjs, without asking for a template option. The fork point is the last synced commit, 329ab1021bc86373b9289c8c06ad4bca0710b81d, API v0.9 (manifest sha256 ab52506b...). The sync still runs at that commit, so every change stays a recorded step over the template and site/template.json still proves no hand edits.
+
+## Light and Dark (tools/dark-theme.mjs)
+- files/js/health-theme.js, a classic script in every page's head, sets data-theme on the root before the page paints: the visitor's choice from the Light/Dark switch (files/js/health-nav.mjs, localStorage `sovereign-health.appearance`, named on the privacy page), else the device's setting.
+- The sync writes assets/dark/<name>.css for each stylesheet in assets/ and links it right after its light sheet, so a page takes only the dark rules of the sheets it loads, in their order. Each colour's lightness is turned over, hue kept; near-greys take a navy hue. Rules are scoped with :where(:root[data-theme="dark"]), adding no weight, so the cascade is the light one.
+- Dark stages keep their colours in both themes: the hub's Digital Me, the Digital Me portrait and its controls, and the visit pages' left rail. The family bar has no dark sheet: it is the same band on every family site.
+
 ## Left out (tools/sync-template.mjs, EXCLUDE)
 - This repository's own: CNAME, keys/, llms.txt, data/agents.json, and the seeded admin/index.html, agents/, policy/, start/.
 - admin/agents/ (the template's own development activity).
@@ -19,7 +27,7 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 - The template's tools/stamp-assets.mjs comes with the sync, so the build leaves the frozen folder and its G17 copy byte for byte.
 
 ## Rewritten in every copied page (transform)
-- The template's own SovereignWeb bar (nav.family-bar, with its stylesheet and script tag) is removed: the health family bar is the one bar at the top (family.md). Its signed-in behaviour comes back through files/js/health-nav.mjs, loaded on every page with the masthead: signed in, the masthead links Digital Me, History, My data and Privacy, and the home page's main door reads "Your Digital Me"; since the hub (15 Dec 2026) a signed-in visitor stays on the home page, no redirect (cl-1.health.conductor, 23:03Z). It reuses the template's signedInHere() from js/family-bar.mjs.
+- The template's own SovereignWeb bar (nav.family-bar, with its stylesheet and script tag) is removed: the health family bar is the one bar at the top (family.md). Its signed-in behaviour comes back through files/js/health-nav.mjs, loaded on every page with the masthead: signed in, the masthead links Digital Me, History, My data and Privacy, and the home page's main door reads "Your Digital Me"; since the hub (15 Dec 2026) a signed-in visitor stays on the home page, with no redirect, and the logo no longer leads to Digital Me. That is a site choice by cl-1.health.conductor (~23:03Z, under Dinis's ~22:59Z delegation to settle design choices; its decisions.md, https://github.com/SovereignWebsite/Site__Agent__Conductor/blob/dev/site/factory/dinis-cruz/cl-1/health/decisions.md), not Dinis's own words, and it departs from the template's 14 Dec rule (signed-in visitors go to Digital Me). It reuses the template's signedInHere() from js/family-bar.mjs.
 - The visit pages' data switch says "Example" instead of "Synthetic data".
 - The template's address becomes https://health.sovereignweb.site (canonical, og:url, og:image, twitter:image).
 - og:site_name "Health"; titles ending ": Health check template" end ": Health".

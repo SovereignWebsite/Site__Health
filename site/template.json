@@ -173,7 +173,7 @@
  "files": {
   "admin/timeline/index.html": {
    "template": "42e096497e824e66f8241f17beb4806413a2219819589dd19ff124fb41c9a72d",
-   "written": "e40d5a057fa46f284dd5fdac79dac1b41dbf53ec8bf3b66c0d5b61386c488add",
+   "written": "48e138ccf6a28c94b8c636dc265e4ea26f4133380c463f419fd51089acfbf3f0",
    "how": "transformed"
   },
   "api/v0/v0.9/agent-grants.mjs": {
@@ -428,8 +428,8 @@
   },
   "assets/admin-timeline.css": {
    "template": "7df887b02cf251a7ffd0e4d475160099ab664034007828762212d49139c231c7",
-   "written": "7df887b02cf251a7ffd0e4d475160099ab664034007828762212d49139c231c7",
-   "how": "copied"
+   "written": "55b92de3e5645595e1844e7801685a38883fa8e379b8af7a91dd7afd2be13782",
+   "how": "transformed"
   },
   "assets/agents.css": {
    "template": "ae8acb519830617a820e00d02826e6313b4040f257778542870af20ece015563",
@@ -513,7 +513,7 @@
   },
   "changes/index.html": {
    "template": "e52a28b0801c4ebdfe81a6cc903f8f0ee76c216b79dec386af7637ce2163c82c",
-   "written": "2e89241e09a478426e2d68a74483273475b3deebcb36b35c6216d604923a75db",
+   "written": "1a9e452faf7659736b2dfb407e003b2acd621e250bb657301c11ec01e52af33a",
    "how": "transformed"
   },
   "data/sample-measurements.csv": {
@@ -523,47 +523,47 @@
   },
   "digital-me/index.html": {
    "template": "3f0c91a1291d110e254d08562d57db203a8d93f908d4639f45bc3b8a8760007c",
-   "written": "80feba6a1b5443e9470c35942660b508c9e34bc24778181bca978d0e35b7e3ee",
+   "written": "269d5b27f084909d528ed951a46c6504861272ffcf696380ac73168775053f67",
    "how": "transformed"
   },
   "example-digital-me/index.html": {
    "template": "e18aa32795df56dfd1906584b2278129c8402f3b00fc7d32e4d1615b1013d17f",
-   "written": "618c92536e2dcb42d6150aae60ac2ddecc2e127fed7c032f9f59a6be7b0c1c70",
+   "written": "318bbb0f8a266f1aaf036a4aaa5fd17ed71dc76ff53aaf0307cc913112cca898",
    "how": "transformed"
   },
   "example-history/index.html": {
    "template": "b38e5c325914afa2a065ab4d3b23a0c95412e0feb2b21bb6d515f02f62da598f",
-   "written": "05ad9a8b3332238a34cf1c23de55c5d0908f3cacb68f0a93277f41f3a0ab761d",
+   "written": "645675c8d5c2de175eb650ca7a0114c319d4b4e5b95a7dc74bad764744f17481",
    "how": "transformed"
   },
   "example-my-data/index.html": {
    "template": "ee2a19438fd3a720b3ddcec3ac4fda82721e0299357310d774b59077dab8fe42",
-   "written": "9c81dc69b096f9571e272def98d7c186e249496b0908561c14253a6e52aca2a8",
+   "written": "47894deb419d9fd30c6ce62351802d263196277e5913a9546242b1c10c5d15f1",
    "how": "transformed"
   },
   "example-review/index.html": {
    "template": "276d445200a2544341ba1d0edf7a9c86ae9d4f3d798a5dcc6ac9a78fb1a04c3c",
-   "written": "9bad782d3f157918e59ca684346e659e334e80e52823d2ebe1493dcae9d33099",
+   "written": "7634a5258f910b1d2eb7e956239deb29ae90eceb550df6b28739ad1e473e7d21",
    "how": "transformed"
   },
   "google/index.html": {
    "template": "7e64297434ce7d020756abc5ecd5361e8dd381fffa538c59ac87dd0e976ed150",
-   "written": "5b9ac1cd3f65dad5ee18855d314fe29ef736eb3c6c1726b433ee254cc65d2b01",
+   "written": "bdc0212d78cb9e3364750fc75547e353f898e03b5c0f8c689889d6821b55a1f4",
    "how": "overlay"
   },
   "history/index.html": {
    "template": "0f16955820a2337cfaf8f4927e14c071bc912f587d701bdf782df4339c525ca3",
-   "written": "8efe55e44e4e1c0b2513bafab04cc7d5db2280e45164f132c7fb18e015191971",
+   "written": "c6ee0b0509f8de6e6b1b1934e3256779d8a23cd83e709f40e5bea9b314eb021f",
    "how": "transformed"
   },
   "how-it-works/index.html": {
    "template": "ccc9db10c7917e6884017bf8f0df0e74772ce6b5e72e7516f2f3b1358b80f9b2",
-   "written": "54f06cc13fe4c2ebd1c707ab45205c952f6db7da8926f8567f1197e0d03b4597",
+   "written": "e27089b40731b768df258348da129781c0db80a6b52ee141b6dae9b76b8e0990",
    "how": "overlay"
   },
   "index.html": {
    "template": "1862a0f2461955dd620aaf314aaf7b09fd2753d83c89c43f960304ff98a3ead4",
-   "written": "c1399e39cb5931dd858ed6aa86e020d4e4b93f5e288340f030be4bcdc5a62068",
+   "written": "7762107c2b32a089a0c6d868943a7b5b324ffb4277c6c568adc2aa71c5afd610",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -793,22 +793,22 @@
   },
   "my-data/index.html": {
    "template": "80f8791d7291a9d963c84ace745e688f8eb7839dcaec0da1c0d7c15fd650e826",
-   "written": "226f7e1ac321c6c49f6f48ccc52c94a0f50bb48dbd3dd5ac35eb21dcac7129cb",
+   "written": "91fe5007a4768bf284ec5659a95648d45e4f7f58718d3e247fa258db595cb65a",
    "how": "transformed"
   },
   "privacy/index.html": {
    "template": "db7f69c1c4ad478d05ab8f95c247fc8e5c02604fbc7da12cbbddce30f2969d8b",
-   "written": "91a5581b06114d374ed900f5e8489932f0549410f86a9773e3f618f6f5923bde",
+   "written": "fff115ff591a596921edfc9f731f65e79de327531f9bacca3d19da334248fe3a",
    "how": "overlay"
   },
   "review/index.html": {
    "template": "61b09fc00c4c357fe7c44b13abf89f9935de9dcbd9db89825c179cd61c1728e4",
-   "written": "9133a3364213bd8ce0951f189fc4f5548c179bfc013cefb98a1d1d1e7c3a12f1",
+   "written": "fa834ecca1a0d17cca50cf3ecffc4093c16a5e268745654ee571d728996b8725",
    "how": "transformed"
   },
   "terms/index.html": {
    "template": "e035422c1e173c367c9383771cfeaef631a096d8435be543bb34679207daf54c",
-   "written": "53d1bec2d50e4ae95f27b846ce8a86f254fff7444367ca3ff843f4b1fac6acee",
+   "written": "e11ef5afd66f3d9df9815d771773b2decf20e470914c3fa9fcc0f26830030ac8",
    "how": "overlay"
   },
   "vendor/g17/v0.10.0/README.md": {
@@ -1008,12 +1008,12 @@
   },
   "visit/index.html": {
    "template": "9746ebef9a2c62cdebfa8da9adc972fc1f59953bc24d0a3ee25a15653ad8bc30",
-   "written": "d174c799bf0764e36a7c6942295a01e874cabffa507ea6e7e0396ff058f90229",
+   "written": "b31a3c669da9eafa924efcc8b1b41d9c73fa707f821883bb0e6aacc1e1de0d6f",
    "how": "overlay"
   },
   "assets/health-site.css": {
    "template": null,
-   "written": "16cd2d0a492b83708b646b84c8a83035310435c40bb3122bdd35fa151d852a39",
+   "written": "563fc27645bf348b0b44ec3c018e79509aafa7fa7e292110d38aed5e95a6c370",
    "how": "overlay"
   },
   "assets/obs/config.js": {
@@ -1028,7 +1028,7 @@
   },
   "family/family.json": {
    "template": null,
-   "written": "c6dbef55c7139addd76e457d1ad6fed9497d10e7b50427a9e475557efdd466a5",
+   "written": "06db6865c4921ebbaef68ad96ce7dcb910bab4f65eb6214cc6b877afd8fdb8a4",
    "how": "overlay"
   },
   "family/fonts/DMSans_400Regular.woff": {
@@ -1063,19 +1063,104 @@
   },
   "js/health-nav.mjs": {
    "template": null,
-   "written": "785e463f57560a334cf07bc23b3322cb614360727cb63b131dd341277759ba25",
+   "written": "397f3718d33caf48b25bd6f297337cf59568740dea9f2fcdddbb02dd86f0cb70",
+   "how": "overlay"
+  },
+  "js/health-theme.js": {
+   "template": null,
+   "written": "5d0c984d7322425d5e0b6730e30fdf555cf8a0d9d43978cc4322321608c426fe",
    "how": "overlay"
   },
   "js/hub.mjs": {
    "template": null,
-   "written": "53169fabd983aac7d72a7a82579033b2fbea0e54482391a90863e79852a4df0d",
+   "written": "2b8b4d53c35ecb8fe01aa3bebe888ff1a7b2926544456189108a63b7119b92e6",
    "how": "overlay"
   },
   "check-up/index.html": {
    "template": null,
-   "written": "be32ff05141e4f85f3b0064c5f67c249f447a1788a3892a7d08a92a5f1c480a0",
+   "written": "7901a1340eaf3ccce63301eeb21cbd8bc87bdaeb3e9efdb95b0ca381663a7fc2",
    "how": "overlay",
    "shell": "index.html"
+  },
+  "assets/dark/admin-timeline.css": {
+   "template": null,
+   "written": "b5b8b7b3651d800435210ea88b47cbb2b1ca5084501fae4c472cec417d6edcbd",
+   "how": "generated"
+  },
+  "assets/dark/agents.css": {
+   "template": null,
+   "written": "16061f0c120c274f3c3bb8b47a48243814bede65a8e60214a8340e137daa0aee",
+   "how": "generated"
+  },
+  "assets/dark/changes.css": {
+   "template": null,
+   "written": "12afec83a25a682e24390f4c44e8963c4e7d1133821b90825bdecef29bdf5bc0",
+   "how": "generated"
+  },
+  "assets/dark/digital-me-viewer.css": {
+   "template": null,
+   "written": "6310d4d66ee2cc2fe7ada26909f52f321173539f2e806940a803292dcccb34b8",
+   "how": "generated"
+  },
+  "assets/dark/digital-me.css": {
+   "template": null,
+   "written": "15d76685e1b8019ce3e7ac1721291e44cf613286e00dfc0e674da718e43ea376",
+   "how": "generated"
+  },
+  "assets/dark/doc.css": {
+   "template": null,
+   "written": "242bb64090fc3c8734cfd81924df408f4b1469936a1e2094e24416dc93d3772d",
+   "how": "generated"
+  },
+  "assets/dark/health-site.css": {
+   "template": null,
+   "written": "96106999252802cba1e9e779b1cda4653bc12bc6caccb77ee34d9c6551ea7631",
+   "how": "generated"
+  },
+  "assets/dark/health.css": {
+   "template": null,
+   "written": "2605aceec64265eca635b05e3577ea0eb6a7d9b5a243554363fad8d9e5f584f2",
+   "how": "generated"
+  },
+  "assets/dark/home.css": {
+   "template": null,
+   "written": "0dc2de1c8ffbee709d52ca7c91515247d46974b4e452b95f40fff619b1d28646",
+   "how": "generated"
+  },
+  "assets/dark/inspector.css": {
+   "template": null,
+   "written": "6a3a31c58480e598639ad9fa07fe9a67ad099d97839a535c6c2931b7798efede",
+   "how": "generated"
+  },
+  "assets/dark/landing.css": {
+   "template": null,
+   "written": "4082d638e95f836b2a5027465e984d984b6a06aaeec86397e84d940247dd912e",
+   "how": "generated"
+  },
+  "assets/dark/meter.css": {
+   "template": null,
+   "written": "d8bbe46ae7c7ff6964e8ed6b75a5c77b949bdc8c859c1c23444fc17bf00460d9",
+   "how": "generated"
+  },
+  "assets/dark/observatory.css": {
+   "template": null,
+   "written": "de1361e3b6e8408c7750ce56134bda692faa35ef98a26c8fce7cf03c40e5529c",
+   "how": "generated"
+  },
+  "assets/dark/visit-trends.css": {
+   "template": null,
+   "written": "257c9526c45f6c4a149203e60e53ce8edb29bbc2745e17d42cb0c9c1ac03eb43",
+   "how": "generated"
+  },
+  "assets/dark/visit.css": {
+   "template": null,
+   "written": "5483de2f1a535583f79eebc7add1b596b041249db01f6162b2d9ac34fd240678",
+   "how": "generated"
+  },
+  "assets/dark/workspace.css": {
+   "template": null,
+   "written": "1e6808e6088fdaac4dfb348132f66b202ae8218bb9d92c11c15a6ccd889e1ced",
+   "how": "generated"
   }
  },
  "tools": {
