@@ -251,14 +251,14 @@ test('the privacy page describes the rating scale as the pinned API defines it',
   assert.match(privacy, /typed answers included, are encrypted in your browser/);
 });
 
-// Visit counting (sg-obs v1.4.0 from SovereignWebsite/Site__Template__Observability 6c57829, with the visitor id of
+// Visit counting (sg-obs v1.4.1 from SovereignWebsite/Site__Template__Observability f393b7a; v1.4.0 was 6c57829; with the visitor id of
 // Dinis's ~22:09Z decision, 30 days; Dinis, 15 Dec 2026 ~17:12Z,
 // relayed by cl-1.health.conductor, Site__Agent__Conductor 5e8b193). Byte for byte, on every page, and no note can hold
 // anything but the published fields.
 const OBS_FIELDS = ['v', 'type', 'site', 'path', 'pv', 'ref', 'screen', 'country', 'via', 'agent', 'visible_s', 'scroll', 'name', 'value', 'vid'];
 
-test('sg-obs.js is v1.4.0 byte for byte and its config adds nothing that widens a note', () => {
-  assert.equal(sha('site/assets/obs/sg-obs.js'), 'b7c3053ef8cba81304963edb4962d4bb5622f9c5030fc76d4f7148c0c13b295b');
+test('sg-obs.js is v1.4.1 byte for byte and its config adds nothing that widens a note', () => {
+  assert.equal(sha('site/assets/obs/sg-obs.js'), '00243a8e32c03a6f9e3c2264c35f39f547a69ee61a736a99fd7fe4a01d454223');
   const src = readFileSync('site/assets/obs/config.js', 'utf8');
   const cfg = JSON.parse(src.slice(src.indexOf('= ') + 2, src.lastIndexOf(';')));
   assert.equal(cfg.enabled, true);

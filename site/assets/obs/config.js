@@ -1,7 +1,7 @@
 // sg-obs config for health.sovereignweb.site, from SovereignWebsite/Site__Template__Observability sites/health.sovereignweb.site/site.json
 // (cl-1.observability@dinis, 15 Dec 2026), with enabled true, its about key dropped, and about_url and privacy_url pointed at this
 // site's /privacy/ page. The lane tokens and the key are public on purpose: a token can only append to its lane, the key can only
-// encrypt. Loaded before assets/obs/sg-obs.js (v1.4.0, byte for byte). visitor true and visitor_days 30: a random visitor
+// encrypt. Loaded before assets/obs/sg-obs.js (v1.4.1, byte for byte). visitor true and visitor_days 30: a random visitor
 // id that links this browser's visits (pseudonymous, not anonymous), replaced after 30 days, deleted under DNT/GPC
 // and by Pause (Dinis, 15 Dec 2026 ~22:09Z: "Add the visitor id to the policy, since we're not capturing any
 // sensitive data"). Visit counting: Dinis, 15 Dec 2026 ~17:12Z (relayed by
