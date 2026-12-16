@@ -7,28 +7,112 @@
    "name": "Health",
    "url": "https://health.sovereignweb.site/",
    "about": "A short health check-up you keep yourself: compare check-ups over time, with your record in your own Google Drive, not on our servers.",
-   "live": true
+   "live": true,
+   "menu": {
+    "links": [
+     [
+      "Start a check-up",
+      "/google/"
+     ],
+     [
+      "How it works",
+      "/how-it-works/"
+     ],
+     [
+      "Privacy",
+      "/privacy/"
+     ]
+    ],
+    "clinic": [
+     "For clinics",
+     "https://platform.health.sovereignweb.site/work-with-us/#clinicians"
+    ]
+   }
   },
   {
    "id": "wellness",
    "name": "Wellness",
    "url": "https://wellness.health.sovereignweb.site/",
    "about": "Wellness in the Sovereignty Health family. Client-side only; no person's data in the repository.",
-   "live": true
+   "live": true,
+   "menu": {
+    "links": [
+     [
+      "Check-up",
+      "https://health.sovereignweb.site/check-up/"
+     ],
+     [
+      "Start here",
+      "/start/"
+     ],
+     [
+      "Use with your AI",
+      "/agents/"
+     ]
+    ],
+    "clinic": [
+     "For clinics",
+     "https://platform.health.sovereignweb.site/work-with-us/#clinicians"
+    ]
+   }
   },
   {
    "id": "metrics",
    "name": "Health metrics",
    "url": "https://metrics.health.sovereignweb.site/",
    "about": "A personal health data repository: your files and records, kept in your own Google Drive, with a Google sign-in.",
-   "live": true
+   "live": true,
+   "menu": {
+    "links": [
+     [
+      "Your records",
+      "/records/"
+     ],
+     [
+      "Try the demo",
+      "/records/?demo=1"
+     ],
+     [
+      "Privacy",
+      "/privacy/"
+     ]
+    ]
+   }
   },
   {
    "id": "supplements",
    "name": "Supplements",
    "url": "https://supplements.health.sovereignweb.site/",
    "about": "Keep a record of the supplements you take, with photos and a daily log, in your own Google Drive, with a Google sign-in.",
-   "live": true
+   "live": true,
+   "menu": {
+    "links": [
+     [
+      "Your supplements",
+      "/supplements/"
+     ],
+     [
+      "Products",
+      "/products/"
+     ],
+     [
+      "Ingredients",
+      "/ingredients/"
+     ],
+     [
+      "Try the demo",
+      "/supplements/?demo=1"
+     ],
+     [
+      "Privacy",
+      "/privacy/"
+     ]
+    ],
+    "clinic": [
+     "For clinics",
+     "https://platform.health.sovereignweb.site/work-with-us/#clinicians"
+    ]
+   }
   },
   {
    "id": "skeleton",
@@ -41,7 +125,27 @@
     "upper_back",
     "lower_back"
    ],
-   "part": "the back and neck"
+   "part": "the back and neck",
+   "menu": {
+    "links": [
+     [
+      "Walking reveal",
+      "/experiments/cast/"
+     ],
+     [
+      "Atlas",
+      "/experiments/atlas/"
+     ],
+     [
+      "Start here",
+      "/start/"
+     ],
+     [
+      "Use with your AI",
+      "/agents/"
+     ]
+    ]
+   }
   },
   {
    "id": "simulation",
@@ -49,7 +153,39 @@
    "url": "https://simulation.health.sovereignweb.site/",
    "about": "\"What if\" simulations on a digital body: limitations in, stress points and side effects out. Client-side only; no person's data in the repository.",
    "live": true,
-   "part": "the whole body"
+   "part": "the whole body",
+   "menu": {
+    "links": [
+     [
+      "All runs",
+      "/runs/"
+     ],
+     [
+      "Squat",
+      "/runs/h1-tier-a/"
+     ],
+     [
+      "Forward bend",
+      "/runs/h2-tier-a/"
+     ],
+     [
+      "Stroke",
+      "/runs/h3-tier-b/"
+     ],
+     [
+      "Start here",
+      "/start/"
+     ],
+     [
+      "Use with your AI",
+      "/agents/"
+     ]
+    ],
+    "clinic": [
+     "For clinics",
+     "https://platform.health.sovereignweb.site/work-with-us/#clinicians"
+    ]
+   }
   },
   {
    "id": "shoulder",
@@ -61,7 +197,27 @@
     "left_shoulder",
     "right_shoulder"
    ],
-   "part": "the shoulder"
+   "part": "the shoulder",
+   "menu": {
+    "links": [
+     [
+      "Viewer",
+      "/viewer/"
+     ],
+     [
+      "Start here",
+      "/start/"
+     ],
+     [
+      "Use with your AI",
+      "/agents/"
+     ]
+    ],
+    "clinic": [
+     "For clinics",
+     "https://platform.health.sovereignweb.site/work-with-us/#clinicians"
+    ]
+   }
   },
   {
    "id": "elbow",
@@ -75,7 +231,27 @@
     "left_elbow",
     "right_elbow"
    ],
-   "part": "the elbow and arm"
+   "part": "the elbow and arm",
+   "menu": {
+    "links": [
+     [
+      "Viewer",
+      "/viewer/"
+     ],
+     [
+      "Start here",
+      "/start/"
+     ],
+     [
+      "Use with your AI",
+      "/agents/"
+     ]
+    ],
+    "clinic": [
+     "For clinics",
+     "https://platform.health.sovereignweb.site/work-with-us/#clinicians"
+    ]
+   }
   },
   {
    "id": "ankle",
@@ -87,14 +263,78 @@
     "left_ankle_foot",
     "right_ankle_foot"
    ],
-   "part": "the ankle and foot"
+   "part": "the ankle and foot",
+   "menu": {
+    "links": [
+     [
+      "Viewer",
+      "/viewer/"
+     ],
+     [
+      "Start here",
+      "/start/"
+     ],
+     [
+      "Use with your AI",
+      "/agents/"
+     ]
+    ],
+    "clinic": [
+     "For clinics",
+     "https://platform.health.sovereignweb.site/work-with-us/#clinicians"
+    ]
+   }
   },
   {
    "id": "platform",
    "name": "Platform",
    "url": "https://platform.health.sovereignweb.site/",
    "about": "The Sovereignty Health platform: the templates, the agents and the setup it offers, moved out of the health hub. Client-side only; no person's data in the repository.",
-   "live": true
+   "live": true,
+   "menu": {
+    "links": [
+     [
+      "Home",
+      "/"
+     ],
+     [
+      "Your data",
+      "/your-data/"
+     ],
+     [
+      "The template",
+      "/template/"
+     ],
+     [
+      "Agents",
+      "/agents/"
+     ],
+     [
+      "Proof",
+      "/proof/"
+     ],
+     [
+      "The cast",
+      "/cast/"
+     ],
+     [
+      "Research lab",
+      "/lab/"
+     ],
+     [
+      "My Knee Score",
+      "/my-knee-score/"
+     ],
+     [
+      "Work with us",
+      "/work-with-us/"
+     ],
+     [
+      "Get your own",
+      "/get-your-own/"
+     ]
+    ]
+   }
   }
  ]
 }

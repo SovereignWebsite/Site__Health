@@ -120,7 +120,18 @@ const familyList = '<ul class="health-family-list">\n' + family.sites.map((f) =>
 const credit = partial('footer-credit.html');
 const footAbout = partial('foot-about.html');
 const notice = partial('notice-line.html');
-const mastNav = partial('masthead-nav.html');
+// Build the public menu from the same manifest as the family bar. The account
+// switch still owns the signed-in links, independently of the clinic action.
+const hub = family.sites.find((s) => s.id === 'health');
+const platform = family.sites.find((s) => s.id === 'platform');
+const mastNav = '<nav class="local-links" aria-label="Health check">' + hub.menu.links.map(([label, url]) => {
+  if (!/^\/[a-z-]+\/$/.test(url)) throw Error('Expected a local Health page');
+  return `<a href="${escHtml(url)}">${escHtml(label)}</a>`;
+}).join('') + '</nav>';
+const [clinicLabel, clinicUrl] = hub.menu.clinic;
+if (clinicUrl !== platform.url + 'work-with-us/#clinicians') throw Error('Unexpected clinic destination');
+const clinicLink = linkable.has(platform.url)
+  ? `<a class="clinic" href="${escHtml(clinicUrl)}">${escHtml(clinicLabel)} <span aria-hidden="true">↗</span></a>` : '';
 // Each stylesheet's dark rules sit in assets/dark/<name>.css, linked right after it (darkLinks), so a page takes only
 // the dark rules of the stylesheets it loads, in the same order as the light ones.
 const style = '<script src="/js/health-theme.js"></script>\n<link rel="stylesheet" href="/family/health-family.css">\n<link rel="stylesheet" href="/assets/health-site.css">\n<link rel="stylesheet" href="/assets/dark/health-site.css">';
@@ -164,9 +175,10 @@ function transform(html, path) {
     s = s.replace(/<nav aria-labelledby="foot-about">[\s\S]*?<\/nav>/, footAbout);
     // No simulated credit meter in a live site's masthead (meter.mjs does nothing without #hc-credit).
     s = s.replace(/\s*<div id="hc-credit"[^>]*><\/div>/, '');
+    s = s.replace(/(<header class="mast">\s*<a class="brand"[^>]*>[\s\S]*?<\/svg>\s*)Health check/, (_, prefix) => prefix + escHtml(hub.name));
     // The masthead's own links: the capture journey, how it works and Privacy.
     const here = '/' + path.replace(/index\.html$/, '');
-    s = s.replace(/<nav aria-label="Health check">[\s\S]*?<\/nav>/, mastNav.replace(`href="${here}"`, `href="${here}" aria-current="page"`));
+    s = s.replace(/<nav aria-label="Health check">[\s\S]*?<\/nav>/, () => mastNav.replace(`href="${here}"`, `href="${here}" aria-current="page"`) + clinicLink);
     s = s.replace(/<a href="https:\/\/github\.com\/SovereignWebsite\/Site__Template__Health-Check">Source code<\/a>/g,
       '<a href="https://github.com/SovereignWebsite/Site__Health">Source code</a>');
     // The credit goes inside the page's last footer (one contentinfo landmark), or in a new one if it has none.
