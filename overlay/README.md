@@ -53,6 +53,6 @@ Site__Health is a white label of SovereignWebsite/Site__Template__Health-Check (
 
 ### Two levels of navigation
 
-The order and live flags in `files/family/family.json` drive the teal family bar. Each site's `menu` object holds the local destinations in reading order and an optional clinic link. The hub renders the public links during sync. The signed-in menu is still controlled by health-nav.mjs. The older masthead-nav.html partial is unused.
+The order and live flags in `files/family/family.json` drive the teal family bar. Each site's `menu` object holds the local destinations in reading order and an optional clinic link. The hub renders the public links during sync. The signed-in menu is still controlled by health-nav.mjs. The masthead keeps the name "Health check" (as in the target design); the family bar says "Health".
 
 For a site with a pinned family directory, copy that site's menu object to tools/local-menu.json. Run python3 tools/build_local.py from the site repository, then node tools/catalogue.mjs for Supplements. Platform uses python3 -I tools/build_pages.py instead. Review changed pages with the local keeper. The pinned bar files remain independent of these menu updates.

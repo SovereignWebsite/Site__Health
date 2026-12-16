@@ -175,7 +175,8 @@ function transform(html, path) {
     s = s.replace(/<nav aria-labelledby="foot-about">[\s\S]*?<\/nav>/, footAbout);
     // No simulated credit meter in a live site's masthead (meter.mjs does nothing without #hc-credit).
     s = s.replace(/\s*<div id="hc-credit"[^>]*><\/div>/, '');
-    s = s.replace(/(<header class="mast">\s*<a class="brand"[^>]*>[\s\S]*?<\/svg>\s*)Health check/, (_, prefix) => prefix + escHtml(hub.name));
+    // The masthead keeps the template's name, "Health check", as in Dinis's target design (16 Dec 2026); the family bar
+    // says "Health" (cl-8.health.site review of cg-1 PR #4, N1).
     // The masthead's own links: the capture journey, how it works and Privacy.
     const here = '/' + path.replace(/index\.html$/, '');
     s = s.replace(/<nav aria-label="Health check">[\s\S]*?<\/nav>/, () => mastNav.replace(`href="${here}"`, `href="${here}" aria-current="page"`) + clinicLink);

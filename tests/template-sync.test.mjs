@@ -474,6 +474,48 @@ test('the family bar keeps one row at every width and scrolls sideways, so it ne
   assert.match(css, /body:has\(\.health-sites\) \.family-credit \{ --family-top:4\.4rem \}/, 'the Sovereign Website menu clears the version strip and the bar');
 });
 
+// Two navigation levels (brief 2a F4; cg-1 PR #4): each family site's local menu lives in family.json, and the hub's
+// masthead is drawn from its own entry. Every site copies family.json byte for byte, so its shape is checked here.
+test('every family site has a local menu of label and address pairs; the clinic link goes to the Platform', () => {
+  const sites = familyData().sites;
+  const hosts = new Set(sites.map((x) => new URL(x.url).host));
+  const platform = sites.find((x) => x.id === 'platform');
+  for (const x of sites) {
+    assert.ok(x.menu && Array.isArray(x.menu.links) && x.menu.links.length >= 1 && x.menu.links.length <= 12, `${x.id}: a menu of 1 to 12 links`);
+    for (const pair of x.menu.links) {
+      assert.ok(Array.isArray(pair) && pair.length === 2 && pair.every((v) => typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= 200), `${x.id}: [label, address]`);
+      const [label, url] = pair;
+      assert.ok(label.length <= 40 && !/[<>]/.test(label), `${x.id}: a short plain label (${label})`);
+      if (url.startsWith('/')) assert.match(url, /^\/[a-z0-9/-]*(\?[a-z0-9=&-]+)?$/, `${x.id}: a local path (${url})`);
+      else assert.ok(new URL(url).protocol === 'https:' && hosts.has(new URL(url).host), `${x.id}: an https address on a family site (${url})`);
+    }
+    if (x.menu.clinic !== undefined) assert.deepEqual(x.menu.clinic, ['For clinics', platform.url + 'work-with-us/#clinicians'], `${x.id}: the clinic link`);
+  }
+});
+
+test("the hub's masthead links are its family.json menu, in order, on every page with the masthead, and its logo is the licensed one", () => {
+  const hub = familyData().sites.find((x) => x.id === 'health');
+  for (const [, url] of hub.menu.links) assert.ok(existsSync(`site${url}index.html`), `${url} is a page of this site`);
+  const want = hub.menu.links.map(([label, url]) => `<a href="${url}"`);
+  let pages = 0;
+  const walkHtml = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walkHtml(`${dir}/${e.name}`) : e.name === 'index.html' ? [`${dir}/${e.name}`] : []);
+  for (const file of walkHtml('site')) {
+    const html = readFileSync(file, 'utf8');
+    if (!html.includes('<header class="mast">')) continue;
+    pages++;
+    const nav = (html.match(/<nav class="local-links" aria-label="Health check">([\s\S]*?)<\/nav>/) || [])[1];
+    assert.ok(nav, `${file}: the masthead menu`);
+    const got = [...nav.matchAll(/<a href="[^"]+"/g)].map((m) => m[0]);
+    assert.deepEqual(got, want, `${file}: the menu from family.json`);
+    assert.ok(html.includes(`<a class="clinic" href="${hub.menu.clinic[1]}">`), `${file}: For clinics`);
+    assert.match(html, /<header class="mast">\s*<a class="brand"[^>]*>[\s\S]*?<\/svg>\s*Health check\s*</, `${file}: the masthead keeps "Health check"`);
+  }
+  assert.ok(pages >= 10, 'the masthead pages are found');
+  const lic = JSON.parse(readFileSync('site/assets/brand.LICENCES.json', 'utf8'));
+  assert.equal(sha('site/assets/brand.svg'), lic.sha256, 'brand.svg is the licensed file');
+  assert.equal(lic.licence, 'CC BY 4.0');
+});
+
 // Keyboard focus on the family bar is visible on every site (WCAG 2.2 non-text contrast, at least 3:1): the bar's own
 // focus-visible rule draws a solid outline of at least 2px whose colour reaches 3:1 against the teal band.
 test('the family bar shows a focus ring of at least 3:1 against its teal band', () => {
