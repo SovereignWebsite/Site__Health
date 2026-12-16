@@ -153,3 +153,13 @@ body main > :is(.fam-hero,.hub.hero) {
   .health-home .hub.hero .intro a.google-login { padding:.75rem 1rem }
   .health-home .hub.hero .intro .fine { margin:.5rem 0 }
 }
+/* Shared pulse signature and the hub's local identity. */
+body .health-sites a:first-child,.health-home:has(.hub) .mast .brand {
+  display:inline-flex; align-items:center;
+}
+body .health-sites a:first-child { background:url(/family/brand.svg) left center/1.42rem no-repeat; padding-left:1.8rem }
+body .health-sites a:first-child::before { margin-right:.24em }
+.health-home:has(.hub) .mast .brand svg { display:none }
+.health-home:has(.hub) .mast .brand::before {
+  content:""; width:2rem; height:2rem; background:url(/family/brand.svg) center/contain no-repeat
+}

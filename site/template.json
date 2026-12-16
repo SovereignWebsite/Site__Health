@@ -1026,6 +1026,16 @@
    "written": "b7c3053ef8cba81304963edb4962d4bb5622f9c5030fc76d4f7148c0c13b295b",
    "how": "overlay"
   },
+  "family/brand.LICENCES.json": {
+   "template": null,
+   "written": "8f806c08008734bac80962457c14ad66f5dd0de11ca060ab76944ff2b6958dc2",
+   "how": "overlay"
+  },
+  "family/brand.svg": {
+   "template": null,
+   "written": "3ff42632fc2a4562d881ed8d33be4cd56fe9905e7d6f21ba97e7225f5658cda2",
+   "how": "overlay"
+  },
   "family/family.json": {
    "template": null,
    "written": "06db6865c4921ebbaef68ad96ce7dcb910bab4f65eb6214cc6b877afd8fdb8a4",
@@ -1048,7 +1058,7 @@
   },
   "family/health-family.css": {
    "template": null,
-   "written": "3a2001ba7ce6ab6bb1aee1cb38244fa2175bccb68ae676c097202333ea1ef9c3",
+   "written": "f951b1bf19cb3144192a90fe955cf347a493cd58e1d40a4690160dcc33699c49",
    "how": "overlay"
   },
   "family/health-family.mjs": {
