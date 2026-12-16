@@ -594,3 +594,13 @@ test('a Light choice wins on a dark device: switch pages\' sheets keep their dev
   assert.equal(manifest.files['assets/admin-timeline.css'].how, 'transformed');
   assert.match(readFileSync('site/assets/dark/admin-timeline.css', 'utf8'), /\.timeline-page \.tl-track \{ background:#1c3539 \}/);
 });
+
+test('every page with the site footer links the platform: For clinics and Build your own', () => {
+  const pages = Object.keys(manifest.files).filter((p) => p.endsWith('.html') && readFileSync(`site/${p}`, 'utf8').includes('id="foot-about"'));
+  assert.ok(pages.length >= 5, 'the pages with the About footer (six today)');
+  for (const p of pages) {
+    const s = readFileSync(`site/${p}`, 'utf8');
+    assert.match(s, /<a href="https:\/\/platform\.health\.sovereignweb\.site\/work-with-us\/#clinicians">For clinics<\/a>/, p);
+    assert.match(s, /<a href="https:\/\/platform\.health\.sovereignweb\.site\/">Build your own<\/a>/, p);
+  }
+});
