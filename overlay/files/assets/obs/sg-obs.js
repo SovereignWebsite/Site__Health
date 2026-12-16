@@ -1,19 +1,15 @@
-/* sg-obs v1.4.0: as v1.3.1, with the visitor id given a lifetime and removed under Do Not Track or GPC.
+/* sg-obs v1.4.1: as v1.4.0, with the "What this page sent" panel made keyboard friendly. Nothing sent changes.
  *
- * From SovereignWebsite/Site__Template__Observability (cl-1.observability@dinis). Changes from v1.3.1, only when the
- * site's config says "visitor": true (Semgrep's conditions, via cl-1.health.site; Dinis Cruz's yes to the visitor id
- * on 15 December 2026, 22:08Z):
- *   - The id is stored as {"id": 16 hex, "made": "YYYY-MM-DD"} under `visitor_key` (default "sg.obs.vid"). After
- *     `visitor_days` days (default 30, from 1 to 365) the browser draws a new one. Only the id is sent, never the date.
- *     A value in the old v1.3 form (bare 16 hex) is replaced by a new id with today's date.
- *   - If the browser sends Do Not Track or Global Privacy Control, any stored id is deleted on every page load.
- *   - The Pause switch and the panel state the lifetime.
- * The id is random (crypto.getRandomValues), not derived from the device or the person, never a cookie, per site.
- * With it on, notes are pseudonymous, not anonymous. Everything else is v1.3.1, v1.2.0 and v1.1.0: read their headers.
+ * From SovereignWebsite/Site__Template__Observability (cl-8.health.observability@dinis). Changes from v1.4.0, found
+ * by cl-8.programme.dev on the Elbow and Shoulder sites:
+ *   - Closing the panel (its Close button, the Escape key or the opening button again) returns focus to the element
+ *     that was focused when it opened (normally the "What this page sent" button), if that element is still on the page.
+ *   - The Escape key closes the panel while it is open; the listener is removed when it closes.
+ * Everything else is v1.4.0 (visitor id lifetime, Do Not Track and GPC), v1.3.1, v1.2.0 and v1.1.0: read their headers.
  */
 (function () {
   'use strict'
-  var api = { sent: function () { return [] }, event: function () { return false }, version: '1.4.0' }
+  var api = { sent: function () { return [] }, event: function () { return false }, version: '1.4.1' }
   window.SGObs = api
   try {
     var el = document.getElementById('sg-obs-config')
@@ -163,7 +159,8 @@
     }
 
     // The reader's controls: the Pause switch (v1.0.0) and the transparency panel (v1.1.0)
-    var panel = null, list = null
+    var panel = null, list = null, opener = null
+    var onKey = function (e) { if (panel && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); openPanel() } }
     var row = function (label, item) {
       var box = document.createElement('div'); box.style.cssText = 'border-top:1px solid rgba(127,127,127,.35);padding:8px 0'
       var h = document.createElement('div'); h.style.cssText = 'font-weight:600'; h.textContent = label
@@ -179,7 +176,13 @@
       if (!log.length && finished) list.appendChild(document.createTextNode('Nothing has been sent from this page.'))
     }
     var openPanel = function () {
-      if (panel) { panel.remove(); panel = null; list = null; return }
+      if (panel) {
+        panel.remove(); panel = null; list = null; document.removeEventListener('keydown', onKey)
+        var o = opener; opener = null
+        if (o && o.focus && document.body.contains(o)) o.focus()
+        return
+      }
+      opener = document.activeElement
       panel = document.createElement('aside'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'What this page sent')
       panel.style.cssText = 'position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);overflow:auto;z-index:2147483000;padding:16px;box-sizing:border-box;background:Canvas;color:CanvasText;border-left:1px solid rgba(127,127,127,.5);box-shadow:-4px 0 16px rgba(0,0,0,.2);font:14px/1.45 system-ui,sans-serif'
       var close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close'; close.style.cssText = 'float:right;font:inherit'; close.onclick = openPanel
@@ -191,7 +194,7 @@
       var sw = document.createElement('p'); sw.setAttribute('data-sg-obs-switch', ''); sw.style.cssText = 'margin:0 0 8px'
       list = document.createElement('div')
       panel.appendChild(close); panel.appendChild(h); panel.appendChild(p); panel.appendChild(links); panel.appendChild(sw); panel.appendChild(list)
-      document.body.appendChild(panel); drawSwitch(); redraw(); close.focus()
+      document.body.appendChild(panel); document.addEventListener('keydown', onKey); drawSwitch(); redraw(); close.focus()
     }
     var drawSwitch = function () {
       Array.prototype.forEach.call(document.querySelectorAll('[data-sg-obs-switch]'), function (s) {

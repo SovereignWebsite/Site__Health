@@ -1018,12 +1018,12 @@
   },
   "assets/obs/config.js": {
    "template": null,
-   "written": "ae3199e4a9e961a4d167573428ef80b9eb155b450140844c9636588aa3f813c3",
+   "written": "91ae60c274c6bd8ab7bd52b6461db47bb29d567aaa635d46c6ceda1397acb11b",
    "how": "overlay"
   },
   "assets/obs/sg-obs.js": {
    "template": null,
-   "written": "b7c3053ef8cba81304963edb4962d4bb5622f9c5030fc76d4f7148c0c13b295b",
+   "written": "00243a8e32c03a6f9e3c2264c35f39f547a69ee61a736a99fd7fe4a01d454223",
    "how": "overlay"
   },
   "family/family.json": {
