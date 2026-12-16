@@ -563,7 +563,7 @@
   },
   "index.html": {
    "template": "1862a0f2461955dd620aaf314aaf7b09fd2753d83c89c43f960304ff98a3ead4",
-   "written": "be9833b793468c7c3ae274b83757271708ed1a114de665e3fd9a11a7302cfdf4",
+   "written": "8ebfeb7ca18131cd77ddb396a11571d3257a196368dae4dd946d5d35f7164767",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -1013,7 +1013,7 @@
   },
   "assets/health-site.css": {
    "template": null,
-   "written": "7a2e181b2f7d72493e40ca507bb1fbd392816f99116cd28e85613b45bff653e6",
+   "written": "ded58c071f87bc910ea44191c8e081e352c77dc622a7dd188eb78d7404839930",
    "how": "overlay"
   },
   "assets/obs/config.js": {
@@ -1024,6 +1024,21 @@
   "assets/obs/sg-obs.js": {
    "template": null,
    "written": "b7c3053ef8cba81304963edb4962d4bb5622f9c5030fc76d4f7148c0c13b295b",
+   "how": "overlay"
+  },
+  "assets/stride.jpg": {
+   "template": null,
+   "written": "292645a82cc3301374f71a7dd01f251e71abf569404b97b1e014728299bfbfc4",
+   "how": "overlay"
+  },
+  "assets/stride.mp4": {
+   "template": null,
+   "written": "23dcdb80f290c41b8bfe090feec412d2fddfac07831fbd2b91158a8b412cfabd",
+   "how": "overlay"
+  },
+  "assets/stride.webm": {
+   "template": null,
+   "written": "2c0f2604f2b7c857e82378488d2a0d4e31efb27fc18ccddca2cb2a7cf47febc1",
    "how": "overlay"
   },
   "family/family.json": {
@@ -1114,7 +1129,7 @@
   },
   "assets/dark/health-site.css": {
    "template": null,
-   "written": "ee99e988f0a1a43a36a2296f218081d880873efa9faf0b6095c0cc0653471032",
+   "written": "b3ed5214e55367605446a0d7422f39d301a80b8dd84a38ee0669266286c0e857",
    "how": "generated"
   },
   "assets/dark/health.css": {
