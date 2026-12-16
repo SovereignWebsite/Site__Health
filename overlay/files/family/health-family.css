@@ -33,7 +33,7 @@
    since the bar keeps one row at every width. A site without the strip only gets a small gap. */
 .health-sites ~ .family-credit, body:has(.health-sites) .family-credit { --family-top:4.4rem }
 @media print { .health-sites { display:none } }
-/* Field Guide (light) and Motion Lab (dark) page frame, from cg-1 (ChatGPT) 41de2e8, for the sites' own pages: put
+/* Field Guide (light) and Motion Lab (dark) page frame, from cg-1 41de2e8, for the sites' own pages: put
    class="fam-page" on body and use .fam-hero (.intro, .eyebrow, h1, .lede, .actions, .fine, .fam-primary), .fam-orbit
    (the character in its ring), .fam-regions and .fam-notes. The family bar above keeps its own colours on every site
    (cl-8.omkneehealth.site review F1, F2); a site's own header and hub rules stay in that site's stylesheet (F3). */
