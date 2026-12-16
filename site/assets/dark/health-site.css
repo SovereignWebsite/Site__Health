@@ -14,5 +14,14 @@
 :where(:root[data-theme="dark"]) .theme-switch button { color: #bdebef }
 :where(:root[data-theme="dark"]) .theme-switch button[aria-pressed="true"] { background: #bdebef; color: #0a1019 }
 :where(:root[data-theme="dark"]) .theme-switch button:focus-visible { outline: 2px solid #406ecc }
+:where(:root[data-theme="dark"]) .hub.hero .hub-figure:not([hidden]) { background: transparent; color: var(--fam-copy) }
+:where(:root[data-theme="dark"]) .hub.hero .hub-figure::before { background: radial-gradient(circle closest-side,transparent 75%,var(--fam-rule) 75.25%,transparent 75.6%,transparent 97%,var(--fam-rule) 97.25%,transparent 97.6%),
+    radial-gradient(ellipse closest-side,var(--fam-glow),transparent) }
+:where(:root[data-theme="dark"]) .hub.hero :is(.hub-areas,.hub-controls) { color: var(--fam-copy) }
+:where(:root[data-theme="dark"]) .hub.hero :is(.hub-areas,.hub-controls) :is(button,select) { background: var(--fam-sheet); border: 1px solid var(--fam-rule); color: var(--fam-ink) }
+:where(:root[data-theme="dark"]) .hub.hero :is(.hub-areas,.hub-controls) button:is(:hover,[aria-pressed=true]) { color: var(--fam-on); background: var(--fam-accent) }
+:where(:root[data-theme="dark"]) .hub.hero .hub-figure .hub-pick { color: var(--fam-ink) }
+:where(:root[data-theme="dark"]) .hub.hero .hub-controls label { color: var(--fam-copy) }
+:where(:root[data-theme="dark"]) .hub.hero .hub-note { color: var(--fam-copy) }
 :where(:root[data-theme="dark"]) body:has(header.top) .health-credit { color:#a8a69e; border-top-color:#3a3a36 }
 :where(:root[data-theme="dark"]) body:has(header.top) .health-credit a { color:#7fc3a0 }

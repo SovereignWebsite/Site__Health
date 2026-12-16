@@ -445,7 +445,16 @@ test('the home page lists every health site, linking the live ones', () => {
 test('the family bar keeps one row at every width and scrolls sideways, so it never grows over what follows it', () => {
   const css = readFileSync('site/family/health-family.css', 'utf8');
   assert.match(css, /\.health-sites \{ display:flex; flex-wrap:nowrap;[^}]*height:2\.6rem;[^}]*overflow-x:auto/, 'one row at every width');
-  assert.doesNotMatch(css, /flex-wrap:wrap/);
+  // Every rule for the bar, wherever it sits in the file: never wraps, keeps its own teal band, and adds no generated
+  // text to its links (cl-8.omkneehealth.site review of cg-1 41de2e8, F1 and F2). Other family classes may wrap.
+  const bar = [...css.matchAll(/([^{}]*\.health-sites[^{}]*)\{([^}]*)\}/g)].map(([, sel, body]) => [sel.trim(), body]);
+  assert.ok(bar.length >= 5, 'the bar rules are found');
+  for (const [sel, body] of bar) {
+    assert.doesNotMatch(body, /flex-wrap:\s*wrap/, `${sel}: the bar keeps one row`);
+    assert.doesNotMatch(sel, /::?(before|after)/, `${sel}: no generated text on the bar`);
+    if (/^\.health-sites$/.test(sel) && /background:/.test(body)) assert.match(body, /background:#103e42/, `${sel}: the teal band`);
+    assert.ok(!/^body\s+\.health-sites/.test(sel), `${sel}: no page-level override of the bar`);
+  }
   assert.match(css, /\.health-sites a \{[^}]*white-space:nowrap/);
   assert.match(css, /body:has\(\.health-sites\) \.family-credit \{ --family-top:4\.4rem \}/, 'the Sovereign Website menu clears the version strip and the bar');
 });

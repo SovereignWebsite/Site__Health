@@ -29,8 +29,10 @@
    since the bar keeps one row at every width. A site without the strip only gets a small gap. */
 .health-sites ~ .family-credit, body:has(.health-sites) .family-credit { --family-top:4.4rem }
 @media print { .health-sites { display:none } }
-/* Field Guide / Motion Lab. Scope the page palette to participating pages.
-   Existing family bar layout and version/credit offsets remain unchanged. */
+/* Field Guide (light) and Motion Lab (dark) page frame, from cg-1 (ChatGPT) 41de2e8, for the sites' own pages: put
+   class="fam-page" on body and use .fam-hero (.intro, .eyebrow, h1, .lede, .actions, .fine, .fam-primary), .fam-orbit
+   (the character in its ring), .fam-regions and .fam-notes. The family bar above keeps its own colours on every site
+   (cl-8.omkneehealth.site review F1, F2); a site's own header and hub rules stay in that site's stylesheet (F3). */
 :root {
   --fam-sheet:#fffdf6; --fam-glow:#cce5d9; --fam-on:#fff;
   --fam-display:Georgia,serif; --fam-em:#99431f;
@@ -47,109 +49,71 @@
     --fam-display:var(--fam-font); --fam-em:#90e1ee;
   }
 }
-body:is(.fam-page,.health-home:has(.hub)) {
+body.fam-page {
   --home-width:min(75rem,100% - 2 * var(--gutter,1rem));
   background:var(--fam-paper); color:var(--fam-ink); font-family:var(--fam-font);
 }
-body .health-sites {
-  background:var(--fam-paper); color:var(--fam-copy);
-  gap:clamp(.8rem,1.75vw,1.85rem); border-bottom:1px solid var(--fam-rule);
-  scrollbar-color:var(--fam-rule) transparent;
-}
-body .health-sites::-webkit-scrollbar-thumb { background:var(--fam-rule) }
-body .health-sites a { color:var(--fam-copy); font-size:.83rem; font-weight:400 }
-body .health-sites a[aria-current] { color:var(--fam-em); font-weight:700 }
-body .health-sites a:first-child { color:var(--fam-ink); font-weight:700; font-size:1rem; letter-spacing:-.035em }
-body .health-sites a:first-child::before { content:"Sovereign " }
-body .health-sites a:focus-visible { outline:2px solid var(--fam-accent); outline-offset:2px }
-.health-home:has(.hub) .mast {
-  border-color:var(--fam-rule); background:transparent; padding-block:.55rem;
-}
-.health-home:has(.hub) .mast :is(.brand,nav a) { color:var(--fam-ink) }
-.health-home:has(.hub) .mast .brand { font-size:1.15rem }
-.health-home:has(.hub) .mast .brand svg { width:1.6rem; height:1.6rem }
-.health-home:has(.hub) .mast .theme-switch { border-color:var(--fam-rule) }
-.health-home:has(.hub) .mast .theme-switch button { color:var(--fam-ink) }
-.health-home:has(.hub) .mast .theme-switch button[aria-pressed=true] { background:var(--fam-accent); color:var(--fam-on) }
-body main > :is(.fam-hero,.hub.hero) {
+body main > .fam-hero {
   display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);
   gap:2.5%; align-items:center; padding-block:clamp(1rem,2.6vw,2.5rem);
 }
-:is(.fam-hero,.hub.hero) .intro { min-width:0; max-width:35rem }
-:is(.fam-hero,.hub.hero) .intro h1 {
+.fam-hero .intro { min-width:0; max-width:35rem }
+.fam-hero .intro h1 {
   margin:.85rem 0 1.35rem; max-width:8.6em; text-wrap:balance;
   color:var(--fam-em); font:italic 400 clamp(3.4rem,6vw,5.6rem)/1.01 var(--fam-display);
   letter-spacing:-.063em;
 }
-:is(.fam-hero,.hub.hero) .intro h1::first-line { font-style:normal; color:var(--fam-ink) }
-:is(.fam-hero,.hub.hero,.fam-notes,.health-home .band) .eyebrow {
+.fam-hero .intro h1::first-line { font-style:normal; color:var(--fam-ink) }
+:is(.fam-hero,.fam-notes) .eyebrow {
   font:700 .76rem/1.4 var(--fam-font); letter-spacing:.13em; text-transform:uppercase; color:var(--fam-em);
 }
-:is(.fam-hero,.hub.hero,.fam-notes,.health-home .band) .eyebrow::before {
+:is(.fam-hero,.fam-notes) .eyebrow::before {
   content:""; display:inline-block; width:1.8rem; height:1px; margin:0 .7rem .28em 0; background:currentColor;
 }
-:is(.fam-hero,.hub.hero) .intro .lede { max-width:39ch; font:400 clamp(1.05rem,1.44vw,1.26rem)/1.52 var(--fam-font); color:var(--fam-copy) }
-:is(.fam-hero,.hub.hero) .actions { gap:1.25rem; margin:1.55rem 0 1.2rem }
-:is(.fam-hero,.hub.hero) .intro .fine { max-width:52ch; color:var(--fam-copy); font:.88rem/1.55 var(--fam-font) }
-.health-home:has(.hub) main a,.fam-hero a { color:var(--fam-accent); text-underline-offset:.2em }
-.health-home .hub.hero a.google-login,.fam-hero .fam-primary {
+.fam-hero .intro .lede { max-width:39ch; font:400 clamp(1.05rem,1.44vw,1.26rem)/1.52 var(--fam-font); color:var(--fam-copy) }
+.fam-hero .actions { gap:1.25rem; margin:1.55rem 0 1.2rem }
+.fam-hero .intro .fine { max-width:52ch; color:var(--fam-copy); font:.88rem/1.55 var(--fam-font) }
+.fam-hero a { color:var(--fam-accent); text-underline-offset:.2em }
+.fam-hero .fam-primary {
   background:var(--fam-accent); color:var(--fam-on); border:0; border-radius:.55rem; padding:.85rem 1.45rem;
 }
-:is(.fam-hero,.hub.hero) :is(.fam-orbit,.hub-figure):not([hidden]) {
+.fam-hero .fam-orbit:not([hidden]) {
   display:grid; grid-template-columns:minmax(0,1fr); width:100%; min-width:0; margin:0;
   padding:0; background:transparent; color:var(--fam-copy); justify-items:center; position:relative; isolation:isolate;
 }
-:is(.fam-orbit,.hub-figure)[hidden] { display:none }
-:is(.fam-hero,.hub.hero) :is(.fam-orbit,.hub-figure)::before {
+.fam-orbit[hidden] { display:none }
+.fam-hero .fam-orbit::before {
   content:""; grid-area:1/1; align-self:center; justify-self:center;
   position:relative; align-self:stretch; height:auto; width:100%; pointer-events:none; z-index:-1;
   background:radial-gradient(circle closest-side,transparent 75%,var(--fam-rule) 75.25%,transparent 75.6%,transparent 97%,var(--fam-rule) 97.25%,transparent 97.6%),
     radial-gradient(ellipse closest-side,var(--fam-glow),transparent);
   opacity:.72;
 }
-:is(.fam-hero,.hub.hero) :is(.fam-orbit,.hub-figure) canvas {
+.fam-hero .fam-orbit canvas {
   grid-area:1/1; display:block; width:auto; max-width:100%; height:clamp(21rem,min(51vh,36vw),30rem);
   object-fit:contain; margin:auto;
 }
-:is(.fam-hero,.hub.hero) :is(.fam-regions,.hub-areas,.hub-controls) {
-  display:flex; flex-wrap: wrap; justify-content:center; align-items:center; gap:.45rem;
+.fam-hero .fam-regions {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.45rem;
   margin:.4rem 0; color:var(--fam-copy);
 }
-:is(.fam-hero,.hub.hero) :is(.fam-regions,.hub-areas,.hub-controls) :is(button,select) {
+.fam-hero .fam-regions :is(button,select) {
   background:var(--fam-sheet); border:1px solid var(--fam-rule); border-radius:.5rem;
   font:700 .81rem/1.2 var(--fam-font); color:var(--fam-ink); min-height:2.35rem; padding:.45rem .68rem; cursor:pointer;
 }
-:is(.fam-hero,.hub.hero) :is(.fam-regions,.hub-areas,.hub-controls) button:is(:hover,[aria-pressed=true]) {
-  color:var(--fam-on); background:var(--fam-accent)
-}
-:is(.fam-hero,.hub.hero) :is(button,select,canvas,a):focus-visible { outline:3px solid var(--fam-em); outline-offset:3px }
-.hub.hero .hub-figure .hub-pick { color:var(--fam-ink); margin:.25rem 0; font:.94rem/1.4 var(--fam-font); min-height:1.4em }
-.hub.hero .hub-controls label { color:var(--fam-copy) }
-.hub.hero .hub-note { color:var(--fam-copy); margin:.35rem auto; font-size:.8rem }
-.health-home:has(.hub) main .band,.fam-notes,.fam-footer {
-  border-top:1px solid var(--fam-rule); margin:0; padding:2.1rem 0; color:var(--fam-copy)
-}
-.health-home:has(.hub) .band .band-head,.fam-notes .band-head {
+.fam-hero .fam-regions button:is(:hover,[aria-pressed=true]) { color:var(--fam-on); background:var(--fam-accent) }
+.fam-hero :is(button,select,canvas,a):focus-visible { outline:3px solid var(--fam-em); outline-offset:3px }
+.fam-notes,.fam-footer { border-top:1px solid var(--fam-rule); margin:0; padding:2.1rem 0; color:var(--fam-copy) }
+.fam-notes .band-head {
   max-width:none; display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1fr) auto; gap:.5rem 2.2rem; align-items:start
 }
-.health-home:has(.hub) .band .band-head :is(h2,.lede,.eyebrow,.more),.fam-notes .band-head > * { margin:0; text-align:left }
-.health-home:has(.hub) .band .band-head h2,.fam-notes h2 { grid-column:1; color:var(--fam-ink); font:400 clamp(1.7rem,2.7vw,2.45rem)/1.1 var(--fam-display); letter-spacing:-.04em }
-.health-home:has(.hub) .band .band-head .lede,.fam-notes .lede { grid-area:1/2/3/3; color:var(--fam-copy); font:1rem/1.55 var(--fam-font) }
-.health-home:has(.hub) .band .more { grid-area:1/3/3/4; align-self:center }
+.fam-notes .band-head > * { margin:0; text-align:left }
+.fam-notes h2 { grid-column:1; color:var(--fam-ink); font:400 clamp(1.7rem,2.7vw,2.45rem)/1.1 var(--fam-display); letter-spacing:-.04em }
+.fam-notes .lede { grid-area:1/2/3/3; color:var(--fam-copy); font:1rem/1.55 var(--fam-font) }
 @media(max-width:850px) {
-  body main > :is(.fam-hero,.hub.hero) { grid-template-columns:minmax(0,1fr); gap:1rem }
-  :is(.fam-hero,.hub.hero) .intro h1 { font-size:clamp(2.6rem,11vw,4rem); margin:.55rem 0 .8rem }
-  :is(.fam-hero,.hub.hero) .actions { gap:.8rem; margin:1rem 0 }
-  :is(.fam-hero,.hub.hero) :is(.fam-orbit,.hub-figure) canvas { height:min(81vw,23rem) }
-  .health-home:has(.hub) .band .band-head,.fam-notes .band-head { display:flex; flex-direction:column; gap:.75rem }
-}
-@media(max-width:680px) {
-  .health-home:has(.hub) header.mast { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.25rem; padding-block:.5rem 0 }
-  .health-home:has(.hub) header.mast .theme-switch { grid-area:1/2; margin:0 }
-  .health-home:has(.hub) header.mast nav { grid-area:2/1/3/3; display:flex; flex-wrap: wrap; width:100%; gap:0 1rem; justify-content:flex-start }
-  .health-home:has(.hub) header.mast nav a { min-height:2.45rem }
-  .health-home .hub.hero .intro .actions { justify-content:flex-start; gap:.55rem 1rem; margin:.85rem 0 }
-  .health-home .hub.hero .intro .actions a { width:auto; font-size:.88rem }
-  .health-home .hub.hero .intro a.google-login { padding:.75rem 1rem }
-  .health-home .hub.hero .intro .fine { margin:.5rem 0 }
+  body main > .fam-hero { grid-template-columns:minmax(0,1fr); gap:1rem }
+  .fam-hero .intro h1 { font-size:clamp(2.6rem,11vw,4rem); margin:.55rem 0 .8rem }
+  .fam-hero .actions { gap:.8rem; margin:1rem 0 }
+  .fam-hero .fam-orbit canvas { height:min(81vw,23rem) }
+  .fam-notes .band-head { display:flex; flex-direction:column; gap:.75rem }
 }
