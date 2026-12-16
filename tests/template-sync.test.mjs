@@ -474,6 +474,21 @@ test('the family bar keeps one row at every width and scrolls sideways, so it ne
   assert.match(css, /body:has\(\.health-sites\) \.family-credit \{ --family-top:4\.4rem \}/, 'the Sovereign Website menu clears the version strip and the bar');
 });
 
+// Keyboard focus on the family bar is visible on every site (WCAG 2.2 non-text contrast, at least 3:1): the bar's own
+// focus-visible rule draws a solid outline of at least 2px whose colour reaches 3:1 against the teal band.
+test('the family bar shows a focus ring of at least 3:1 against its teal band', () => {
+  const css = readFileSync('site/family/health-family.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].find(([, sel, body]) => sel.split(',').some((x) => x.trim() === '.health-sites a:focus-visible') && /outline:/.test(body));
+  assert.ok(rule, '.health-sites a:focus-visible sets an outline');
+  const [, width, colour] = rule[2].match(/outline:\s*(\d+(?:\.\d+)?)px\s+solid\s+(#[0-9a-fA-F]{3,6})/) || [];
+  assert.ok(Number(width) >= 2, 'at least 2px wide');
+  const lum = (hex) => { let h = hex.slice(1); if (h.length === 3) h = [...h].map((c) => c + c).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0); };
+  const band = (css.match(/\.health-sites \{[^}]*background:(#[0-9a-fA-F]{6})/) || [])[1];
+  assert.ok(band, 'the band colour is found');
+  const [hi, lo] = [lum(colour), lum(band)].sort((a, b) => b - a);
+  assert.ok((hi + 0.05) / (lo + 0.05) >= 3, `focus ring ${colour} on ${band}: ${((hi + 0.05) / (lo + 0.05)).toFixed(2)}:1`);
+});
+
 // The hub (Dinis, 15 Dec 2026 ~22:52Z, relayed by cl-1.health.conductor): health.sovereignweb.site opens with "How are
 // you feeling today?" and Digital Me; a touch on a body area says where to go, from family.json's regions.
 test('family.json regions are body-map areas of the pinned API, each in one site only', () => {
