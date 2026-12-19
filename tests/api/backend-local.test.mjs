@@ -64,6 +64,16 @@ describe('local backend: device and tab storage, encrypted at rest', () => {
     assert.match(d.where().detail, /Clearing this browser's site data, or losing the device, removes it/);
     assert.match(d.where().detail, /not backed up unless you export it or move it/);
     assert.match(t.where().detail, /gone when you close the tab/);
+    // What holds, and no claim that a backup or a copy cannot be read (review LB-R1).
+    for (const b of [d, t]) {
+      const words = b.where().detail;
+      assert.match(words, /no script can export/);
+      assert.match(words, /anyone using this browser profile, or any script running on this page, can open it/i);
+      assert.doesNotMatch(words, /never leaves/i);
+      assert.doesNotMatch(words, /(backup|copy)[^.]*(cannot|can't|can not) be (read|opened)/i);
+    }
+    assert.match(d.where().detail, /a copy of the profile or a disk backup carries both/);
+    assert.match(d.label, /this device/);
     assert.equal(d.where().place, 'device');
     assert.equal(t.where().place, 'tab');
     assert.throws(() => localBackend({ kind: 'memory' }), TypeError);
@@ -102,20 +112,62 @@ describe('local backend: device and tab storage, encrypted at rest', () => {
     });
   }
 
-  test('device: a sealed value moved to another place does not open; a changed one is refused', async () => {
+  test('device: a sealed value moved to another place does not open; it is that one value (bad_value, bad_row), never refused', async () => {
     const w = world();
     const b = await opened(w);
     await b.writeDoc('one', { a: MARKS[0] });
     await b.writeDoc('two', { b: 1 });
     const docs = w.dbs.get(localDataDatabase('fictional-site')).get('docs');
     docs.set('two', structuredClone(docs.get('one')));
-    await assert.rejects(b.readDoc('two'), code('refused'));
+    await assert.rejects(b.readDoc('two'), code('bad_value'));
+    assert.deepEqual((await b.readDoc('one')).value, { a: MARKS[0] });
     const t = b.table('checks', COLS);
     await t.append([{ response_id: 'r1', saved_at: 'x', label: 'y', q1: 'z' }, { response_id: 'r2', saved_at: 'x', label: 'y', q1: 'z' }]);
     const tables = w.dbs.get(localDataDatabase('fictional-site')).get('tables');
     const rec = tables.get('checks');
     rec.rows[1][1] = rec.rows[0][1]; // r1's sealed row under r2's id
-    await assert.rejects(t.list(), code('refused'));
+    await assert.rejects(t.list(), code('bad_row'));
+  });
+
+  test('device: a read after another tab erased and set up again opens the new data (review LB-R2)', async () => {
+    const w = world();
+    const a = await opened(w);
+    await a.writeDoc('config', { a: 1 });
+    await a.table('checks', COLS).append([{ response_id: 'r1', saved_at: 'x', label: 'y', q1: 'old' }]);
+    // Another tab, over the same browser storage: erases, sets up again with a new key, writes.
+    const b = await opened(w);
+    await b.erase();
+    await b.connect({ interactive: false });
+    await b.writeDoc('config', { a: 2 });
+    await b.table('checks', COLS).append([{ response_id: 'r2', saved_at: 'x', label: 'y', q1: 'new' }]);
+    // The first, still holding the old key: its reads follow the new key once, and succeed.
+    assert.deepEqual((await a.readDoc('config')).value, { a: 2 });
+    assert.deepEqual((await a.table('checks', COLS).list()).map((r) => r.q1), ['new']);
+    // And it now writes with the new key, which the other tab can open.
+    await a.writeDoc('config', { a: 3 });
+    assert.deepEqual((await b.readDoc('config')).value, { a: 3 });
+  });
+
+  test('device: a read whose key pair is truly gone is refused; one damaged value under the key in use is not', async () => {
+    const w = world();
+    const a = await opened(w);
+    await a.writeDoc('config', { a: 1 });
+    // Another tab erased and set up again, then the new key pair went too: data under a key nobody has.
+    const b = await opened(w);
+    await b.erase();
+    await b.connect({ interactive: false });
+    await b.writeDoc('config', { a: 2 });
+    w.dbs.get(localDataDatabase('fictional-site')).get('keys').clear();
+    await assert.rejects(a.readDoc('config'), (err) => code('refused')(err) && /can no longer be opened/.test(err.message));
+    // A fresh store: one value swapped for another's is that value only, and the rest reads.
+    const w2 = world();
+    const c = await opened(w2);
+    await c.writeDoc('one', { a: 1 });
+    await c.writeDoc('two', { b: 2 });
+    const docs = w2.dbs.get(localDataDatabase('fictional-site')).get('docs');
+    docs.set('two', { ...docs.get('two'), sealed: docs.get('one').sealed });
+    await assert.rejects(c.readDoc('two'), code('bad_value'));
+    assert.deepEqual((await c.readDoc('one')).value, { a: 1 });
   });
 
   test('device: survives a browser restart (a new backend over the same database, a new session)', async () => {
@@ -213,23 +265,30 @@ describe('local backend: device and tab storage, encrypted at rest', () => {
     assert.deepEqual((await again.readDoc('config')).value, { a: 3 });
   });
 
-  test('device asks the browser once to keep the data and says its answer; tab never asks', async () => {
+  test('device asks the browser once to keep the data, only inside a tap, and says its answer; tab never asks', async () => {
     const w = world();
     const b = make(w);
     assert.equal(b.where().persisted, null);
+    // At page load (resume, autoSignIn: interactive false) it never asks (review LB-R3).
     await b.connect({ interactive: false });
     await b.disconnect();
-    await b.connect({ interactive: false });
+    await b.connect();
+    assert.equal(w.storage.calls, 0);
+    assert.equal(b.where().persisted, null);
+    await b.connect({ interactive: true });
+    await b.disconnect();
+    await b.connect({ interactive: true });
     assert.equal(w.storage.calls, 1);
     assert.equal(b.where().persisted, true);
+    const tapped = async (wo, more) => { const x = make(wo, more); await x.connect({ interactive: true }); return x; };
     const no = { ...world(), storage: fakeStorage(false) };
-    const refusedB = await opened(no);
+    const refusedB = await tapped(no);
     assert.equal(refusedB.where().persisted, false);
     const failing = { ...world(), storage: fakeStorage(new Error('fictional failure')) };
-    assert.equal((await opened(failing)).where().persisted, null);
-    assert.equal((await opened({ ...world(), storage: undefined })).where().persisted, null);
+    assert.equal((await tapped(failing)).where().persisted, null);
+    assert.equal((await tapped({ ...world(), storage: undefined })).where().persisted, null);
     const tw = world();
-    const tab = await opened(tw, { kind: 'tab' });
+    const tab = await tapped(tw, { kind: 'tab' });
     assert.equal(tw.storage.calls, 0);
     assert.equal(tab.where().persisted, null);
   });

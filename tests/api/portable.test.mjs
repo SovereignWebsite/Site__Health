@@ -1,0 +1,302 @@
+// Export, import and move (API v0.10, site/api/v0/v0.10/portable.mjs): a person's checks, ratings of where it hurts, a
+// further sheet and their own questions, carried between memory, device storage, tab storage and Google Drive (the
+// fake Google of helpers.mjs). Fictional data only. No network: fetch throws for every test in this file.
+import { describe, test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { questions, readJSON, fakeGoogle, installDeviceStorage } from './helpers.mjs';
+import { fakeIdb, fakeSession, fakeStorage } from './local-stand-ins.mjs';
+import { createHealthStore } from '../../site/api/v0/v0.10/drive-store.mjs';
+import { memoryBackend, BackendError } from '../../site/api/v0/v0.10/backend.mjs';
+import { localBackend } from '../../site/api/v0/v0.10/backend-local.mjs';
+import { memoryDeviceStore } from '../../site/api/v0/v0.10/device-key.mjs';
+import { syntheticUsers } from '../../site/api/v0/v0.10/synthetic.mjs';
+import { localToday } from '../../site/api/v0/v0.10/typed-score.mjs';
+import { bandFor } from '../../site/api/v0/v0.10/body-score.mjs';
+import { config } from '../../site/api/v0/v0.10/config.js';
+import { exportData, exportFile, checkImport, planImport, importData, moveData, eraseSource, keyMaterial,
+  EXPORT_FORMAT, EXPORT_WARNING, MAX_IMPORT_BYTES } from '../../site/api/v0/v0.10/portable.mjs';
+
+const areaIds = readJSON('site/api/v0/v0.10/data/body-map.json').areas.map(a => a.id);
+const users = syntheticUsers(questions, 3, 2026).map(u => u.response);
+const LABEL = 'Test Person 01 (synthetic)';
+const paperQs = [{ id: 'walk_score', type: 'number', min: 0, max: 100, step: 1 }, { id: 'note', type: 'text', label: 'A note', confidential: true }];
+const typedScore = { label: 'Walk score', min: 0, max: 100, step: 1, earliest: '2020-01-01' };
+const sheets = [{ name: 'paper', questions: paperQs, typedScore }];
+const paper = (n, note = `Fictional note ${n}: walked to the synthetic park`) => ({ id: `paper-${n}`, savedAt: `2026-12-14T10:0${n}:00.000Z`, label: LABEL, answers: { walk_score: 40 + n, note } });
+const TYPED = { id: 'paper-typed-1', label: LABEL, date: '2025-03-02', score: 42, note: 'Fictional paper test' };
+const PAINS = { [users[0].id]: [{ area: 'left_knee', level: 6 }, { area: 'neck', level: 3 }], [users[1].id]: [{ area: 'right_shoulder', level: 2 }] };
+const OVERRIDES = { version: 1, hidden: ['mood'], changed: {}, added: [] };
+const NOW = new Date('2026-12-19T15:30:00.000Z');
+const opts = { sheets, site: 'fictional-site', apiVersion: 'v0.10', now: NOW };
+const checkOpts = { questions, sheets, areaIds };
+const code = c => e => e.code === c;
+
+// The four places, each made fresh and opened. drive needs the test's t (the browser storage device.mjs uses).
+const kinds = ['memory', 'local-device', 'local-tab', 'gdrive'];
+const withStore = (backend) => createHealthStore({ backend, questions, deviceKeys: memoryDeviceStore(), deviceName: 'Test device' });
+async function place(kind, t) {
+  let hs, backend = null, fake = null;
+  if (kind === 'gdrive') {
+    installDeviceStorage(t);
+    fake = fakeGoogle();
+    hs = createHealthStore({ clientId: config.clientId, questions, env: fake.env, deviceKeys: memoryDeviceStore(), deviceName: 'Test device' });
+  } else {
+    backend = kind === 'memory' ? memoryBackend()
+      : localBackend({ kind: kind === 'local-device' ? 'device' : 'tab', prefix: 'fictional-site', ...fakeIdb(), session: fakeSession(), storage: fakeStorage(true) });
+    hs = withStore(backend);
+  }
+  await hs.signIn();
+  await hs.grantDrive();
+  return { hs, backend, fake };
+}
+// Everything the person keeps, written through the store's own actions.
+async function fill(hs, { checks = users, pains = PAINS, rows = [paper(1), paper(2)], typed = true, overrides = OVERRIDES } = {}) {
+  for (const r of checks) await hs.save(r);
+  for (const [checkId, list] of Object.entries(pains)) {
+    const c = users.find(u => u.id === checkId);
+    await hs.savePains({ checkId, savedAt: c.savedAt, pains: list, areaIds });
+  }
+  const s = hs.sheet('paper', paperQs, { typedScore });
+  if (rows.length) await s.append(rows);
+  if (typed) await s.saveTyped(TYPED);
+  if (overrides) await hs.saveQuestionOverrides(overrides, { expect: null });
+}
+// What a place keeps, as it is stored (to show a move never changed the source): a backend through its contract
+// (sealed values as kept), Google's files and sheets as the fake holds them.
+async function raw({ backend, fake }) {
+  if (fake) return JSON.stringify({ files: [...fake.files], sheets: [...fake.sheets] });
+  const seen = await backend.inspect();
+  const out = { seen, docs: {}, tables: {} };
+  for (const { name } of seen.documents) out.docs[name] = await backend.readDoc(name);
+  for (const { name, columns } of seen.tables) out.tables[name] = await backend.table(name, columns).list();
+  return JSON.stringify(out);
+}
+const body = (d) => { const { exportedAt, source, ...rest } = d; return rest; };
+const expectedPains = (list) => list.map(({ area, level }) => ({ area, level, kind: bandFor(level) }));
+
+describe('export, import and move (portable.mjs)', () => {
+  const tried = [];
+  let realFetch;
+  before(() => { realFetch = globalThis.fetch; globalThis.fetch = (...a) => { tried.push(a); throw new Error('no network in tests'); }; });
+  after(() => { globalThis.fetch = realFetch; assert.equal(tried.length, 0, 'nothing tried the network'); });
+
+  for (const kind of ['memory', 'local-device', 'gdrive']) {
+    test(`export from ${kind}: counts right, answers clear, no key material`, async (t) => {
+      const p = await place(kind, t);
+      assert.equal(p.hs.kind, kind);
+      await fill(p.hs);
+      await p.hs.keys(); // person keys and the device list exist too: they must not be exported
+      const data = await exportData(p.hs, opts);
+      assert.equal(data.format, EXPORT_FORMAT);
+      assert.equal(data.site, 'fictional-site');
+      assert.equal(data.api, 'v0.10');
+      assert.equal(data.exportedAt, NOW.toISOString());
+      assert.equal(data.source, kind);
+      assert.deepEqual(data.counts, { checks: 3, pains: 2, sheets: { paper: 3 } });
+      assert.deepEqual(data.checks, users);
+      assert.deepEqual(data.pains.map(p => p.checkId).sort(), Object.keys(PAINS).sort());
+      for (const p of data.pains) assert.deepEqual(p.entries, expectedPains(PAINS[p.checkId]));
+      assert.deepEqual(data.sheets.paper.filter(r => !r.typed), [paper(1), paper(2)]);
+      const typed = data.sheets.paper.find(r => r.typed);
+      assert.deepEqual({ id: typed.id, label: typed.label, date: typed.date, score: typed.score, note: typed.note }, TYPED);
+      assert.equal(typed.source, 'typed from paper');
+      assert.deepEqual(data.questions, OVERRIDES);
+      assert.deepEqual(data.leftOut, { checks: 0, pains: 0, sheets: {} });
+
+      const file = exportFile(data);
+      assert.equal(file.filename, `health-data-fictional-site-${localToday(NOW)}.json`);
+      assert.equal(file.type, 'application/json');
+      assert.deepEqual(JSON.parse(file.text), data);
+      assert.match(EXPORT_WARNING, /not encrypted/);
+      assert.match(EXPORT_WARNING, /health data/);
+      // Answers in clear: the fictional notes are there as typed.
+      assert.ok(file.text.includes('Fictional note 1: walked to the synthetic park'));
+      // No key material: no key-like field names, no encrypted value, no account id, token, file or table id.
+      assert.doesNotMatch(file.text, /"(raw|key|keys|dataKey|wrapped|wrappedKey|privateKey|publicJwk|kty|d|token|access_token|sub|email|fileId|sheetId|spreadsheetId|devices|grants|personKeys|fingerprint)"\s*:/i);
+      assert.doesNotMatch(file.text, /enc[23]:|lk1:/);
+      assert.doesNotMatch(file.text, /synthetic-sub|token-\d|synthetic-sheet-|"file-\d|answers-[0-9a-f]{24}|pains-[0-9a-f]{24}|sheet-paper-[0-9a-f]{24}/);
+      assert.deepEqual(keyMaterial(data), []);
+    });
+  }
+
+  test('import: a round trip gives the same data; a second import skips every row', async (t) => {
+    const a = await place('memory', t), b = await place('local-tab', t);
+    await fill(a.hs);
+    const file = exportFile(await exportData(a.hs, opts));
+    const checked = checkImport(file.text, checkOpts);
+    assert.deepEqual(checked.errors, []);
+    assert.equal(checked.ok, true);
+    // The plan against an empty store adds everything.
+    const plan = planImport(checked.data, { checks: [], pains: [], sheets: {}, questions: null });
+    assert.deepEqual([plan.add.checks.length, plan.add.pains.length, plan.add.sheets.paper.length, Boolean(plan.add.questions)], [3, 2, 3, true]);
+    const first = await importData(b.hs, checked.data, checkOpts);
+    assert.deepEqual(first.added, { checks: 3, pains: 2, sheets: { paper: 3 }, questions: 1 });
+    assert.deepEqual(first.skipped, { checks: 0, pains: 0, sheets: { paper: 0 }, questions: 0 });
+    assert.deepEqual(body(await exportData(b.hs, opts)), body(await exportData(a.hs, opts)));
+    // Again: every row is already there, nothing is written and nothing changes.
+    const before = await raw(b);
+    const second = await importData(b.hs, checked.data, checkOpts);
+    assert.deepEqual(second.added, { checks: 0, pains: 0, sheets: { paper: 0 }, questions: 0 });
+    assert.deepEqual(second.skipped, { checks: 3, pains: 2, sheets: { paper: 3 }, questions: 1 });
+    assert.deepEqual(second.differ, { checks: [], pains: [], sheets: { paper: [] }, questions: false });
+    assert.equal(await raw(b), before);
+    // A row whose id is there with other content is skipped, never overwritten, and named in differ.
+    const changed = structuredClone(checked.data);
+    changed.checks[0].label = 'Test Person 02 (synthetic)';
+    const plan2 = planImport(changed, await exportData(b.hs, opts));
+    assert.deepEqual(plan2.add.checks, []);
+    assert.deepEqual(plan2.differ.checks, [users[0].id]);
+    const third = await importData(b.hs, changed, checkOpts);
+    assert.equal(third.added.checks, 0);
+    assert.equal(await raw(b), before);
+  });
+
+  test('import: invalid answers, unknown format, oversize and key-like fields are refused, and nothing is written', async (t) => {
+    const a = await place('memory', t);
+    await fill(a.hs);
+    const good = await exportData(a.hs, opts);
+    const variant = (fn) => { const d = structuredClone(good); fn(d); return d; };
+    const cases = {
+      invalid_answers: variant(d => { d.checks[0].answers.sleep_hours = 99; }),
+      unknown_question: variant(d => { d.checks[0].answers.made_up = 1; }),
+      invalid_row: variant(d => { d.sheets.paper[0].answers.walk_score = 101; }),
+      invalid_pains: variant(d => { d.pains[0].entries[0].level = 11; }),
+      unknown_format: variant(d => { d.format = 'health-export/2'; }),
+      unknown_sheet: variant(d => { d.sheets.diary = []; d.counts.sheets.diary = 0; }),
+      counts_differ: variant(d => { d.checks.pop(); }),
+      data_key: variant(d => { d.dataKey = { raw: 'fictional' }; }),
+      wrapped: variant(d => { d.checks[0].wrapped = 'fictional'; }),
+      jwk: variant(d => { d.questions.d = 'fictional'; }),
+      token: variant(d => { d.sheets.paper[0].token = 'fictional'; }),
+      sub: variant(d => { d.sub = 'synthetic-sub-0001'; }),
+      file_id: variant(d => { d.pains[0].fileId = 'file-1'; }),
+      encrypted: variant(d => { d.checks[0].answers.sleep_hours = 'enc2:AAAA'; }),
+    };
+    const expected = { invalid_answers: 'invalid_answers', unknown_question: 'invalid_answers', invalid_row: 'invalid_row', invalid_pains: 'invalid_pains',
+      unknown_format: 'unknown_format', unknown_sheet: 'unknown_sheet', counts_differ: 'counts_differ' };
+    const b = await place('memory', t);
+    for (const [name, data] of Object.entries(cases)) {
+      const r = checkImport(JSON.stringify(data), checkOpts);
+      assert.equal(r.ok, false, name);
+      assert.equal(r.data, null, name);
+      assert.equal(r.errors[0].code, expected[name] ?? 'key_material', `${name}: ${JSON.stringify(r.errors[0])}`);
+      assert.ok(r.errors[0].message.length > 10, name);
+      await assert.rejects(importData(b.hs, data, checkOpts), code('invalid_import'), name);
+    }
+    assert.match(checkImport(JSON.stringify(cases.unknown_format), checkOpts).errors[0].message, /health-export\/1/);
+    assert.match(checkImport(JSON.stringify(cases.wrapped), checkOpts).errors[0].message, /key-like field \(checks\[0\]\.wrapped\)/);
+    const big = checkImport('x'.repeat(MAX_IMPORT_BYTES + 1), checkOpts);
+    assert.deepEqual(big.errors.map(e => e.code), ['too_large']);
+    assert.match(big.errors[0].message, /5 MB/);
+    // Multi-byte text over the limit in UTF-8 bytes, though not in characters.
+    assert.equal(checkImport(JSON.stringify({ format: EXPORT_FORMAT, pad: 'é'.repeat(MAX_IMPORT_BYTES / 2 + 10) }), checkOpts).errors[0].code, 'too_large');
+    assert.equal(checkImport('{not json', checkOpts).errors[0].code, 'not_json');
+    assert.equal(checkImport(42, checkOpts).errors[0].code, 'not_export');
+    // Nothing was written to the store every refused import was tried on.
+    assert.deepEqual(await b.backend.inspect(), { backend: 'memory', documents: [], tables: [] });
+    assert.deepEqual(body(await exportData(b.hs, opts)).counts, { checks: 0, pains: 0, sheets: { paper: 0 } });
+  });
+
+  for (const from of kinds) {
+    for (const to of kinds) {
+      if (from === to) continue;
+      test(`move ${from} -> ${to}: everything arrives, counts and ids match, the source is unchanged`, async (t) => {
+        const src = await place(from, t), dst = await place(to, t);
+        await fill(src.hs);
+        const before = await raw(src);
+        const exported = await exportData(src.hs, opts);
+        const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+        assert.deepEqual(r.mismatches, []);
+        assert.equal(r.error, null);
+        assert.equal(r.ok, true);
+        assert.deepEqual(r.moved, { checks: 3, pains: 2, sheets: { paper: 3 }, questions: 1 });
+        assert.deepEqual(r.skipped, { checks: 0, pains: 0, sheets: { paper: 0 }, questions: 0 });
+        assert.deepEqual(r.source, { checks: 3, pains: 2, sheets: { paper: 3 } });
+        const arrived = await exportData(dst.hs, opts);
+        assert.equal(arrived.source, to);
+        assert.deepEqual(body(arrived), body(exported));
+        // The source: not a byte changed, and it reads as before.
+        assert.equal(await raw(src), before);
+        assert.deepEqual(body(await exportData(src.hs, opts)), body(exported));
+      });
+    }
+  }
+
+  test('move into a store that already holds some of the rows skips them', async (t) => {
+    const src = await place('local-device', t), dst = await place('memory', t);
+    await fill(src.hs);
+    await fill(dst.hs, { checks: [users[0]], pains: { [users[0].id]: PAINS[users[0].id] }, rows: [paper(1)], typed: false, overrides: OVERRIDES });
+    const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+    assert.deepEqual(r.mismatches, []);
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.moved, { checks: 2, pains: 1, sheets: { paper: 2 }, questions: 0 });
+    assert.deepEqual(r.skipped, { checks: 1, pains: 1, sheets: { paper: 1 }, questions: 1 });
+    assert.deepEqual(body(await exportData(dst.hs, opts)), body(await exportData(src.hs, opts)));
+  });
+
+  test('move: a target row with the same id and other content is kept and reported', async (t) => {
+    const src = await place('memory', t), dst = await place('local-tab', t);
+    await fill(src.hs);
+    await fill(dst.hs, { checks: [], pains: {}, rows: [paper(1, 'Fictional note kept in the target')], typed: false, overrides: null });
+    const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.mismatches, [{ kind: 'sheets', sheet: 'paper', id: 'paper-1', reason: 'kept_different' }]);
+    const rows = (await exportData(dst.hs, opts)).sheets.paper;
+    assert.equal(rows.find(x => x.id === 'paper-1').answers.note, 'Fictional note kept in the target');
+  });
+
+  test('move: a failure part way reports mismatches and leaves the source untouched', async (t) => {
+    const src = await place('gdrive', t);
+    await fill(src.hs);
+    const before = await raw(src);
+    // A target whose further sheet cannot be written: the checks and pains go in, the sheet's rows do not.
+    const backend = memoryBackend();
+    const table = backend.table;
+    backend.table = (name, columns) => {
+      const h = table(name, columns);
+      return name.startsWith('sheet-') ? Object.freeze({ ...h, append: async () => { throw new BackendError('unavailable', 'Fictional outage'); } }) : h;
+    };
+    const dst = withStore(backend);
+    await dst.signIn(); await dst.grantDrive();
+    const r = await moveData(src.hs, dst, { ...opts, questions, areaIds });
+    assert.equal(r.ok, false);
+    assert.equal(r.error.code, 'unavailable');
+    assert.deepEqual(r.moved, { checks: 3, pains: 2, sheets: { paper: 0 }, questions: 0 });
+    // The sheet's rows are missing, and the questions, which come after them, were never written.
+    assert.deepEqual(r.mismatches.filter(m => m.reason === 'missing').map(m => [m.kind, m.sheet, m.id].filter(Boolean).join('/')).sort(),
+      ['questions', 'sheets/paper/paper-1', 'sheets/paper/paper-2', 'sheets/paper/paper-typed-1']);
+    assert.equal(await raw(src), before);
+    assert.equal((await exportData(src.hs, opts)).counts.sheets.paper, 3);
+    // importData says the same, with what was added before it stopped.
+    const again = withStore(backend);
+    await again.signIn(); await again.grantDrive();
+    await assert.rejects(importData(again, await exportData(src.hs, opts), checkOpts), (e) => e.code === 'import_stopped' && e.partial.checks === 0 && /again/.test(e.message));
+  });
+
+  test('eraseSource: a backend store\'s data is gone after it; Google Drive is refused', async (t) => {
+    for (const kind of ['memory', 'local-device']) {
+      const p = await place(kind, t);
+      await fill(p.hs);
+      assert.deepEqual(await eraseSource(p.hs), { erased: true });
+      await assert.rejects(p.hs.history(), code('sign_in'));
+      await p.hs.signIn(); await p.hs.grantDrive();
+      const seen = await p.backend.inspect();
+      assert.deepEqual([seen.documents, seen.tables], [[], []], kind);
+      assert.deepEqual((await exportData(p.hs, opts)).counts, { checks: 0, pains: 0, sheets: { paper: 0 } });
+    }
+    const g = await place('gdrive', t);
+    await fill(g.hs);
+    const before = await raw(g);
+    await assert.rejects(eraseSource(g.hs), code('erase_refused'));
+    await assert.rejects(g.hs.eraseStorage(), code('erase_refused'));
+    assert.equal(await raw(g), before);
+  });
+
+  test('a move needs two different stores, and an export needs a store that says where it keeps data', async (t) => {
+    const p = await place('memory', t);
+    await assert.rejects(moveData(p.hs, p.hs, opts), code('configuration'));
+    await assert.rejects(exportData({ ...p.hs, kind: undefined }, opts), code('configuration'));
+    await assert.rejects(exportData(p.hs, { ...opts, site: 'Not a slug' }), code('configuration'));
+    await assert.rejects(exportData(p.hs, { ...opts, sheets: [{ name: 'pains', questions: paperQs }] }), code('configuration'));
+  });
+});
