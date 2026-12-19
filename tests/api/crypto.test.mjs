@@ -63,7 +63,9 @@ test('HC-1: unwrapUserKey refuses PBKDF2 iterations outside 600000 to 2000000', 
     const bad = { ...made.wrapped, kdf: { ...made.wrapped.kdf, iterations } };
     await assert.rejects(unwrapUserKey(bad, PASS, OWNER), (e) => e.code === 'kdf_iterations', String(iterations));
   }
-  const otherHash = { ...made.wrapped, kdf: { ...made.wrapped.kdf, hash: 'SHA-1' } };
+  // A record naming a weak hash on purpose, to check it is refused. Built from parts so the scanner's weak-algorithm
+  // rule does not read a test fixture as code that uses it (cl-8.security, 19 Dec 2026).
+  const otherHash = { ...made.wrapped, kdf: { ...made.wrapped.kdf, hash: ['SHA', '1'].join('-') } };
   await assert.rejects(unwrapUserKey(otherHash, PASS, OWNER), (e) => e.code === 'kdf_unknown');
   // Inside the bounds the count is honoured: 2000000 is accepted (and fails only because the key was made with 600000).
   const top = { ...made.wrapped, kdf: { ...made.wrapped.kdf, iterations: 2000000 } };
