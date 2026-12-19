@@ -31,7 +31,8 @@
 // source by count and row id; anything the source keeps that was not moved (rows it could not read, a further sheet
 // whose questions were not given, a document or table it does not know) is named and makes the move not ok. A move
 // never erases or changes the source: that is eraseSource, a separate call the page makes once the person confirms,
-// which takes only an ok and complete move of this same source, made on this page, and the source unchanged since. The CSV import (import-csv.mjs) is unchanged.
+// which takes only an ok and complete move of this same source, made on this page, into a place that is not a tab,
+// with the target still holding what was moved and the source unchanged since. The CSV import (import-csv.mjs) is unchanged.
 import { validateAnswers, tidyAnswers } from './questionnaire.mjs';
 import { sheetRowOk, sheetQuestions, sheetTypedScore, checkSheetName, STORE_PREFIX } from './store.mjs';
 import { typedRow, localToday, TYPED_SOURCE } from './typed-score.mjs';
@@ -458,8 +459,9 @@ async function snapshot(store, specs) {
   const hash = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable({ body, contents })));
   return { body, contents, print: [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('') };
 }
-// The moves this page made that came back ok and complete, by their result object: { from, specs, print }. eraseSource
-// takes only one of these, so a result built by hand, or edited (ok set to true), never allows an erase.
+// The moves this page made that came back ok and complete, by their result object: { from, specs, print, to, toKind,
+// moved }, moved being the data the move compared with the target's read-back (review TC-R1). eraseSource takes only
+// one of these, so a result built by hand, or edited (ok set to true), never allows an erase.
 const completeMoves = new WeakMap();
 const noneLeft = (leftOut) => leftOut.checks === 0 && leftOut.pains === 0 && Object.values(leftOut.sheets).every((n) => n === 0);
 
@@ -541,16 +543,31 @@ export async function moveData(from, to, options = {}) {
   const skipped = tally(plan.skip);
   const complete = noneLeft(leftOut) && notMoved.length === 0;
   const result = { ok: complete && !error && mismatches.length === 0, complete, moved, skipped, mismatches, leftOut, notMoved, error, source: clean.counts };
-  if (result.ok) completeMoves.set(result, { from, specs, print });
+  if (result.ok) completeMoves.set(result, { from, specs, print, to, toKind: to.kind, moved: clean });
   return result;
 }
 
 // Erase what the source keeps, once the person has confirmed, after a move from it (review EM-R2). Refused (code
-// 'erase_refused') unless moveResult is the result moveData gave on this page for this same store, that move was ok
-// and complete, and the source still holds exactly what it held when it was moved (its fingerprint is taken again
-// now: a check, a row, a sheet or anything else added, removed or changed since refuses with code 'source_changed').
+// 'erase_refused') unless moveResult is the result moveData gave on this page for this same store and that move was ok
+// and complete. Then, in this order:
+//   tab_only_copy   the move went into a tab's storage (store kind 'local-tab'): a tab is never a safe only copy (it
+//                   goes when the tab is closed), so the source is not erased whatever the move gave (decision by
+//                   cl-8.health.conductor, 19 Dec 2026: "a tab is never the only copy").
+//   target_changed  the target the move wrote to is read again now (review TC-R1): it must still hold every check,
+//                   rating of where it hurts, row of each further sheet the move used, and the person's questions, with
+//                   the content the move compared. A row gone or changed, or a target that cannot be read (closed,
+//                   signed out, erased, its tab gone), refuses.
+//   source_changed  the source must still hold exactly what it held when it was moved: its fingerprint is taken again,
+//                   and a check, a row, a sheet or anything else added, removed or changed since refuses.
+// Both reads run inside the source's own erase action (eraseStorage({ check }), review TC-N3): the erase is a queued
+// write of the source store, so no other action of that store (a save from this page) can run between the source's
+// fingerprint and the erase; the target is read just before the fingerprint, in the same action. Another tab keeps
+// its own queue, so a write from another tab to the same device storage is not held back by this one: the gap left is
+// the time between the last read of the fingerprint and the backend's erase, with no wait for anything else between.
 // A store over a backend (device, tab or memory) then erases everything this site keeps there (backend.mjs erase())
-// and is closed. Google Drive is refused (code 'erase_refused'): removing Drive files is the person's own step in
+// and is closed. Everything means everything, by design (review TC-N1): the person keys, the device list, any agent
+// grants and the data key go with the checks and rows, so nothing of the account is left in that place; the moved
+// copy has its own. Google Drive is refused (code 'erase_refused'): removing Drive files is the person's own step in
 // Drive, or removeChecks check by check.
 export async function eraseSource(from, moveResult) {
   if (!from || !EXPORT_SOURCES.includes(from.kind)) fail('configuration', 'This store does not say where its data is kept (kind).');
@@ -558,9 +575,36 @@ export async function eraseSource(from, moveResult) {
   if (typeof from.eraseStorage !== 'function') fail('configuration', 'This store cannot erase what it keeps.');
   const move = moveResult && typeof moveResult === 'object' ? completeMoves.get(moveResult) : undefined;
   if (!move || move.from !== from) fail('erase_refused', 'Nothing is erased without a complete move of everything kept here, made just now. Move your data first, then erase.');
-  if ((await snapshot(from, move.specs)).print !== move.print) {
-    fail('source_changed', 'What is kept here changed after it was moved, so it is not erased. Move it again, then erase.');
+  if (move.toKind === 'local-tab' || move.to.kind === 'local-tab') {
+    fail('tab_only_copy', 'Your data was moved into a browser tab\'s storage, which goes when that tab is closed. A tab is never a safe only copy, so what is kept here is not erased. Move it to this device or to Google Drive first.');
   }
+  const check = async () => {
+    await targetHolds(move.to, move.specs, move.moved);
+    if ((await snapshot(from, move.specs)).print !== move.print) {
+      fail('source_changed', 'What is kept here changed after it was moved, so it is not erased. Move it again, then erase.');
+    }
+  };
+  const out = await from.eraseStorage({ check });
   completeMoves.delete(moveResult);
-  return from.eraseStorage();
+  return out;
+}
+
+// The target of a move still holds what the move compared (eraseSource, review TC-R1): every row id of every kind, with
+// the same content, and the person's questions. Otherwise code 'target_changed'.
+async function targetHolds(to, specs, moved) {
+  const changed = (why) => fail('target_changed', `The place your data was moved to ${why}, so what is kept here is not erased. Check it, move your data again, then erase.`);
+  let now;
+  try { now = await readAll(to, specs); }
+  catch (err) { throw new PortableError('target_changed', 'The place your data was moved to cannot be read now (it may be closed, signed out, erased or its tab gone), so what is kept here is not erased. Open it, move your data again, then erase.', { cause: err }); }
+  const holds = (rows, have, id, norm = (x) => x) => {
+    const by = new Map(have.map((r) => [r[id], r]));
+    return rows.every((r) => by.has(r[id]) && same(norm(by.get(r[id])), norm(r)));
+  };
+  if (!holds(moved.checks, now.checks, 'id')) changed('no longer holds every check that was moved');
+  const painsNorm = (p) => ({ ...p, entries: sortEntries(p.entries) });
+  if (!holds(moved.pains, now.pains, 'checkId', painsNorm)) changed('no longer holds every rating of where it hurts that was moved');
+  for (const [name, rows] of Object.entries(moved.sheets)) {
+    if (!holds(rows, now.sheets[name] || [], 'id')) changed(`no longer holds every row of the ${name} sheet that was moved`);
+  }
+  if (moved.questions && !(now.questions && same(now.questions, moved.questions))) changed('no longer holds your questions as they were moved');
 }

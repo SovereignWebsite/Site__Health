@@ -314,7 +314,12 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       start(entry).then(entry.resolve, entry.reject);
     }
   }
+  // checking: an erase is running its caller's check (eraseStorage({ check }), portable.mjs eraseSource, review TC-N3).
+  // The erase is a write, so nothing else of this store runs beside it; the check's own reads start at once beside it
+  // instead of waiting for it (which would never end), and every write still waits until the erase is done.
+  let checking = false;
   function run(kind, action, fn) {
+    if (kind === 'read' && checking) return start({ kind, action, fn });
     if (kind === 'window') {
       if (running.size || waiting.length) return Promise.reject(new DriveStoreError('busy', words.busy));
       return start({ kind, action, fn });
@@ -781,14 +786,31 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // Erase everything this site keeps in its backend (API v0.10, portable.mjs eraseSource; backend.mjs erase()), then
     // close it: the person is signed out of it and opens it again to use it. The page asks the person first. Never
     // called by a move. Google Drive is refused (code 'erase_refused'): the person removes Drive files in Drive, or
-    // checks one by one with removeChecks.
-    eraseStorage: () => write('eraseStorage', async () => {
-      if (!local) fail('erase_refused', 'This site does not erase your Google Drive. Remove the files in Google Drive yourself, or delete checks one by one.');
-      try { await backend.erase(); }
-      catch (err) { if (err?.code === 'not_connected') fail('expired', words.expired); throw err; }
-      try { await store.signOut(); } finally { clear(); }
-      return { erased: true };
-    }),
+    // checks one by one with removeChecks. Everything means everything: the person keys, the device list, any grants
+    // and the data key go too, not only the checks and rows. options.check (review TC-N3): an async function run inside
+    // this same queued write, immediately before the erase, with this store's read actions open to it (they start at
+    // once; any other write waits until the erase is done). If it throws, nothing is erased and its error goes back
+    // as it was thrown (not turned into this store's own errors).
+    eraseStorage: async (options = {}) => {
+      const check = options?.check;
+      let refused = null;
+      const out = await write('eraseStorage', async () => {
+        if (!local) fail('erase_refused', 'This site does not erase your Google Drive. Remove the files in Google Drive yourself, or delete checks one by one.');
+        if (check !== undefined && typeof check !== 'function') fail('configuration', 'check must be a function.');
+        if (check) {
+          checking = true;
+          try { await check(); }
+          catch (err) { refused = { err }; return null; }
+          finally { checking = false; }
+        }
+        try { await backend.erase(); }
+        catch (err) { if (err?.code === 'not_connected') fail('expired', words.expired); throw err; }
+        try { await store.signOut(); } finally { clear(); }
+        return { erased: true };
+      });
+      if (refused) throw refused.err;
+      return out;
+    },
     // What the queue holds now: { running: [{ action, since }], waiting } (no data, no ids).
     pending: () => ({ running: [...running].map(({ action, since }) => ({ action, since })), waiting: waiting.length }),
     // Whether Drive came with the token held (after signIn() or resume()): grantDrive() then asks Google nothing.

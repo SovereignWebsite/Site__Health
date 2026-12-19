@@ -361,6 +361,95 @@ describe('export, import and move (portable.mjs)', () => {
     assert.deepEqual(await eraseSource(src.hs, again), { erased: true });
   });
 
+  // Review TC-R1: the target is read again at erase time, inside the source's erase action (TC-N3).
+  const moveForErase = async (t, from = 'local-device', to = 'memory') => {
+    const src = await place(from, t), dst = await place(to, t);
+    await fill(src.hs);
+    const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+    assert.equal(r.ok, true);
+    return { src, dst, r, before: await raw(src) };
+  };
+  const intact = async (src, before) => {
+    assert.equal(await raw(src), before, 'the source is unchanged');
+    assert.equal((await src.hs.history()).length, 3, 'nothing was erased');
+  };
+
+  test('erase: a target erased after the move refuses target_changed, and the source is intact', async (t) => {
+    // Erased and closed: it cannot be read.
+    const a = await moveForErase(t);
+    await a.dst.hs.eraseStorage();
+    await assert.rejects(eraseSource(a.src.hs, a.r), (e) => e.code === 'target_changed' && /cannot be read/.test(e.message));
+    await intact(a.src, a.before);
+    // Erased, then opened again empty: it reads, but holds none of what was moved.
+    await a.dst.hs.signIn(); await a.dst.hs.grantDrive();
+    await assert.rejects(eraseSource(a.src.hs, a.r), (e) => e.code === 'target_changed' && /every check/.test(e.message));
+    await intact(a.src, a.before);
+  });
+
+  test('erase: a row removed from the target after the move refuses target_changed', async (t) => {
+    const a = await moveForErase(t);
+    await a.dst.hs.history();
+    await a.dst.hs.removeChecks([users[1].id]);
+    await assert.rejects(eraseSource(a.src.hs, a.r), (e) => e.code === 'target_changed' && /every check/.test(e.message));
+    await intact(a.src, a.before);
+    // A further sheet's row removed is refused the same way.
+    const b = await moveForErase(t, 'memory', 'local-device');
+    await b.dst.hs.sheet('paper', paperQs, { typedScore }).remove(['paper-2']);
+    await assert.rejects(eraseSource(b.src.hs, b.r), (e) => e.code === 'target_changed' && /paper sheet/.test(e.message));
+    await intact(b.src, b.before);
+  });
+
+  test('erase: a target signed out or closed refuses target_changed', async (t) => {
+    const a = await moveForErase(t);
+    await a.dst.hs.signOut();
+    await assert.rejects(eraseSource(a.src.hs, a.r), (e) => e.code === 'target_changed' && /cannot be read/.test(e.message) && e.cause?.code === 'sign_in');
+    await intact(a.src, a.before);
+    // The target's backend closed under it (its tab gone, say).
+    const b = await moveForErase(t, 'memory', 'local-device');
+    await b.dst.backend.disconnect();
+    await assert.rejects(eraseSource(b.src.hs, b.r), code('target_changed'));
+    await intact(b.src, b.before);
+    // Open again and still holding everything: the erase is allowed.
+    await b.dst.hs.signIn(); await b.dst.hs.grantDrive();
+    assert.deepEqual(await eraseSource(b.src.hs, b.r), { erased: true });
+  });
+
+  test('erase: a move into a tab is never erased from (tab_only_copy), and the source is intact', async (t) => {
+    for (const from of ['memory', 'local-device']) {
+      const a = await moveForErase(t, from, 'local-tab');
+      assert.equal(a.r.complete, true);
+      await assert.rejects(eraseSource(a.src.hs, a.r), (e) => e.code === 'tab_only_copy' && /never a safe only copy/.test(e.message));
+      await intact(a.src, a.before);
+    }
+  });
+
+  test('erase: a complete move into memory or device storage is erased from, with both reads inside the erase action', async (t) => {
+    for (const [from, to] of [['local-device', 'memory'], ['memory', 'local-device'], ['local-tab', 'local-device']]) {
+      const a = await moveForErase(t, from, to);
+      const arrived = body(await exportData(a.dst.hs, opts));
+      // The source's queue while the erase runs: a save from this page waits until the erase is done (TC-N3).
+      const erasing = eraseSource(a.src.hs, a.r);
+      const late = a.src.hs.save({ ...users[0], id: 'fictional-late-save', label: 'Fictional check (synthetic)' });
+      assert.deepEqual(await erasing, { erased: true }, `${from} -> ${to}`);
+      await assert.rejects(late, code('sign_in'), 'the save waited, and found the store closed');
+      const seen = await a.src.backend.inspect().catch(async () => { await a.src.hs.signIn(); await a.src.hs.grantDrive(); return a.src.backend.inspect(); });
+      assert.deepEqual([seen.documents, seen.tables], [[], []]);
+      assert.deepEqual(body(await exportData(a.dst.hs, opts)), arrived, 'the target is untouched');
+      // The same result allows nothing a second time.
+      await a.src.hs.signIn(); await a.src.hs.grantDrive();
+      await assert.rejects(eraseSource(a.src.hs, a.r), code('erase_refused'));
+    }
+  });
+
+  test('erase: the store refuses a check that is not a function, and a check that throws erases nothing', async (t) => {
+    const p = await place('memory', t);
+    await fill(p.hs);
+    await assert.rejects(p.hs.eraseStorage({ check: 'yes' }), code('configuration'));
+    const mine = new Error('fictional refusal');
+    await assert.rejects(p.hs.eraseStorage({ check: async () => { await p.hs.history(); throw mine; } }), (e) => e === mine);
+    assert.equal((await p.hs.history()).length, 3);
+  });
+
   test('move: Google Drive lists every file of this site in app data, page by page, and leaves other sites\' files alone', async (t) => {
     const src = await place('gdrive', t);
     await fill(src.hs);
