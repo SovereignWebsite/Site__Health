@@ -571,7 +571,7 @@
   },
   "index.html": {
    "template": "1862a0f2461955dd620aaf314aaf7b09fd2753d83c89c43f960304ff98a3ead4",
-   "written": "ef3f21f519f164fbc3decfd5cc3049b14de9be6f88a74580ca8ef253b7ce46f2",
+   "written": "eb38e64a97d3749e851759b4ce1df8c884813588d1fa15dba67832d116b66c4c",
    "how": "overlay"
   },
   "js/adaptive.mjs": {
@@ -806,7 +806,7 @@
   },
   "privacy/index.html": {
    "template": "db7f69c1c4ad478d05ab8f95c247fc8e5c02604fbc7da12cbbddce30f2969d8b",
-   "written": "2df0416aff41dd7439361b86f625273be72c9889f22c011e4ee223851e8fa1ff",
+   "written": "d20c18215b1ac1036a13f3898e762498fd47575624317aa61ec6327e81c08af1",
    "how": "overlay"
   },
   "review/index.html": {

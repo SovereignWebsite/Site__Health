@@ -37,3 +37,18 @@ h2{font-size:1.25rem;margin:2rem 0 .5rem}ol,ul.plain{color:var(--muted);padding-
 pre{background:rgba(127,127,127,.1);padding:.8rem 1rem;border-radius:6px;white-space:pre-wrap;font-size:.9rem;color:var(--fg)}
 code{font-size:.9em}main a,main code{overflow-wrap:anywhere}
 @media (max-width:599px){footer,.family-credit,.family,.site-links{font-size:15px}}
+/* Where your data is kept: two choices, same size and style, side by side; one column on a phone. */
+.where .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0 1.5rem}
+@media (max-width:40rem){.where .choices{grid-template-columns:1fr}}
+.choice{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;padding:1rem 1.1rem}
+.choice h3{font-size:1.1rem;margin:0 0 .3rem}
+.choice ul{color:var(--muted);padding-left:1.1rem;margin:0 0 1rem;font-size:.95rem;flex:1}
+.choice-state{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--accent);margin:0 0 .6rem}
+.choice-go{margin:0;font-weight:600}
+.choice-go a{display:inline-block;padding:.45rem .9rem;border:1px solid var(--accent);border-radius:6px;text-decoration:none}
+.where-table{overflow-x:auto}
+.where table{width:100%;border-collapse:collapse;font-size:.9rem;color:var(--fg)}
+.where caption{text-align:left;font-weight:600;margin-bottom:.4rem}
+.where th,.where td{text-align:left;vertical-align:top;padding:.45rem .5rem;border-top:1px solid var(--line)}
+.where tbody th{font-weight:600}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
