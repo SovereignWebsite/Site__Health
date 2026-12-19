@@ -5,7 +5,8 @@
 // passphrase-wrapped key is never asked for it to save (Dinis, 13 Dec 2026): it starts fresh with a new data key, its
 // older rows show as locked (older format) until the person removes them (removeOlder).
 import { forgetDevice, forgetEarlierVersions } from './device.mjs';
-import { GoogleStore, sheetRowOk } from './store.mjs';
+import { GoogleStore, sheetRowOk, STORE_PREFIX } from './store.mjs';
+import { createTabCopy, copyShape } from './tab-copy.mjs';
 import { BackendStore } from './backend-store.mjs';
 import { checkBackend } from './backend.mjs';
 import { createDataKey } from './crypto.mjs';
@@ -35,6 +36,8 @@ const BUSY = 'Wait for the current Google operation to finish.';
 // The errors after which what this session has read of app data (store.mjs #cache) may be out of date: it is dropped
 // and the next action reads Drive again.
 const STALE = ['changed', 'sheet_changed', 'invalid_record', 'timeout'];
+// The failures after which the tab copy (tabCopy, A5) is erased.
+const COPY_WIPE = ['invalid_record', 'sheet_changed', 'account_changed'];
 // The time limit on each request to Google (requestTimeoutMs) and how many read actions may run at once (parallelReads).
 export const REQUEST_TIMEOUT_MS = 20000;
 export const PARALLEL_READS = 3;
@@ -170,6 +173,26 @@ function checkResponse(item, questions, labelRule) {
 //                  touched. Agent access and report sharing are off whatever config says: grantAgent() and revokeGrant()
 //                  refuse with code 'agent_access_off', grants() answers { off: true, ... }, shareSnapshot() and
 //                  revokeShare() refuse with code 'disabled'. Not given: Google Drive, exactly as before.
+//   tabCopy        (API v0.10, design addendum A5; tab-copy.mjs) the Google Drive store only: true keeps an encrypted copy
+//                  of what each Drive read gave (history(), pains(), a further sheet's list()) in this tab's storage
+//                  (a local tab backend, prefix "<storePrefix>-copy", sealed at rest with a key made in the browser),
+//                  bound to the signed-in account's sub (kept only sealed). A tests' stand-in may give { idb, session }
+//                  instead of true. Default false: nothing is kept and the Drive requests are exactly as before. With a
+//                  backend it is refused (code 'configuration'). With it on:
+//                  history({ cached: true }), pains({ cached: true }) and a sheet's list({ cached: true }) give the copy
+//                  for the account signed in, at once and with no Google request, or null when there is none; the value
+//                  is as the normal read gives it, marked (not enumerable) fromCopy: true and copiedAt (when Drive gave
+//                  it). The page draws it, then calls the normal read, which reads Drive and replaces the copy.
+//                  Writes go to Drive alone: just before a write is sent, the copy of what it may change is removed
+//                  (save: history; removeChecks and removeOlder: history and pains; savePains: pains; a sheet's save,
+//                  append, saveTyped, remove and reopen: that sheet), so a copy never shows anything Drive has not
+//                  confirmed, even when a write's outcome is unknown. A write that reads Drive back to check itself
+//                  (removeChecks, removeOlder, a sheet's remove) keeps that read-back as the new copy; otherwise the next
+//                  normal read fills it again. The whole copy is erased at signOut() (End session), at an account change
+//                  (account_changed, or a sign-in of another account than the copy's), and when an action fails with
+//                  invalid_record or sheet_changed. Closing the tab normally removes it (a tab the browser reopens may bring it back,
+//                  still sealed and still bound to its account, until the tab kind's sweep, backend-local.mjs). Every failure of the copy itself is
+//                  kept from the page: the copy is then given as none (and erased where it can be).
 // The queue (replaces the old 'busy' refusal for most actions): an action that may open Google's window (signIn,
 // autoSignIn, resume, grantDrive) starts at once, in the same tick as the tap, when nothing is running, and otherwise
 // fails at once with code 'busy' (the page offers a fresh tap). Every other action waits its turn: read actions
@@ -181,7 +204,7 @@ function checkResponse(item, questions, labelRule) {
 // 'timeout', at sign-in, sign-out, an account change and a sheet's reopen(). pending() -> { running: [{ action, since }], waiting } says
 // what runs (the action's name and when it started, in ms) and how many wait: no data, no ids.
 export function createDriveStore({ clientId = '', questions, env = {}, questionCount = 18, labelRule = TEST_LABEL, config = getConfig(), painStore = { savePains, listPains }, staySignedIn = false,
-  deviceKeys = defaultDeviceStore(), deviceName = null, requestTimeoutMs = REQUEST_TIMEOUT_MS, parallelReads = PARALLEL_READS, backend }) {
+  deviceKeys = defaultDeviceStore(), deviceName = null, requestTimeoutMs = REQUEST_TIMEOUT_MS, parallelReads = PARALLEL_READS, backend, tabCopy = false }) {
   // local: the data is kept by a storage backend (API v0.10), not in Google Drive. words: what failures say (BS-R1).
   const local = backend !== undefined;
   const words = local ? LOCAL_WORDS : DRIVE_WORDS;
@@ -199,6 +222,15 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   if (typeof painStore?.savePains !== 'function' || typeof painStore?.listPains !== 'function') fail('configuration', 'The pain store needs savePains and listPains.');
   if (local) {
     try { checkBackend(backend); } catch { fail('configuration', 'The backend must be a storage backend (backend.mjs checkBackend).'); }
+  }
+  // The tab copy (A5): the Google Drive store only.
+  let copy = null;
+  if (tabCopy !== false && tabCopy !== undefined) {
+    if (local) fail('configuration', 'The tab copy (tabCopy) is for the Google Drive store only, not over a backend.');
+    const standIns = tabCopy !== null && typeof tabCopy === 'object' && !Array.isArray(tabCopy);
+    if (tabCopy !== true && !standIns) fail('configuration', 'The tab copy (tabCopy) must be true or false.');
+    try { copy = createTabCopy({ prefix: config.storePrefix ?? STORE_PREFIX, ...(standIns ? { idb: tabCopy.idb, session: tabCopy.session, now: tabCopy.now } : {}) }); }
+    catch { fail('configuration', 'This site\'s store prefix cannot name a tab copy.'); }
   }
   let store;
   if (local) {
@@ -261,8 +293,12 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     const me = { action: entry.action, since: Date.now(), kind: entry.kind };
     running.add(me);
     if (entry.kind !== 'read') writing = true;
-    // Called at once: a token request in fn is still in the click (Safari).
-    const done = guarded(entry.fn);
+    // Called at once: a token request in fn is still in the click (Safari). With a tab copy, a failure that shows the
+    // data changed (invalid_record, sheet_changed) or another account (account_changed) erases it first.
+    const done = copy ? guarded(entry.fn).catch(async (err) => {
+      if (COPY_WIPE.includes(err?.code)) await copy.erase();
+      throw err;
+    }) : guarded(entry.fn);
     // Registered first, so the queue is free before the caller's own await goes on.
     const finish = () => {
       running.delete(me);
@@ -289,6 +325,24 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   const read = (action, fn) => run('read', action, fn);
   const write = (action, fn) => run('write', action, fn);
   const windowed = (action, fn) => run('window', action, fn);
+  // The tab copy (A5). shapes: what a value was read with (the questions and the label rule), so a copy read with
+  // other questions is never given. keep(): after a Drive read; given(): a cached read, through the queue as a read.
+  let historyShape = null;
+  const shapeOfHistory = () => (historyShape ??= copyShape({ questions, labelRule: labelRule === null ? null : String(labelRule) }));
+  const PAINS_SHAPE = 'pains';
+  const keep = async (sub, name, shape, value) => {
+    if (copy && sub) await copy.put(sub, name, await shape, value, new Date().toISOString());
+  };
+  const fromCopy = (value, copiedAt) => Object.defineProperties(value, { fromCopy: { value: true }, copiedAt: { value: copiedAt } });
+  const given = (action, name, shape, shown, sub = () => user?.sub) => (!copy ? Promise.resolve(null) : read(action, async () => {
+    const who = sub();
+    if (!who) return null;
+    const got = await copy.get(who, name, await (typeof shape === 'function' ? shape() : shape));
+    const value = got ? shown(got.value) : null;
+    return value ? fromCopy(value, got.copiedAt) : null;
+  }));
+  const plainObject = (v) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : null);
+  const drop = async (names) => { if (copy) await copy.drop(names); };
   // An action's own errors, as the page reads them. A stale error (STALE) drops what this session read of app data.
   async function guarded(fn) {
     try { return await fn(); }
@@ -659,6 +713,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         const me = await asked;
         if (!me.email) throw Error();
         user = { ...me, sub: store.keyOwner };
+        if (copy) await copy.claim(user.sub);
         return { ...user };
       } catch (err) {
         await store.signOut().catch(() => {});
@@ -690,6 +745,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         const me = await store.autoSignIn();
         if (!me.email) throw Error();
         user = { ...me, sub: store.keyOwner };
+        if (copy) await copy.claim(user.sub);
         return { ...user };
       } catch {
         clear();
@@ -712,6 +768,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         if (!me?.email) { if (!signal?.aborted) clear(); return null; }
         await forgetEarlierVersions();
         user = { ...me, sub: store.keyOwner };
+        if (copy) await copy.claim(user.sub);
         return { ...user };
       } catch {
         clear();
@@ -749,16 +806,27 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       requireAccess();
       await store.formatSheet();
     }),
+    // Everything this site keeps in this place, by name (review EM-R2; portable.mjs moveData and eraseSource):
+    // { sheets: [further sheet names], unknown: [{ kind, name, rows? }] }, unknown being what this store cannot read
+    // or move (a document it does not know, a table no pointer names). Names only, never contents. Over Google Drive,
+    // one list of the app data folder.
+    contents: () => read('contents', async () => {
+      requireAccess();
+      return store.contents();
+    }),
     inspectStorage: () => read('inspectStorage', async () => {
       requireAccess();
       return store.inspectStorage();
     }),
-    history: () => read('history', async () => {
+    // history({ cached: true }) (tabCopy, A5): the copy for the account signed in, or null; no Google request.
+    history: (options) => (options?.cached === true ? given('history.cached', 'history', shapeOfHistory, v => (Array.isArray(v) ? v : null)) : read('history', async () => {
       opened = false;
+      const sub = user?.sub;
       const previous = await open(false);
       opened = previous.length > 0;
+      if (copy) await keep(sub, 'history', shapeOfHistory(), previous);
       return previous;
-    }),
+    })),
     // Remove older checks (Dinis, 13 Dec 2026): delete the older rows that only the passphrase-wrapped key opens, then
     // that key. Newer rows must read back exactly as before. An older account with no data key yet gets one first, so
     // every older row was saved before it. Returns the history after removal, with no locked rows.
@@ -774,6 +842,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         return { removed: 0, rows: before };
       }
       const newer = before.filter(item => !item.older);
+      if (copy) await drop(['history', 'pains']);
       const removed = await store.removeOlderRows();
       if (removed !== before.filter(item => item.older).length) invalidRecord();
       await store.removeWrappedKey();
@@ -784,6 +853,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         invalidRecord();
       }
       opened = after.length > 0;
+      if (copy) await keep(user?.sub, 'history', shapeOfHistory(), after);
       return { removed, rows: after };
     }),
     // Delete whole checks the person chose, with their entries for where it hurts (store.removeChecks). Returns the
@@ -799,6 +869,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       // A delete that stops part way (the sheet changed meanwhile, or Google did not confirm) leaves nothing hidden:
       // where it hurts goes first, so the checks are still there to delete again (review note on c3c88d9).
       let removed;
+      if (copy) await drop(['history', 'pains']);
       try { removed = await store.removeChecks(ids); }
       catch (err) {
         if (err instanceof DriveStoreError || err?.code === 'timeout') throw err;
@@ -811,6 +882,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       if (removed !== ids.length || after.some(item => ids.includes(item.id)) ||
           kept.some(item => byId.get(item.id) !== JSON.stringify(item))) invalidRecord();
       opened = after.length > 0;
+      if (copy) await keep(user?.sub, 'history', shapeOfHistory(), after);
       return { removed, rows: after };
     }),
     save: given => write('save', async () => {
@@ -828,6 +900,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           questions.some(q => old.answers[q.id] !== item.answers[q.id]))) {
         fail('conflict', 'This response ID already belongs to different answers. Reopen history.');
       }
+      if (!old && copy) await drop(['history']);
       if (!old) await store.saveResponse(item, { encryptAll: true });
       opened = true;
       return { created: !old };
@@ -854,6 +927,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     savePains: ({ checkId, savedAt, pains, areaIds, ranges }) => write('savePains', async () => {
       requireAccess();
       if (!opened) fail('locked', 'Open or save a response before saving where it hurts.');
+      if (copy) await drop(['pains']);
       try { return await painStore.savePains(store, { checkId, savedAt, pains, areaIds, ranges }); }
       catch (err) {
         if (err.code === 'conflict') fail('conflict', 'This check already has different entries for where it hurts. Reopen history.');
@@ -863,11 +937,16 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     }),
     // { checkId: [{ area, level, kind }] } for the open account, one rating per area (v0.9, kind the band of level),
     // read after history() or save() unlocked it.
-    pains: () => read('pains', async () => {
+    // pains({ cached: true }) (tabCopy, A5): the copy for the account signed in, or null; no Google request.
+    pains: (options) => (options?.cached === true ? given('pains.cached', 'pains', PAINS_SHAPE, plainObject) : read('pains', async () => {
       requireAccess();
       if (!opened) return {};
-      return painStore.listPains(store);
-    }),
+      if (!copy) return painStore.listPains(store);
+      const sub = user.sub;
+      const out = await painStore.listPains(store);
+      await keep(sub, 'pains', PAINS_SHAPE, out);
+      return out;
+    })),
     // The person's own questions and changes (B10): the app data file store.mjs keeps (<prefix>.questions.json).
     // questionOverrides() -> the document or null; saveQuestionOverrides(doc) -> { saved: true }. Check what it holds
     // with question-overrides.mjs (createQuestionOverrides does, on every read and before every write).
@@ -1056,6 +1135,15 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       // unsure: an append failed after it may have reached Google, so the next append to this sheet, from this handle or
       // a later one, first reads which rows are there.
       const unsureKey = owner + '\n' + extra.name;
+      // This sheet's tab copy (A5), read with these questions, this typed score rule and this label rule.
+      const copyName = `sheet.${extra.name}`;
+      let sheetShape = null;
+      const shapeOfSheet = () => (sheetShape ??= copyShape({ questions: qs, typed, labelRule: labelRule === null ? null : String(labelRule) }));
+      const asCopy = rows => ({ rows: [...rows], skipped: [...(rows.skipped || [])], unreadable: [...(rows.unreadable || [])] });
+      const fromSheetCopy = v => {
+        if (!plainObject(v) || !Array.isArray(v.rows) || !Array.isArray(v.skipped) || !Array.isArray(v.unreadable)) return null;
+        return Object.defineProperties([...v.rows], { skipped: { value: v.skipped }, unreadable: { value: v.unreadable } });
+      };
       // The same row twice (an id, a time, a label and every answer alike) is one row.
       const sameRow = (a, b) => a.savedAt === b.savedAt && a.label === b.label && qs.every(q => JSON.stringify(a.answers[q.id] ?? null) === JSON.stringify(b.answers[q.id] ?? null));
       // A stored row (a typed one holds its record in the first question's cell) as list() gives it (typedItem).
@@ -1128,6 +1216,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           if (old && (old.typed || old.savedAt !== item.savedAt || old.label !== item.label || qs.some(q => old.answers[q.id] !== item.answers[q.id]))) {
             fail('conflict', `This row ID already belongs to different answers in the ${extra.name} sheet.`);
           }
+          if (!old && copy) await drop([copyName]);
           if (!old) await extra.save(item);
           return { created: !old };
         }),
@@ -1155,6 +1244,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
             fresh = items.filter(item => !have.has(item.id));
           }
           uncertain.add(unsureKey);
+          if (fresh.length && copy) await drop([copyName]);
           if (fresh.length) await extra.append(fresh);
           uncertain.delete(unsureKey);
           return { created: fresh.length };
@@ -1181,16 +1271,22 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           if (old && JSON.stringify(old) !== JSON.stringify(want)) {
             fail('conflict', `This row ID already belongs to a different row in the ${extra.name} sheet.`);
           }
+          if (!old && copy) await drop([copyName]);
           if (!old) await extra.save(item);
           return { created: !old };
         }),
-        list: () => read('sheet.list', async () => {
+        // list({ cached: true }) (tabCopy, A5): this sheet's copy for the account that opened the handle, or null.
+        list: (options) => (options?.cached === true ? given('sheet.list.cached', copyName, shapeOfSheet, fromSheetCopy, () => (user?.sub === owner ? owner : null)) : read('sheet.list', async () => {
           mine();
           await unlock(false);
-          return rowsOf();
-        }),
+          if (!copy) return rowsOf();
+          const rows = await rowsOf();
+          await keep(owner, copyName, shapeOfSheet(), asCopy(rows));
+          return rows;
+        })),
         reopen: () => write('sheet.reopen', async () => {
           mine();
+          if (copy) await drop([copyName]); // the sheet followed may hold other rows
           store.dropCache(); // a reopen reads every pointer and key again
           await open(false);
           const { changed } = await extra.reopen();
@@ -1229,6 +1325,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           }
           const kept = before.filter(item => !ids.includes(item.id));
           let removed;
+          if (copy) await drop([copyName]);
           try { removed = await extra.remove(ids); }
           catch (err) {
             if (err instanceof DriveStoreError || err?.code === 'timeout') throw err;
@@ -1241,6 +1338,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           const byId = new Map(after.map(item => [item.id, JSON.stringify(item)]));
           if (removed !== ids.length || after.some(item => ids.includes(item.id)) ||
               kept.some(item => byId.get(item.id) !== JSON.stringify(item))) invalidRecord();
+          if (copy) await keep(owner, copyName, shapeOfSheet(), asCopy(after));
           return { removed, rows: after };
         }),
       });
@@ -1250,7 +1348,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // Over a backend: the backend is closed (what it keeps stays kept); this browser's Google sign-in is not touched.
     signOut: () => write('signOut', async () => {
       if (local) { try { await store.signOut(); } finally { clear(); } return; }
-      try { await forgetDevice(); } finally { store.forgetIdentity(); clear(); }
+      try { await forgetDevice(); } finally { store.forgetIdentity(); clear(); if (copy) await copy.erase(); }
     }),
   };
 }

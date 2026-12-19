@@ -26,15 +26,19 @@
 //
 // Import (checkImport, planImport, importData): the file is parsed, size-limited, scanned and checked against the
 // site's questions and sheets before anything is written; rows are matched by id against what the target holds, and a
-// row whose id is already there is skipped, never overwritten. Move (moveData) is export, plan, import, then a read
-// back of the target compared with the source by count and row id. A move never erases or changes the source: that is
-// eraseSource, a separate call the page makes once the person confirms. The CSV import (import-csv.mjs) is unchanged.
+// row whose id is already there is skipped, never overwritten. Move (moveData) is a list of everything the source
+// keeps (the store's contents(), review EM-R2), export, plan, import, then a read back of the target compared with the
+// source by count and row id; anything the source keeps that was not moved (rows it could not read, a further sheet
+// whose questions were not given, a document or table it does not know) is named and makes the move not ok. A move
+// never erases or changes the source: that is eraseSource, a separate call the page makes once the person confirms,
+// which takes only an ok and complete move of this same source, made on this page, and the source unchanged since. The CSV import (import-csv.mjs) is unchanged.
 import { validateAnswers, tidyAnswers } from './questionnaire.mjs';
 import { sheetRowOk, sheetQuestions, sheetTypedScore, checkSheetName, STORE_PREFIX } from './store.mjs';
 import { typedRow, localToday, TYPED_SOURCE } from './typed-score.mjs';
 import { PAIN_KINDS, PAIR_IDS } from './pain-store.mjs';
 import { validateOverrides } from './question-overrides.mjs';
 import { isEncrypted } from './crypto.mjs';
+import { bandFor } from './body-score.mjs';
 
 export const EXPORT_FORMAT = 'health-export/1';
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -76,21 +80,26 @@ export const KEY_FIELDS = Object.freeze(['raw', 'key', 'keys', 'datakey', 'wrapp
 const KEY_SET = new Set(KEY_FIELDS);
 const MAPS = new Set(['answers', 'sheets', 'changed']);
 // -> [{ where, why }]: every key-like field and encrypted value in v, at most `limit`.
+// A person's own words are not looked at for the encrypted prefixes (review EM-N1): an answer (a value in an answers
+// map) and a typed score's note are what the store decrypted, or what the person typed, so a note that happens to
+// start "enc3:" or "lk1:" is still their note, and the store encrypts it again when it is written. Only a string, never
+// an object, is let through there; every field name is still checked.
 export function keyMaterial(v, limit = 20) {
   const found = [];
-  const walk = (x, where, depth, isMap) => {
+  const walk = (x, where, depth, isMap, words = false) => {
     if (found.length >= limit) return;
     if (depth > MAX_DEPTH) { found.push({ where, why: 'nested too deeply' }); return; }
     if (typeof x === 'string') {
-      if (isEncrypted(x) || x.startsWith('lk1:')) found.push({ where, why: 'an encrypted value' });
+      if (!words && (isEncrypted(x) || x.startsWith('lk1:'))) found.push({ where, why: 'an encrypted value' });
       return;
     }
     if (Array.isArray(x)) { x.forEach((y, i) => walk(y, `${where}[${i}]`, depth + 1, false)); return; }
     if (x && typeof x === 'object') {
+      const answers = isMap && /(^|\.|\])answers$/.test(where);
       for (const k of Object.keys(x)) {
         const at = where ? `${where}.${k}` : k;
         if (!isMap && KEY_SET.has(k.toLowerCase())) found.push({ where: at, why: 'a key-like field' });
-        walk(x[k], at, depth + 1, MAPS.has(k) && !isMap);
+        walk(x[k], at, depth + 1, MAPS.has(k) && !isMap, answers || (!isMap && k === 'note' && x.typed === true));
       }
     }
   };
@@ -145,13 +154,17 @@ async function readAll(store, specs) {
 
 // The file of everything the person keeps in store. options: site (a slug, default 'health-check'), apiVersion
 // (default 'v0.10'), now (a Date), sheets (the further sheets to include). -> the file as a plain object.
-export async function exportData(store, { site = STORE_PREFIX, apiVersion = 'v0.10', now = new Date(), sheets = [] } = {}) {
+export async function exportData(store, options = {}) {
+  return exportFrom(store, options, (specs) => readAll(store, specs));
+}
+// exportData, with the body read by read(specs) (moveData gives the snapshot it fingerprinted).
+async function exportFrom(store, { site = STORE_PREFIX, apiVersion = 'v0.10', now = new Date(), sheets = [] } = {}, read) {
   if (typeof site !== 'string' || !SLUG.test(site) || site.length > 64) fail('configuration', 'site must be a short name of lower case letters, digits and hyphens.');
   if (typeof apiVersion !== 'string' || !/^v\d+\.\d+(?:\.\d+)?$/.test(apiVersion)) fail('configuration', 'apiVersion must read like v0.10.');
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) fail('configuration', 'now must be a Date.');
   const source = store?.kind;
   if (!EXPORT_SOURCES.includes(source)) fail('configuration', 'This store does not say where its data is kept (kind).');
-  const body = await readAll(store, sheetSpecs(sheets));
+  const body = await read(sheetSpecs(sheets));
   const out = {
     format: EXPORT_FORMAT, site, api: apiVersion, exportedAt: now.toISOString(), source,
     counts: { checks: body.checks.length, pains: body.pains.length, sheets: Object.fromEntries(Object.entries(body.sheets).map(([n, rows]) => [n, rows.length])) },
@@ -242,6 +255,10 @@ function checkData(d, { questions = null, sheets = [], labelRule = null, areaIds
       const bad = p.entries.find((e) => !exactly(e, ['area', 'level', 'kind']) || typeof e.area !== 'string' || !AREA.test(e.area) ||
         (areas && !areas.has(e.area)) || !Number.isInteger(e.level) || e.level < 0 || e.level > 10 || !PAIN_KINDS.includes(e.kind));
       if (bad) { err('invalid_pains', `A rating for ${p.checkId} is not valid: a known area, a whole level from 0 to 10 and a kind.`, where); return; }
+      // The kind is the band of the level (pain-store.mjs, v0.9): the store writes that band whatever kind it is given,
+      // so a kind that disagrees would be changed without a word. It is refused instead (review EM-N2).
+      const off = p.entries.find((e) => e.kind !== bandFor(e.level));
+      if (off) { err('invalid_pains', `A rating for ${p.checkId} gives the kind ${off.kind} for level ${off.level}, but this site keeps the kind of a level as ${bandFor(off.level)}.`, where); return; }
       pains.push({ checkId: p.checkId, entries: p.entries.map(({ area, level, kind }) => ({ area, level, kind })) });
     });
   }
@@ -424,20 +441,61 @@ const idsOf = (body) => ({
   sheets: Object.fromEntries(Object.entries(body.sheets).map(([n, rows]) => [n, rows.map((r) => r.id)])),
 });
 
-// Move everything from one store to another: export the source (from), plan against what `to` holds, import, then read `to`
-// back and compare counts and row ids per kind. The source is only read, never changed or erased (eraseSource is a
-// separate step, after the person confirms). options: sheets, site, apiVersion, now, questions, labelRule, areaIds.
-// -> { ok, moved, skipped, mismatches, error, source }: moved and skipped counts per kind (moved from the read-back),
-// mismatches [{ kind, sheet?, id?, reason, expected?, found? }] (reason 'missing': a source row not in the target;
-// 'kept_different': the target already had that id with other content, kept as it was; 'count': the target holds
-// another number of rows than it held before plus those moved), error: { code, message } when the import stopped.
+// What a source keeps, for a move (review EM-R2): the store's own list of everything it holds (contents()), never a
+// list the caller names. -> { sheets: [name], unknown: [{ kind, name, rows? }] }, checked.
+async function inventory(store) {
+  if (typeof store?.contents !== 'function') fail('configuration', 'This store cannot list what it keeps (contents), so a move from it cannot be checked.');
+  const c = await store.contents();
+  if (!plain(c) || !Array.isArray(c.sheets) || !Array.isArray(c.unknown) || c.sheets.some((n) => typeof n !== 'string')) fail('configuration', 'This store did not list what it keeps.');
+  return { sheets: [...c.sheets].sort(), unknown: c.unknown.map((u) => ({ kind: String(u?.kind), name: String(u?.name), ...(Number.isInteger(u?.rows) ? { rows: u.rows } : {}) })) };
+}
+// A fingerprint of everything a source holds: what its read actions give (readAll, with the sheets the move used) and
+// its list of contents. SHA-256 over the values in a fixed key order. Kept in this page's memory only.
+// -> { body, contents, print }: what was read, and its fingerprint.
+async function snapshot(store, specs) {
+  const contents = await inventory(store);
+  const body = await readAll(store, specs);
+  const hash = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable({ body, contents })));
+  return { body, contents, print: [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('') };
+}
+// The moves this page made that came back ok and complete, by their result object: { from, specs, print }. eraseSource
+// takes only one of these, so a result built by hand, or edited (ok set to true), never allows an erase.
+const completeMoves = new WeakMap();
+const noneLeft = (leftOut) => leftOut.checks === 0 && leftOut.pains === 0 && Object.values(leftOut.sheets).every((n) => n === 0);
+
+// Move everything from one store to another: list what the source keeps (contents()), export it, plan against what `to`
+// holds, import, then read `to` back and compare counts and row ids per kind. The source is only read, never changed or
+// erased (eraseSource is a separate step, after the person confirms). options: sheets (the questions of the source's
+// further sheets), site, apiVersion, now, questions, labelRule, areaIds.
+// -> { ok, complete, moved, skipped, mismatches, leftOut, notMoved, error, source }:
+//   moved, skipped   counts per kind (moved from the read-back)
+//   mismatches       [{ kind, sheet?, id?, reason, expected?, found? }] (reason 'missing': a source row not in the target;
+//                    'kept_different': the target already had that id with other content, kept as it was; 'count': the
+//                    target holds another number of rows than it held before plus those moved)
+//   leftOut          { checks, pains, sheets: { name: n } }: rows the source holds but could not read, so not moved
+//                    (older locked checks, rows not sealed), as in the export
+//   notMoved         [{ kind, name, reason }]: what the source holds that was not moved at all: a further sheet whose
+//                    questions the caller did not give (kind 'sheet', reason 'no_questions'), or a document or table this
+//                    store does not know (reason 'unknown')
+//   error            { code, message } when the import stopped
+//   complete         nothing left out and nothing not moved
+//   ok               complete, no error and no mismatch. Only then may eraseSource erase the source.
 export async function moveData(from, to, options = {}) {
   if (!from || !to || from === to) fail('configuration', 'Choose two different places to move between.');
   const { sheets = [], site, apiVersion, now, questions = null, labelRule = null, areaIds = null } = options;
   const specs = sheetSpecs(sheets);
-  const data = await exportData(from, { sheets, ...(site ? { site } : {}), ...(apiVersion ? { apiVersion } : {}), ...(now ? { now } : {}) });
+  // One read of the source: what is moved is exactly what is fingerprinted, so an erase later compares with it.
+  const snap = await snapshot(from, specs);
+  const held = snap.contents;
+  const notMoved = [
+    ...held.sheets.filter((n) => !specs.has(n)).map((name) => ({ kind: 'sheet', name, reason: 'no_questions' })),
+    ...held.unknown.map((u) => ({ kind: u.kind, name: u.name, ...(u.rows !== undefined ? { rows: u.rows } : {}), reason: 'unknown' })),
+  ];
+  const data = await exportFrom(from, { sheets, ...(site ? { site } : {}), ...(apiVersion ? { apiVersion } : {}), ...(now ? { now } : {}) }, () => copy(snap.body));
+  const print = snap.print;
   const { errors, data: clean } = checkData(data, { questions, sheets, labelRule, areaIds });
   if (errors.length) fail('invalid_import', `This data cannot be moved: ${errors[0].message}`, { errors });
+  const leftOut = copy(data.leftOut);
   const before = await readAll(to, specs);
   const plan = planImport(clean, before);
   const done = { checks: 0, pains: 0, sheets: {}, questions: 0 };
@@ -481,15 +539,28 @@ export async function moveData(from, to, options = {}) {
     else if (!before.questions) moved.questions = 1;
   }
   const skipped = tally(plan.skip);
-  return { ok: !error && mismatches.length === 0, moved, skipped, mismatches, error, source: clean.counts };
+  const complete = noneLeft(leftOut) && notMoved.length === 0;
+  const result = { ok: complete && !error && mismatches.length === 0, complete, moved, skipped, mismatches, leftOut, notMoved, error, source: clean.counts };
+  if (result.ok) completeMoves.set(result, { from, specs, print });
+  return result;
 }
 
-// Erase what the source keeps, once the person has confirmed, after a move that came back ok. A store over a backend
-// (device, tab or memory) erases everything this site keeps there (backend.mjs erase()) and is closed. Google Drive is
-// refused (code 'erase_refused'): removing Drive files is the person's own step in Drive, or removeChecks check by check.
-export async function eraseSource(from) {
+// Erase what the source keeps, once the person has confirmed, after a move from it (review EM-R2). Refused (code
+// 'erase_refused') unless moveResult is the result moveData gave on this page for this same store, that move was ok
+// and complete, and the source still holds exactly what it held when it was moved (its fingerprint is taken again
+// now: a check, a row, a sheet or anything else added, removed or changed since refuses with code 'source_changed').
+// A store over a backend (device, tab or memory) then erases everything this site keeps there (backend.mjs erase())
+// and is closed. Google Drive is refused (code 'erase_refused'): removing Drive files is the person's own step in
+// Drive, or removeChecks check by check.
+export async function eraseSource(from, moveResult) {
   if (!from || !EXPORT_SOURCES.includes(from.kind)) fail('configuration', 'This store does not say where its data is kept (kind).');
   if (from.kind === 'gdrive') fail('erase_refused', 'This site does not erase your Google Drive. Remove the files in Google Drive yourself, or delete checks one by one.');
   if (typeof from.eraseStorage !== 'function') fail('configuration', 'This store cannot erase what it keeps.');
+  const move = moveResult && typeof moveResult === 'object' ? completeMoves.get(moveResult) : undefined;
+  if (!move || move.from !== from) fail('erase_refused', 'Nothing is erased without a complete move of everything kept here, made just now. Move your data first, then erase.');
+  if ((await snapshot(from, move.specs)).print !== move.print) {
+    fail('source_changed', 'What is kept here changed after it was moved, so it is not erased. Move it again, then erase.');
+  }
+  completeMoves.delete(moveResult);
   return from.eraseStorage();
 }

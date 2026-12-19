@@ -170,9 +170,15 @@ describe('export, import and move (portable.mjs)', () => {
       token: variant(d => { d.sheets.paper[0].token = 'fictional'; }),
       sub: variant(d => { d.sub = 'synthetic-sub-0001'; }),
       file_id: variant(d => { d.pains[0].fileId = 'file-1'; }),
-      encrypted: variant(d => { d.checks[0].answers.sleep_hours = 'enc2:AAAA'; }),
+      encrypted: variant(d => { d.checks[0].label = 'enc2:AAAA'; }),
+      encrypted_typed_score: variant(d => { d.sheets.paper.find(r => r.typed).score = 'lk1:AAAA:BBBB'; }),
+      // An answer is the person's own words (review EM-N1): one shaped like a sealed value is not key material, but it
+      // must still be a valid answer, and a number question's is not.
+      encrypted_answer: variant(d => { d.checks[0].answers.sleep_hours = 'enc2:AAAA'; }),
+      // A kind that is not the band of the level would be changed silently by the store: refused (review EM-N2).
+      pains_kind: variant(d => { const e = d.pains[0].entries[0]; e.kind = e.kind === 'pain' ? 'weak' : 'pain'; }),
     };
-    const expected = { invalid_answers: 'invalid_answers', unknown_question: 'invalid_answers', invalid_row: 'invalid_row', invalid_pains: 'invalid_pains',
+    const expected = { encrypted_answer: 'invalid_answers', pains_kind: 'invalid_pains', invalid_answers: 'invalid_answers', unknown_question: 'invalid_answers', invalid_row: 'invalid_row', invalid_pains: 'invalid_pains',
       unknown_format: 'unknown_format', unknown_sheet: 'unknown_sheet', counts_differ: 'counts_differ' };
     const b = await place('memory', t);
     for (const [name, data] of Object.entries(cases)) {
@@ -273,11 +279,20 @@ describe('export, import and move (portable.mjs)', () => {
     await assert.rejects(importData(again, await exportData(src.hs, opts), checkOpts), (e) => e.code === 'import_stopped' && e.partial.checks === 0 && /again/.test(e.message));
   });
 
-  test('eraseSource: a backend store\'s data is gone after it; Google Drive is refused', async (t) => {
+  test('eraseSource: a backend store\'s data is gone after a complete move; Google Drive is refused', async (t) => {
     for (const kind of ['memory', 'local-device']) {
       const p = await place(kind, t);
       await fill(p.hs);
-      assert.deepEqual(await eraseSource(p.hs), { erased: true });
+      const dst = await place('memory', t);
+      await assert.rejects(eraseSource(p.hs), code('erase_refused'), 'no move, no erase');
+      const r = await moveData(p.hs, dst.hs, { ...opts, questions, areaIds });
+      assert.equal(r.ok, true);
+      assert.equal(r.complete, true);
+      assert.deepEqual([r.notMoved, r.leftOut], [[], { checks: 0, pains: 0, sheets: {} }]);
+      // A result made by hand, or another store's, allows nothing.
+      await assert.rejects(eraseSource(p.hs, { ...r }), code('erase_refused'));
+      await assert.rejects(eraseSource(dst.hs, r), code('erase_refused'));
+      assert.deepEqual(await eraseSource(p.hs, r), { erased: true });
       await assert.rejects(p.hs.history(), code('sign_in'));
       await p.hs.signIn(); await p.hs.grantDrive();
       const seen = await p.backend.inspect();
@@ -287,9 +302,86 @@ describe('export, import and move (portable.mjs)', () => {
     const g = await place('gdrive', t);
     await fill(g.hs);
     const before = await raw(g);
-    await assert.rejects(eraseSource(g.hs), code('erase_refused'));
+    const gr = await moveData(g.hs, (await place('memory', t)).hs, { ...opts, questions, areaIds });
+    assert.equal(gr.ok, true);
+    await assert.rejects(eraseSource(g.hs, gr), code('erase_refused'));
     await assert.rejects(g.hs.eraseStorage(), code('erase_refused'));
     assert.equal(await raw(g), before);
+  });
+
+  // Review EM-R2: a move accounts for everything the source keeps, not only what the caller names.
+  test('move: a further sheet the caller does not name is left behind: the move is not ok, names it, and erase is refused', async (t) => {
+    for (const from of ['memory', 'local-device', 'gdrive']) {
+      const src = await place(from, t), dst = await place('local-tab', t);
+      await fill(src.hs);
+      await src.hs.sheet('diary', [{ id: 'entry', type: 'text', label: 'An entry', confidential: true }])
+        .append([{ id: 'diary-1', savedAt: '2026-12-15T09:00:00.000Z', label: LABEL, answers: { entry: 'Fictional diary entry' } }]);
+      const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+      assert.deepEqual(r.mismatches, [], from);
+      assert.equal(r.error, null);
+      assert.equal(r.complete, false);
+      assert.equal(r.ok, false, `${from}: not ok while the diary sheet is left behind`);
+      assert.deepEqual(r.notMoved, [{ kind: 'sheet', name: 'diary', reason: 'no_questions' }], from);
+      if (from !== 'gdrive') await assert.rejects(eraseSource(src.hs, r), code('erase_refused'));
+      assert.equal((await src.hs.sheet('diary', [{ id: 'entry', type: 'text', label: 'An entry', confidential: true }]).list()).length, 1, 'the diary is still there');
+    }
+  });
+
+  test('move: what the source could not read, and a table no pointer names, make the move not ok', async (t) => {
+    const backend = memoryBackend();
+    const src = withStore(backend);
+    await src.signIn(); await src.grantDrive();
+    await fill(src);
+    // A table this store does not know, holding a row (as a sheet's former table after a reopen would).
+    await backend.table('sheet-paper-0123456789abcdef01234567', ['response_id', 'x']).append([{ response_id: 'old-1', x: 'sealed elsewhere' }]);
+    await backend.writeDoc('health-check.notes', { version: 1 });
+    const dst = await place('memory', t);
+    const r = await moveData(src, dst.hs, { ...opts, questions, areaIds });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.notMoved, [
+      { kind: 'document', name: 'health-check.notes', reason: 'unknown' },
+      { kind: 'table', name: 'sheet-paper-0123456789abcdef01234567', rows: 1, reason: 'unknown' },
+    ]);
+    await assert.rejects(eraseSource(src, r), code('erase_refused'));
+  });
+
+  test('move: a source changed after a complete move is not erased', async (t) => {
+    const src = await place('local-device', t), dst = await place('memory', t);
+    await fill(src.hs);
+    const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+    assert.equal(r.ok, true);
+    // A check saved after the move (another tab, say): it was never moved, so the source is not erased.
+    await src.hs.save({ ...users[0], id: 'fictional-after-move', label: 'Fictional check (synthetic)' });
+    await assert.rejects(eraseSource(src.hs, r), code('source_changed'));
+    assert.equal((await src.hs.history()).length, 4, 'nothing was erased');
+    // Moving again takes it, and then the erase is allowed.
+    const again = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+    assert.equal(again.ok, true);
+    assert.deepEqual(again.moved.checks, 1);
+    assert.deepEqual(await eraseSource(src.hs, again), { erased: true });
+  });
+
+  test('move: Google Drive lists every file of this site in app data, page by page, and leaves other sites\' files alone', async (t) => {
+    const src = await place('gdrive', t);
+    await fill(src.hs);
+    src.fake.log.pageSize = 2;
+    // Another site of the same sign-in keeps its own files in the same folder: not this site's to move.
+    src.fake.files.set('file-other-1', { name: 'other-site.sheet.diary.json', content: '{}' });
+    src.fake.files.set('file-other-2', { name: 'health-check-two-config.json', content: '{}' });
+    assert.deepEqual(await src.hs.contents(), { sheets: ['paper'], unknown: [] });
+    src.fake.files.set('file-mine-1', { name: 'health-check.notes.json', content: '{}' });
+    assert.deepEqual(await src.hs.contents(), { sheets: ['paper'], unknown: [{ kind: 'document', name: 'health-check.notes.json' }] });
+  });
+
+  test('export: a note the person typed that starts like a sealed value is their words, not key material (EM-N1)', async (t) => {
+    const a = await place('memory', t), b = await place('local-device', t);
+    await fill(a.hs, { rows: [paper(1, 'enc3: a fictional note that starts oddly'), paper(2, 'lk1: another fictional one')] });
+    const data = await exportData(a.hs, opts);
+    assert.equal(data.sheets.paper[0].answers.note, 'enc3: a fictional note that starts oddly');
+    assert.deepEqual(keyMaterial(data), []);
+    const r = await moveData(a.hs, b.hs, { ...opts, questions, areaIds });
+    assert.equal(r.ok, true);
+    assert.deepEqual(body(await exportData(b.hs, opts)), body(data));
   });
 
   test('a move needs two different stores, and an export needs a store that says where it keeps data', async (t) => {

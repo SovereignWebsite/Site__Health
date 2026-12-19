@@ -31,7 +31,7 @@
 // No network, no fetch and no browser storage here: everything goes through the backend. This module reads nothing
 // on its own: a backend kept on a device keeps what it keeps; a cache would only hide another tab's write.
 import { toRow, fromRow, headerRow, storeFiles, sheetFile, sheetQuestions, sheetTitle, checkSheetRow, checkSheetRows,
-  sheetTypedScore, sealedRow, readSealed, questionsText, keysRecord, devicesText, grantsText, inspection, StoreError,
+  sheetTypedScore, sealedRow, readSealed, questionsText, keysRecord, devicesText, grantsText, inspection, storeContents, StoreError,
   STORE_PREFIX, PAIN_COLUMNS, RESPONSE_LABEL } from './store.mjs';
 import { isEncrypted, importDataKey } from './crypto.mjs';
 import { BackendError, checkBackend, checkName, checkColumns } from './backend.mjs';
@@ -238,6 +238,23 @@ export class BackendStore {
       if (err.code === 'timeout') throw err;
       throw new StoreError('Could not inspect the stored check.', { code: 'inspection_failed', status: err.status });
     }
+  }
+  // Everything this backend keeps, by name (review EM-R2), from its inspect(): every document is this site's (a backend
+  // holds one site's data), so a document this store does not know is unknown; a table that no pointer names (the
+  // answers, the pains, a further sheet) and that holds rows, such as a sheet's former table after a reopen, is
+  // unknown too. -> { sheets, unknown: [{ kind: 'document', name } | { kind: 'table', name, rows }] }
+  async contents() {
+    this.#needDrive();
+    const seen = await this.#b(() => this.backend.inspect());
+    const out = storeContents(seen.documents.map(d => d.name), this.storePrefix, { suffix: '' });
+    const pointers = [this.docs.config, this.docs.painConfig, ...out.sheets.map(n => docName(sheetFile(n, this.storePrefix)))];
+    const named = new Set();
+    for (const doc of pointers) {
+      const table = (await this.#doc(doc))?.value?.table;
+      if (typeof table === 'string') named.add(table);
+    }
+    for (const t of seen.tables) if (!named.has(t.name) && t.rows > 0) out.unknown.push({ kind: 'table', name: t.name, rows: t.rows });
+    return out;
   }
   // A spreadsheet's look (GoogleStore.formatSheet): a table has none, so there is nothing to do.
   async formatSheet() { this.#needDrive(); }
