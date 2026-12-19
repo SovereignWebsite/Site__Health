@@ -150,9 +150,12 @@ test('the API version in progress is the hub\'s own, every file as its pin says'
 
 test('nothing on the site imports or links the API version in progress', () => {
   const p = manifest.apiInProgress;
-  const needle = p.path.slice(1); // api/v0/v0.10/
-  const all = readdirSync('site', { recursive: true }).map(String).filter((f) => /\.(m?js|html|css|json)$/.test(f) && !`/${f}`.startsWith(p.path));
-  const hits = all.filter((f) => f !== 'template.json' && readFileSync(`site/${f}`, 'utf8').includes(needle));
+  // Every text file (pages, scripts, styles, JSON, llms.txt, sitemap.xml, Markdown...), and the version named with or
+  // without its trailing slash (review AL-R3).
+  const named = new RegExp(`api/${p.line}/${p.version.replace('.', '\\.')}(/|\\b)`);
+  const text = /\.(m?js|html?|css|json|txt|xml|md|webmanifest|svg)$/;
+  const all = readdirSync('site', { recursive: true }).map(String).filter((f) => text.test(f) && !`/${f}`.startsWith(p.path));
+  const hits = all.filter((f) => f !== 'template.json' && named.test(readFileSync(`site/${f}`, 'utf8')));
   assert.deepEqual(hits, []);
 });
 

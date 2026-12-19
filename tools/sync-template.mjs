@@ -31,8 +31,8 @@ const API_DIR = `api/${API.line}/${API.version}/`;
 // next version lives here; cl-8.health.site agreed). It is never copied, rewritten or removed by this sync: it is not in
 // the template's copy (api/ is excluded but for API_DIR) and not in template.json's files. Its pin is
 // tools/api-release.mjs manifestFor(folder, version, path, false) as JSON, sha256; every change to the folder changes
-// this pin in the same reviewed branch. from: where it started (the template's v0.10 at that commit). Nothing serves or
-// imports it until it is released here (overlay/README.md).
+// this pin in the same reviewed branch. from: where it started (the template's v0.10 at that commit). The deploy serves
+// its files under /api/, but nothing links or imports it until it is released here (overlay/README.md).
 const API_IN_PROGRESS = { version: 'v0.10', line: 'v0', from: 'https://github.com/SovereignWebsite/Site__Template__Health-Check/tree/4303084077c6eea0c48d1780cf57ea661887714f', manifestSha256: '8cf50ed1dc064b10041d72cf3b29fc8b317319c0d1e110459678dbc4f423c0b2' };
 const API_IN_PROGRESS_DIR = `api/${API_IN_PROGRESS.line}/${API_IN_PROGRESS.version}/`;
 
@@ -94,6 +94,12 @@ const walk = (dir, base = dir) => readdirSync(dir).flatMap((n) => {
 const read = (p) => readFileSync(p, 'utf8');
 const partial = (name) => read(join(overlay, 'partials', name)).trimEnd();
 
+// The hub's API in progress must be there, untouched, and as pinned (API_IN_PROGRESS): checked before anything is
+// removed or written, so a mismatch stops the sync with nothing changed (review AL-R1).
+const inProgressDir = join(site, API_IN_PROGRESS_DIR);
+if (!existsSync(inProgressDir)) throw Error(`${API_IN_PROGRESS_DIR} is missing: the hub's own API in progress`);
+const pinNow = sha(Buffer.from(JSON.stringify(manifestFor(inProgressDir, API_IN_PROGRESS.version, `/${API_IN_PROGRESS_DIR}`, false))));
+if (pinNow !== API_IN_PROGRESS.manifestSha256) throw Error(`${API_IN_PROGRESS_DIR} does not match its pin (sha256 ${pinNow}); change the folder and the pin in one reviewed branch`);
 // 1. Remove what the last sync wrote (never the hub's API in progress).
 if (existsSync(manifestFile)) {
   for (const p of Object.keys(JSON.parse(read(manifestFile)).files)) {
@@ -359,11 +365,6 @@ writeFileSync('tools/stamp-assets.mjs', stamperBuf);
 tools['tools/stamp-assets.mjs'] = { template: sha(stamperBuf), written: sha(stamperBuf), how: 'copied' };
 tools['tests/family-profile.test.mjs'] = { template: sha(profileBuf), written: sha(Buffer.from(profile)), how: 'transformed' };
 
-// The hub's API in progress must be there, untouched, and as pinned (API_IN_PROGRESS).
-const inProgressDir = join(site, API_IN_PROGRESS_DIR);
-if (!existsSync(inProgressDir)) throw Error(`${API_IN_PROGRESS_DIR} is missing: the hub's own API in progress`);
-const pinNow = sha(Buffer.from(JSON.stringify(manifestFor(inProgressDir, API_IN_PROGRESS.version, `/${API_IN_PROGRESS_DIR}`, false))));
-if (pinNow !== API_IN_PROGRESS.manifestSha256) throw Error(`${API_IN_PROGRESS_DIR} does not match its pin (sha256 ${pinNow}); change the folder and the pin in one reviewed branch`);
 writeFileSync(manifestFile, JSON.stringify({
   about: 'This site is a white label of the health-check template: its site/ copied at this commit by tools/sync-template.sh. how: copied (byte for byte), transformed (pages rewritten by the sync, overlay/README.md), overlay (overlay/). Do not edit these files by hand.',
   template: { repository, commit },
