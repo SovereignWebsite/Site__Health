@@ -14,7 +14,7 @@
   "version": "v0.10",
   "line": "v0",
   "from": "https://github.com/SovereignWebsite/Site__Template__Health-Check/tree/4303084077c6eea0c48d1780cf57ea661887714f",
-  "manifestSha256": "8cf50ed1dc064b10041d72cf3b29fc8b317319c0d1e110459678dbc4f423c0b2",
+  "manifestSha256": "4dd05107f355a43090c1cfed29abf99fd1fc7e9c965bfb856a1f80e570434390",
   "path": "/api/v0/v0.10/",
   "owner": "this repository (not copied from the template)"
  },

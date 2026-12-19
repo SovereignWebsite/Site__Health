@@ -516,7 +516,8 @@ test('Drive: malformed state, missing files and changed header never trigger rep
   const account = accounts.get('A');
   calls.length = 0;
   state.duplicate = true;
-  await assert.rejects(store.history());
+  // A write reads the pointer and the keys again (drive-speed: a read may take them from this session's cache).
+  await assert.rejects(store.save(another));
   state.duplicate = false;
   for (const name of [CONFIG_FILE, DATA_KEY_FILE]) {
     const original = account.appData[name];
@@ -551,14 +552,18 @@ test('Drive: reject a clear replacement in an encrypted row and a copied cell fr
   assert.ok(calls.every(c => c.method === 'GET'));
 });
 
-test('Drive: reject invalid input and prevent overlapping saves', async () => {
+test('Drive: reject invalid input; overlapping saves wait their turn, one at a time', async () => {
   const { connect, calls } = testDrive();
   const store = await connect();
   await assert.rejects(store.save({ ...response, answers: {} }));
   assert.ok(calls.every(c => c.method === 'GET'));
+  // The queue (drive-speed): a second save no longer fails 'busy'; it runs once the first has finished.
   const first = store.save(response);
-  await assert.rejects(store.save(response), error('busy'));
-  await first;
+  const second = store.save(response);
+  assert.deepEqual(store.pending(), { running: [{ action: 'save', since: store.pending().running[0].since }], waiting: 1 });
+  assert.deepEqual(await first, { created: true });
+  assert.deepEqual(await second, { created: false });
+  assert.deepEqual(store.pending(), { running: [], waiting: 0 });
 });
 
 test('Drive: a failed history or save attempt locks new shares until the next successful read', async () => {
@@ -566,10 +571,17 @@ test('Drive: a failed history or save attempt locks new shares until the next su
   const store = await connect();
   const share = () => store.shareSnapshot({ recipient, text });
   await store.save(response);
-  for (const attempt of [() => store.history(), () => store.save(another)]) {
-    state.duplicate = true;
+  // A read may take the pointer from this session's cache (drive-speed), so history is made to fail by a row it reads
+  // (a sealed answer put in clear), and save, a write that reads the pointer again, by a second pointer file.
+  const [header, row] = accounts.get('A').rows;
+  const mood = header.indexOf('mood'), sealed = row[mood];
+  for (const [attempt, spoil, mend] of [
+    [() => store.history(), () => { row[mood] = String(response.answers.mood); }, () => { row[mood] = sealed; }],
+    [() => store.save(another), () => { state.duplicate = true; }, () => { state.duplicate = false; }],
+  ]) {
+    spoil();
     await assert.rejects(attempt());
-    state.duplicate = false;
+    mend();
     const before = calls.length;
     await assert.rejects(share(), error('locked'));
     assert.equal(calls.length, before);

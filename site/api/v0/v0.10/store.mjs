@@ -798,6 +798,15 @@ export class GoogleStore {
   #identity = null; // G17 createIdentity, made once per store so signOut() can still turn automatic sign-in off
   #fromIdentity = false; // signed in by autoSignIn(): a person, and no token yet
   #quiet = false; // true only while endSession() clears G17's session: its sign-out then revokes nothing at Google
+  // What this session has read of app data, so a visit opens once (drive-store.mjs; the count is in
+  // tests/api/drive-speed.test.mjs): app data name -> a promise of the file's JSON content (null: no file). Kept for
+  // the config pointer, the older key file, the data key record and each further sheet's (and the pains) pointer. A
+  // read in flight is shared, so two reads at once make one request. Reads use it; every write re-reads (fresh) the
+  // pointer or key it writes under, and a write that makes or changes one of these files puts what it read back here.
+  // Cleared by dropCache() (drive-store.mjs: on 'changed', 'sheet_changed', 'invalid_record' and 'timeout') and with
+  // the session (#reset: endSession, signOut, a new sign-in).
+  #cache = new Map();
+  #imported = null; // { raw, key }: the data key last imported, so a cached record is imported once
 
   // env (for tests): { gis: a stand-in for google.accounts.oauth2, id: one for google.accounts.id, fetch }. In the page both default to the real ones,
   // looked up at the moment they are used (the GIS script is added only when Google mode is chosen).
@@ -998,6 +1007,7 @@ export class GoogleStore {
   // Turn Google's automatic sign-in off for this site (G17 identity signOut, disableAutoSelect): at End session and
   // at an account change. Never throws.
   forgetIdentity() {
+    this.dropCache(); // an account change: nothing read for the account before is used again
     try { this.#id().signOut(); } catch { /* GIS not loaded: nothing to turn off */ }
   }
 
@@ -1044,6 +1054,7 @@ export class GoogleStore {
     this.#reset();
   }
   #reset() {
+    this.dropCache();
     this.#session = null; this.#guarded = null; this.#appData = null; this.#sheets = null;
     this.user = null; this.key = null; this.#spreadsheetId = null; this.#wrappedKey = null; this.driveGranted = false;
     this.#dataKeyCreated = null;
@@ -1053,9 +1064,36 @@ export class GoogleStore {
 
   useKey(key) { this.key = key; }
 
-  async refreshSpreadsheet() {
+  // Forget what this session has read of app data (#cache) and the spreadsheets whose title was checked (#titled):
+  // the next read asks Google again.
+  dropCache() {
+    this.#cache = new Map();
+    this.#imported = null;
+    this.#titled.clear();
+  }
+  // An app data file's JSON content (null: none), from this session's cache unless fresh (a write's re-check), when
+  // it is read again and kept. Each caller gets its own copy.
+  #cached(name, fresh = false) {
+    const cache = this.#cache;
+    let read = fresh ? undefined : cache.get(name);
+    if (!read) {
+      read = this.#g17(() => this.#appData.read(name));
+      cache.set(name, read);
+      read.catch(() => { if (cache.get(name) === read) cache.delete(name); });
+      // Only a file that is there is kept: "no file yet" is asked again next time, so a sheet or key another tab or
+      // device makes is seen on the next read, not only after this session's next write (cl-8.health.template's review).
+      // The one exception is the older passphrase-wrapped key file: no current page makes it (only the original check
+      // and versions before the data key did), so its absence is kept for the session.
+      if (name !== this.files.key) read.then((value) => { if ((value === null || value === undefined) && cache.get(name) === read) cache.delete(name); }, () => {});
+    }
+    return read.then((value) => (value === null || value === undefined ? null : structuredClone(value)));
+  }
+  #forget(name) { this.#cache.delete(name); }
+
+  // fresh: read the pointer again from Drive (a write's re-check); otherwise this session's cache answers.
+  async refreshSpreadsheet({ fresh = false } = {}) {
     this.#needDrive();
-    const cfg = await this.#g17(() => this.#appData.read(this.files.config));
+    const cfg = await this.#cached(this.files.config, fresh);
     if (this.hasSheet && cfg?.spreadsheetId !== this.#spreadsheetId) invalidRecord();
     if (!cfg) return;
     if (cfg.version !== 1 || !validId(cfg.spreadsheetId)) invalidRecord();
@@ -1064,15 +1102,15 @@ export class GoogleStore {
 
   async ensureSpreadsheet() {
     this.#needDrive();
-    await this.refreshSpreadsheet();
+    await this.refreshSpreadsheet({ fresh: true });
     if (this.hasSheet) return;
-    if (await this.loadKey() || await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
+    if (await this.loadKey({ fresh: true }) || await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
     // Every column is clear to G17: confidential cells arrive already encrypted by the site (see the top of this part).
     const cols = headerRow(this.questions).map((name) => ({ name }));
     const made = await this.#g17(() => this.#sheets.create(answersTitle(this.config), cols));
     if (!validId(made?.id)) throw new StoreError('Google did not return the new spreadsheet', { code: 'no_spreadsheet' });
     await this.#g17(() => this.#appData.write(this.files.config, { version: 1, spreadsheetId: made.id, g17: G17_VERSION }));
-    await this.refreshSpreadsheet();
+    await this.refreshSpreadsheet({ fresh: true });
     if (this.#spreadsheetId !== made.id) invalidRecord();
   }
 
@@ -1131,6 +1169,7 @@ export class GoogleStore {
       return result;
     } catch (err) {
       if (err.code === 'invalid_record') invalidRecord();
+      if (err.code === 'timeout') throw err; // Google did not answer in time (drive-store.mjs requestTimeoutMs)
       throw new StoreError('Could not inspect the stored check.', { code: 'inspection_failed', status: err.status });
     }
   }
@@ -1141,11 +1180,12 @@ export class GoogleStore {
     if (!this.hasSheet || this.#wrappedKey || (await this.listResponses()).length) invalidRecord();
     if (await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
     await this.#g17(() => this.#appData.write(this.files.key, blob));
-    if ((await this.loadKey())?.wrappedKey !== blob.wrappedKey) invalidRecord();
+    if ((await this.loadKey({ fresh: true }))?.wrappedKey !== blob.wrappedKey) invalidRecord();
   }
-  async loadKey() {
+  // fresh: as refreshSpreadsheet.
+  async loadKey({ fresh = false } = {}) {
     this.#needDrive();
-    const blob = await this.#g17(() => this.#appData.read(this.files.key));
+    const blob = await this.#cached(this.files.key, fresh);
     if (this.#wrappedKey && this.#wrappedKey !== blob?.wrappedKey) invalidRecord();
     if (blob) {
       if (!this.hasSheet || blob.version !== 2 || !blob.wrappedKey || !blob.kdf || !blob.wrap) invalidRecord();
@@ -1154,14 +1194,19 @@ export class GoogleStore {
     return blob;
   }
   // The visit's data key: read from app data and imported non-extractable, or null when there is none.
-  async loadDataKey() {
+  // fresh: as refreshSpreadsheet. A record read before is imported once (#imported): the same key comes back.
+  async loadDataKey({ fresh = false } = {}) {
     this.#needDrive();
-    const record = await this.#g17(() => this.#appData.read(this.files.dataKey));
+    const record = await this.#cached(this.files.dataKey, fresh);
     this.#dataKeyCreated = null;
     if (!record) return null;
     if (!this.hasSheet) invalidRecord();
     let key;
-    try { key = await importDataKey(record); } catch { invalidRecord(); }
+    if (this.#imported && typeof record.raw === 'string' && this.#imported.raw === record.raw) key = this.#imported.key;
+    else {
+      try { key = await importDataKey(record); } catch { invalidRecord(); }
+      this.#imported = { raw: record.raw, key };
+    }
     const created = typeof record.created === 'string' ? Date.parse(record.created) : NaN;
     if (Number.isFinite(created)) this.#dataKeyCreated = created;
     return key;
@@ -1173,8 +1218,8 @@ export class GoogleStore {
     this.#needDrive();
     if (!this.hasSheet || await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
     await this.#g17(() => this.#appData.write(this.files.dataKey, record));
-    const stored = await this.#g17(() => this.#appData.read(this.files.dataKey));
-    if (stored?.raw !== record.raw) invalidRecord();
+    const stored = await this.#cached(this.files.dataKey, true); // read back, and kept for this session
+    if (stored?.raw !== record.raw) { this.#forget(this.files.dataKey); invalidRecord(); }
   }
   // The person's own questions and changes (B10, question-overrides.mjs): one JSON file in app data, this.files.questions
   // (<prefix>.questions.json), plain JSON like the spreadsheet pointers and the Digital Me admin's mapping file: app data
@@ -1320,6 +1365,7 @@ export class GoogleStore {
   async retireWrappedKey() {
     this.#needDrive();
     if (!await this.#g17(() => this.#appData.find(this.files.dataKey))) invalidRecord();
+    this.#forget(this.files.key);
     await this.#g17(() => guardedData(this.#guarded, { remove: true, pointer: this.#isPointer }).remove(this.files.key));
     this.#wrappedKey = null;
   }
@@ -1333,7 +1379,7 @@ export class GoogleStore {
     this.#needDrive();
     const created = this.#dataKeyCreated;
     if (!this.key || !Number.isFinite(created)) invalidRecord();
-    await this.refreshSpreadsheet();
+    await this.refreshSpreadsheet({ fresh: true });
     if (!this.hasSheet) return 0;
     const session = this.#guarded;
     const header = headerRow(this.questions);
@@ -1402,7 +1448,7 @@ export class GoogleStore {
     this.#needDrive();
     if (!Array.isArray(ids) || !ids.length || ids.some(id => !validId(id)) || new Set(ids).size !== ids.length) invalidRecord();
     if (!this.key) invalidRecord();
-    await this.refreshSpreadsheet();
+    await this.refreshSpreadsheet({ fresh: true });
     if (!this.hasSheet) invalidRecord();
     const session = this.#guarded;
     const header = headerRow(this.questions);
@@ -1418,7 +1464,7 @@ export class GoogleStore {
       try { await fromRow(this.questions, header, r, this.key, this.sheetId); } catch { invalidRecord(); }
     }
     // Where it hurts for those checks first, so a check is never left without its own entries' owner.
-    const painId = await this.painSheetId(false);
+    const painId = await this.painSheetId(false, { fresh: true });
     if (painId) {
       const readPain = this.#rawReader(session, painId, PAIN_COLUMNS);
       const painRows = (await readPain()).filter(row => ids.includes(String(row?.[1] ?? ''))); // check_id follows _row
@@ -1442,9 +1488,10 @@ export class GoogleStore {
   #painSheets(inspect) {
     return headedSheets(this.#guarded, PAIN_COLUMNS, inspect);
   }
-  async painSheetId(create = false) {
+  // fresh: read the pointer again (a write's re-check); create reads it again in any case.
+  async painSheetId(create = false, { fresh = false } = {}) {
     this.#needDrive();
-    return this.#pointedSheet(this.files.painConfig, this.painTitle, PAIN_COLUMNS, create, {}, { checkTitle: true, orHeader: true });
+    return this.#pointedSheet(this.files.painConfig, this.painTitle, PAIN_COLUMNS, create, {}, { checkTitle: true, orHeader: true, fresh });
   }
   // The pointers of spreadsheets made on first use: the pains and every further sheet of this site's prefix.
   // The person keys file too (B2): two first writes at once may make two, and the oldest is used.
@@ -1494,13 +1541,15 @@ export class GoogleStore {
   // spreadsheet titled otherwise than this store's title for it (the default, or the one the site gave). orHeader:
   // unless its header row is exactly these columns (the pains sheet, see painSheetId).
   // -> the spreadsheet id, or null; made: true when this call wrote a pointer; unused: a spreadsheet it made in vain.
-  async #pointed(file, title, columns, create, extra = {}, { checkTitle = true, orHeader = false } = {}) {
+  // fresh: the pointer is read again from Drive, not taken from this session's cache; create reads it again too, so
+  // a write always goes under the pointer as Drive has it now (reviews HC53-1 and HC56-2).
+  async #pointed(file, title, columns, create, extra = {}, { checkTitle = true, orHeader = false, fresh = false } = {}) {
     const session = this.#guarded;
     const valid = (cfg) => {
       if (cfg?.version !== 1 || !validId(cfg.spreadsheetId) || Object.entries(extra).some(([k, v]) => cfg[k] !== v)) invalidRecord();
       return cfg.spreadsheetId;
     };
-    const cfg = await this.#g17(() => this.#appData.read(file));
+    const cfg = await this.#cached(file, fresh || create);
     if (cfg) {
       const id = valid(cfg);
       if (checkTitle) await this.#checkTitle(file, id, title, orHeader ? columns : null);
@@ -1514,7 +1563,7 @@ export class GoogleStore {
     // Our pointer must be listed; the oldest of that name (ours, or one another tab wrote first) is the one to use.
     const pointers = await this.#pointerFiles(file);
     if (!pointers.length) invalidRecord();
-    const id = valid(await this.#g17(() => this.#appData.read(file)));
+    const id = valid(await this.#cached(file, true)); // read back, and kept for this session
     if (id === made.id) {
       this.#titled.add(`${id}\n${title}`);
       return { id, made: true };
@@ -1557,14 +1606,16 @@ export class GoogleStore {
     // one that names another spreadsheet since (set up again from another tab or device) is refused: reload the page.
     let known = null;
     const formerIds = [];
-    const resolve = async (create) => {
+    // fresh: a write (save, append, remove) reads the pointer again from Drive first; a read (find, list) may take it
+    // from this session's cache. A change found is sheet_changed, and the cached pointer is forgotten.
+    const resolve = async (create, fresh = create) => {
       // A handle that has found its spreadsheet never makes another: a pointer gone since is a change too.
-      const got = await this.#pointed(file, named, header, create && known === null, { sheet: name }, { checkTitle: true });
-      if (known !== null && got.id !== known) sheetChanged();
+      const got = await this.#pointed(file, named, header, create && known === null, { sheet: name }, { checkTitle: true, fresh });
+      if (known !== null && got.id !== known) { this.#forget(file); sheetChanged(); }
       if (got.id) known = got.id;
       return got;
     };
-    const find = async (create) => (await resolve(create)).id;
+    const find = async (create, fresh = create) => (await resolve(create, fresh)).id;
     const read = async (id, key) => {
       const rows = await this.#g17(() => headedSheets(this.#guarded, header).read(id));
       return readSealed(qs, header, rows.map((r) => header.map((h) => r[h] ?? '')), (cells) => fromRow(qs, header, cells, key, id));
@@ -1604,7 +1655,8 @@ export class GoogleStore {
       },
       reopen: async () => {
         this.#needDrive();
-        const got = await this.#pointed(file, named, header, false, { sheet: name }, { checkTitle: true });
+        this.#forget(file);
+        const got = await this.#pointed(file, named, header, false, { sheet: name }, { checkTitle: true, fresh: true });
         if (!got.id) sheetChanged();
         const changed = known !== null && got.id !== known;
         if (changed && !formerIds.includes(known)) formerIds.push(known);
@@ -1619,7 +1671,7 @@ export class GoogleStore {
         for (const id of formerIds) {
           try { out.push({ id, rows: await read(id, this.key) }); }
           catch (err) {
-            if (err?.status === 401 || err?.code === 'not_signed_in' || err?.code === 'account_mismatch') throw err;
+            if (err?.status === 401 || err?.code === 'not_signed_in' || err?.code === 'account_mismatch' || err?.code === 'timeout') throw err;
             out.push({ id, error: err?.code || 'request' });
           }
         }
@@ -1628,7 +1680,7 @@ export class GoogleStore {
       remove: async (ids) => {
         this.#needDrive();
         if (!Array.isArray(ids) || !ids.length || ids.some(id => !validId(id)) || new Set(ids).size !== ids.length || !this.key) invalidRecord();
-        const id = await find(false);
+        const id = await find(false, true);
         if (!id) invalidRecord();
         const session = this.#guarded;
         const readRaw = this.#rawReader(session, id, header);
@@ -1652,7 +1704,7 @@ export class GoogleStore {
   // The pointer is read again first: a pains sheet set up again from another tab since id was read is refused.
   async appendPainRows(id, rows) {
     this.#needDrive();
-    if (await this.painSheetId(false) !== id) sheetChanged();
+    if (await this.painSheetId(false, { fresh: true }) !== id) { this.#forget(this.files.painConfig); sheetChanged(); }
     await this.#g17(() => this.#painSheets().append(id, rows));
   }
   async readPainRows(id) {

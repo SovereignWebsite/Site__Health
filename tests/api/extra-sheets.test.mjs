@@ -134,6 +134,9 @@ test('a further sheet with a changed header, or a pointer naming another sheet, 
   // The pointer must name this sheet.
   const pointer = [...fake.files.values()].find(f => f.name === PROFILE_FILE);
   pointer.content = JSON.stringify({ ...JSON.parse(pointer.content), sheet: 'goals' });
+  // A write reads the pointer again; a read takes it from this session's cache until that is dropped (drive-speed).
+  await assert.rejects(profile.save(row(2)), invalid);
+  g.dropCache();
   await assert.rejects(profile.find(), invalid);
 });
 
