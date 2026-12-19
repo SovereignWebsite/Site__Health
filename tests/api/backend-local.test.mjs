@@ -59,11 +59,17 @@ describe('local backend: device and tab storage, encrypted at rest', () => {
     assert.equal(d.label, 'On this device, in this browser');
     assert.equal(d.needsSignIn, false);
     assert.equal(t.id, 'local-tab');
-    assert.equal(t.label, 'In this tab only: gone when you close it');
+    // Review EM-R1: said as it is. Closing the tab normally removes it; a reopened tab may bring it back for up to 7 days
+    // (its session storage comes back, and its key pair stays until swept: SWEEP_AFTER_MS).
+    assert.equal(t.label, 'For this tab: closing the tab normally removes it');
+    assert.doesNotMatch(t.label, /gone when/);
     assert.match(d.where().detail, /this browser on this device/);
     assert.match(d.where().detail, /Clearing this browser's site data, or losing the device, removes it/);
     assert.match(d.where().detail, /not backed up unless you export it or move it/);
-    assert.match(t.where().detail, /gone when you close the tab/);
+    assert.match(t.where().detail, /Closing the tab normally removes it/);
+    assert.match(t.where().detail, /reopens a closed tab .* may bring it back for up to 7 days/);
+    assert.doesNotMatch(t.where().detail, /gone when you close/);
+    assert.equal(SWEEP_AFTER_MS, 7 * 24 * 60 * 60 * 1000, 'the 7 days said are the sweep\'s');
     // What holds, and no claim that a backup or a copy cannot be read (review LB-R1).
     for (const b of [d, t]) {
       const words = b.where().detail;

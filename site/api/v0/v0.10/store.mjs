@@ -173,6 +173,25 @@ export function checkSheetName(name) {
   }
   return name;
 }
+// What a store keeps, by name (review EM-R2: a move must account for everything, not only what the caller names).
+// names: the store's file or document names; suffix: '.json' for Drive app data, '' for a backend's documents (named
+// without it). -> { sheets: [further sheet names], unknown: [{ kind: 'document', name }] }, sorted. A name of this
+// site's own files is known; a further sheet's pointer gives its sheet; anything else is unknown. own(name) says which
+// names are this site's at all (Drive app data is shared by every site of one sign-in; a backend holds one site's).
+export function storeContents(names, prefix = STORE_PREFIX, { suffix = '.json', own = () => true } = {}) {
+  const known = new Set(Object.values(storeFiles(prefix)).map(f => f.replace(/\.json$/, suffix)));
+  const head = `${prefix}.sheet.`;
+  const sheets = [], unknown = [];
+  for (const n of [...new Set(names)].sort()) {
+    if (known.has(n) || !own(n)) continue;
+    if (n.startsWith(head) && n.endsWith(suffix)) {
+      const name = n.slice(head.length, n.length - suffix.length);
+      if (name.length <= 32 && SHEET_NAME.test(name) && !RESERVED_SHEET_NAMES.includes(name)) { sheets.push(name); continue; }
+    }
+    unknown.push({ kind: 'document', name: n });
+  }
+  return { sheets, unknown };
+}
 export function sheetFile(name, prefix = STORE_PREFIX) {
   storeFiles(prefix);
   return `${prefix}.sheet.${checkSheetName(name)}.json`;
@@ -1145,6 +1164,33 @@ export class GoogleStore {
       }
     }
     return out;
+  }
+  // Everything this site keeps in the person's app data, by name (storeContents; review EM-R2): one list of the app
+  // data folder, page by page. Only names that are this site's beyond doubt count: those starting "<prefix>." (a prefix
+  // has no dot, so no other site's) and this site's own files; another site of the same sign-in keeps its own files
+  // here too, and an undotted "<prefix>-..." name may be another site's (prefix P-two), so those are left alone.
+  async contents() {
+    this.#needDrive();
+    const session = this.#guarded;
+    const names = [];
+    let page = null, rounds = 0;
+    do {
+      const u = new URL('https://www.googleapis.com/drive/v3/files');
+      u.searchParams.set('spaces', 'appDataFolder');
+      u.searchParams.set('q', 'trashed = false');
+      u.searchParams.set('fields', 'nextPageToken,incompleteSearch,files(name)');
+      u.searchParams.set('pageSize', '1000');
+      if (page) u.searchParams.set('pageToken', page);
+      const res = await this.#g17(() => session.fetch(u.href));
+      if (!res.ok) throw new GoogleApiError(res.status, '', 'app data list');
+      const data = await res.json();
+      if (!Array.isArray(data?.files) || data.incompleteSearch || data.files.some(f => typeof f?.name !== 'string')) invalidRecord();
+      names.push(...data.files.map(f => f.name));
+      page = typeof data.nextPageToken === 'string' && data.nextPageToken ? data.nextPageToken : null;
+    } while (page && ++rounds < 100);
+    if (page || session !== this.#guarded) invalidRecord();
+    const prefix = this.storePrefix;
+    return storeContents(names, prefix, { own: n => n.startsWith(`${prefix}.`) });
   }
   async inspectStorage() {
     this.#needDrive();

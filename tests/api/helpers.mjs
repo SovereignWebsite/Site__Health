@@ -119,6 +119,12 @@ export function fakeGoogle({ grant = (scope) => scope, account = () => 'syntheti
     if (u.hostname === 'openidconnect.googleapis.com' && path === '/v1/userinfo') return json({ sub: who, email: `${who}@example.invalid`, email_verified: true });
     if (path === '/drive/v3/files' && method === 'GET') {
       assert.equal(u.searchParams.get('spaces'), 'appDataFolder');
+      // The whole folder (store.mjs GoogleStore.contents): every file's name. log.pageSize, when set, pages the list.
+      if (u.searchParams.get('q') === 'trashed = false') {
+        const all = [...files].map(([, f]) => ({ name: f.name }));
+        const size = log.pageSize ?? all.length, from = Number(u.searchParams.get('pageToken') || 0);
+        return json({ files: all.slice(from, from + size), ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}) });
+      }
       const name = /^name = '([^']+)' and trashed = false$/.exec(u.searchParams.get('q'))[1];
       // Drive's order is not promised: the stand-in lists newest first, so a store that took files[0] would be wrong.
       return json({ files: [...files].filter(([, f]) => f.name === name).reverse().map(([id, f]) => ({ id, name: f.name, ...(f.createdTime ? { createdTime: f.createdTime } : {}),

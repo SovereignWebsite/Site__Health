@@ -8,7 +8,7 @@
 //   'device' (the default, id 'local-device')  the browser's database (IndexedDB), database "<prefix>-local-data" with
 //              object stores "docs", "tables" and "keys". Survives closing the tab and restarting the browser.
 //   'tab'    (id 'local-tab')                   the tab's session storage, items "<prefix>.local.*". Survives a reload
-//              of the tab; gone when the tab is closed. Its key pair is in IndexedDB, database "<prefix>-local-tabs",
+//              of the tab; closing the tab normally removes it (a reopened tab may bring it back: see the sweep below). Its key pair is in IndexedDB, database "<prefix>-local-tabs",
 //              object store "keys", under a random tab id that only this tab's session storage holds.
 //
 // Encryption at rest (addendum A4). On first connect the browser makes an ECDH P-256 key pair whose private half is
@@ -405,7 +405,7 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
 
   const backend = {
     id,
-    label: device ? 'On this device, in this browser' : 'In this tab only: gone when you close it',
+    label: device ? 'On this device, in this browser' : 'For this tab: closing the tab normally removes it',
     needsSignIn: false,
     get connected() { return connected; },
     async connect({ interactive = false, signal } = {}) {
@@ -447,7 +447,7 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
         ? { place: 'device', owner: null, persisted,
           detail: 'Kept in this browser on this device, sealed with a key made in this browser that no script can export, so the stored values show nothing readable. That key is kept in this browser profile with the data: a copy of the profile or a disk backup carries both, and anyone using this browser profile, or any script running on this page, can open it. Clearing this browser\'s site data, or losing the device, removes it. It is not backed up unless you export it or move it.' }
         : { place: 'tab', owner: null, persisted: null,
-          detail: 'Kept in this tab only, sealed with a key made in this browser that no script can export. Anyone using this browser profile, or any script running on this page, can open it. It survives a reload of this tab and is gone when you close the tab. It is not backed up unless you export it or move it.' };
+          detail: 'Kept in this tab only, sealed with a key made in this browser that no script can export. Anyone using this browser profile, or any script running on this page, can open it. It survives a reload of this tab. Closing the tab normally removes it, but if the browser reopens a closed tab (Reopen closed tab, or restoring the last session), that tab may bring it back for up to 7 days. It is not backed up unless you export it or move it.' };
     },
     async readDoc(name, { signal } = {}) {
       await ready(signal);
