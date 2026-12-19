@@ -718,6 +718,20 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         return null;
       }
     }),
+    // Where the data is kept (API v0.10, portable.mjs: export, import and move): 'gdrive' for Google Drive, else the
+    // backend's id ('memory', 'local-device', 'local-tab').
+    get kind() { return local ? backend.id : 'gdrive'; },
+    // Erase everything this site keeps in its backend (API v0.10, portable.mjs eraseSource; backend.mjs erase()), then
+    // close it: the person is signed out of it and opens it again to use it. The page asks the person first. Never
+    // called by a move. Google Drive is refused (code 'erase_refused'): the person removes Drive files in Drive, or
+    // checks one by one with removeChecks.
+    eraseStorage: () => write('eraseStorage', async () => {
+      if (!local) fail('erase_refused', 'This site does not erase your Google Drive. Remove the files in Google Drive yourself, or delete checks one by one.');
+      try { await backend.erase(); }
+      catch (err) { if (err?.code === 'not_connected') fail('expired', words.expired); throw err; }
+      try { await store.signOut(); } finally { clear(); }
+      return { erased: true };
+    }),
     // What the queue holds now: { running: [{ action, since }], waiting } (no data, no ids).
     pending: () => ({ running: [...running].map(({ action, since }) => ({ action, since })), waiting: waiting.length }),
     // Whether Drive came with the token held (after signIn() or resume()): grantDrive() then asks Google nothing.

@@ -29,3 +29,4 @@ import './api/release.test.mjs';
 import './api/backend-store.test.mjs';
 import './api/backend-local.test.mjs';
 import './api/backend-words.test.mjs';
+import './api/portable.test.mjs';

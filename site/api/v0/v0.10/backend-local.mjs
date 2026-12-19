@@ -24,8 +24,11 @@
 // (so remove and the duplicate check work inside one transaction), the tab id, the public key and timestamps. Every
 // cell, including the health store's clear columns (saved_at, label) and its data key record, is sealed.
 //
-// What this protects, to be said on the page: a copy of the browser's files or a disk backup cannot be read without
-// this browser's key. It does not protect from someone using this same browser profile, which can use the key.
+// What this protects, to be said on the page (review LB-R1): no script can export the private key, and what is kept
+// is sealed, so a look at the stored values (the browser's developer tools, or another reader of this site's storage)
+// shows nothing readable. It does NOT protect a copy of the browser profile or a disk backup: the non-extractable key
+// is kept in the same profile's IndexedDB, so such a copy carries the key with the data. Nor does it protect from
+// script running on this site's page, or from someone using this same browser profile, which can use the key.
 //
 // Tab kind, the sweep: a closed tab's session storage is gone but its key pair stays in IndexedDB, so each tab-kind
 // connect deletes the key pairs of OTHER tabs of this prefix not seen for SWEEP_AFTER_MS (7 days). A tab notes that it
@@ -38,11 +41,20 @@
 // Failures are BackendErrors (backend.mjs): storage full -> 'quota'; IndexedDB or session storage missing, blocked or
 // failing -> 'unavailable'; a storage key that will not unwrap (its key pair is gone or unusable), or data whose key is
 // gone -> 'refused'. After a 'refused' connect, erase() still works, so the page can offer to remove what can no longer
-// be opened; nothing else does.
+// be opened; nothing else does. 'refused' means only that: the key is gone (review LB-R2).
+// A value that will not open on a read (review LB-R2): the device record is read again. Another tab erased this
+// storage and set it up again since this backend opened its key: the old key is dropped and the read is tried once
+// more with the new one (it then succeeds); if the storage changes again meanwhile, 'changed'. The key pair is gone:
+// 'refused'. The key is still the one in use: that one value was changed or moved, 'bad_value' for a document and
+// 'bad_row' for a row (the health store reads both as a changed record, invalid_record), never 'refused', so the page
+// does not offer to erase everything over one damaged value. A record kept in a shape this module never writes is
+// 'bad_value' or 'bad_row' too.
 //
-// Persistence (device kind): connect asks the browser once per backend to keep the data (navigator.storage.persist()),
-// waiting at most PERSIST_WAIT_MS (Firefox may ask the person and answer late); where().persisted is true, false, or
-// null while unknown. Its failure never fails connect. The tab kind never asks.
+// Persistence (device kind): a connect inside a tap (connect({ interactive: true })) asks the browser once per backend to
+// keep the data (navigator.storage.persist()), waiting at most PERSIST_WAIT_MS (Firefox may ask the person and answer
+// late); a connect at page load (interactive false, as resume() makes) never asks, so no prompt appears unasked
+// (review LB-R3). where().persisted is true, false, or null while unknown. Its failure never fails connect. The tab
+// kind never asks.
 //
 // No network and no fetch. Nothing is written to the browser but the database(s) and session storage items above.
 import { BackendError, checkBackend, checkName, checkColumns, checkRows, checkSignal, docText, ROW_ID } from './backend.mjs';
@@ -129,7 +141,9 @@ function dropDb(idb, name) {
   });
 }
 
-// ---- Sealing with the storage key.
+// ---- Sealing with the storage key. A value that will not open throws Unopened, which reads turn into a contract code
+// (see opening() in localBackend).
+class Unopened extends Error {}
 async function seal(key, text, place) {
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
   const ct = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(place) }, key, enc.encode(text));
@@ -141,7 +155,7 @@ async function unseal(key, sealed, place) {
     const [iv, ct] = sealed.slice(SEALED.length).split(':').map(fromBase64);
     return dec.decode(await subtle().decrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(place) }, key, ct));
   } catch {
-    return fail('refused', 'Something kept here was changed or locked with another key, so it cannot be opened.');
+    throw new Unopened();
   }
 }
 // The clear text's size, from the sealed form (AES-GCM adds 16 bytes), without opening it.
@@ -184,6 +198,9 @@ function devicePlace(idb, prefix, onStale) {
   const store = (kind) => (kind === 'doc' ? DOCS : TABLES);
   return {
     setKeyId(id) { keyId = id; },
+    keyId: () => keyId,
+    // The keyId of the device record kept now, or null when there is none.
+    storedKeyId: () => tx([KEYS], 'readonly', ({ get, done }) => get(KEYS, DEVICE_RECORD, (rec) => done(rec?.keyId ?? null))),
     read: (kind, n) => tx([store(kind)], 'readonly', ({ get, done }) => get(store(kind), n, (v) => done(v ?? null))),
     // Each write checks, in its own transaction, that the device record is still the one this key came from: another
     // tab may have erased this storage and set it up again, and a write with the old key could never be opened.
@@ -221,7 +238,7 @@ function tabPlace(session, prefix) {
   const parse = (text) => {
     if (text === null || text === undefined) return null;
     try { const v = JSON.parse(text); if (plain(v)) return v; } catch { /* below */ }
-    return fail('refused', 'Something kept in this tab was changed, so it cannot be opened.');
+    return fail('bad_value', 'Something kept in this tab is not in the form this site writes, so it cannot be opened.');
   };
   const keys = () => {
     const out = [];
@@ -368,8 +385,21 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
     if (rec && (!sameColumns(rec.columns, cols) || typeof rec.id !== 'string' || !Array.isArray(rec.rows))) fail('columns_differ', 'This table is kept with other columns.');
     return rec;
   };
+  // A read whose values may not open (review LB-R2, see the top of this file): attempt() reads and opens; on Unopened,
+  // a device backend reads its record again and, if another tab set the storage up again, drops the old key and tries
+  // once more. bad: the code and words for one value that does not open under the key in use.
+  const stale = async () => device && storageKey !== null && (await guarded(() => place.storedKeyId())) !== place.keyId();
+  async function opening(attempt, bad) {
+    try { return await attempt(); } catch (err) { if (!(err instanceof Unopened)) throw err; }
+    if (await stale()) {
+      storageKey = null;
+      try { return await attempt(); } catch (err) { if (!(err instanceof Unopened)) throw err; }
+      if (await stale()) { storageKey = null; fail('changed', 'This storage was erased or set up again in another tab while it was read. Read it again.'); }
+    }
+    return fail(bad[0], bad[1]);
+  }
   const docRecord = (rec) => {
-    if (rec && (typeof rec.version !== 'string' || typeof rec.sealed !== 'string')) fail('refused', 'A document kept here was changed, so it cannot be opened.');
+    if (rec && (typeof rec.version !== 'string' || typeof rec.sealed !== 'string')) fail('bad_value', 'A document kept here was changed, so it cannot be opened.');
     return rec;
   };
 
@@ -378,7 +408,7 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
     label: device ? 'On this device, in this browser' : 'In this tab only: gone when you close it',
     needsSignIn: false,
     get connected() { return connected; },
-    async connect({ signal } = {}) {
+    async connect({ interactive = false, signal } = {}) {
       checkSignal(signal);
       needIdb();
       if (!device) needSession();
@@ -398,7 +428,7 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
       }
       locked = false;
       connected = true;
-      if (device && !asked) {
+      if (device && !asked && interactive === true) {
         asked = true;
         try {
           if (typeof storage?.persist === 'function') {
@@ -415,18 +445,20 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
     where() {
       return device
         ? { place: 'device', owner: null, persisted,
-          detail: 'Kept in this browser on this device, encrypted with a key that never leaves this browser. Clearing this browser\'s site data, or losing the device, removes it. It is not backed up unless you export it or move it. Anyone using this same browser on this device can open it.' }
+          detail: 'Kept in this browser on this device, sealed with a key made in this browser that no script can export, so the stored values show nothing readable. That key is kept in this browser profile with the data: a copy of the profile or a disk backup carries both, and anyone using this browser profile, or any script running on this page, can open it. Clearing this browser\'s site data, or losing the device, removes it. It is not backed up unless you export it or move it.' }
         : { place: 'tab', owner: null, persisted: null,
-          detail: 'Kept in this tab only, encrypted. It survives a reload of this tab and is gone when you close the tab. It is not backed up unless you export it or move it.' };
+          detail: 'Kept in this tab only, sealed with a key made in this browser that no script can export. Anyone using this browser profile, or any script running on this page, can open it. It survives a reload of this tab and is gone when you close the tab. It is not backed up unless you export it or move it.' };
     },
     async readDoc(name, { signal } = {}) {
       await ready(signal);
       checkName(name);
-      const rec = docRecord(await guarded(() => place.read('doc', name)));
-      if (!rec) return null;
-      const k = await key(false);
-      if (!k) fail('refused', GONE);
-      return { value: JSON.parse(await unseal(k, rec.sealed, docPlace(name, rec.version))), version: rec.version };
+      return opening(async () => {
+        const rec = docRecord(await guarded(() => place.read('doc', name)));
+        if (!rec) return null;
+        const k = await key(false);
+        if (!k) fail('refused', GONE);
+        return { value: JSON.parse(await unseal(k, rec.sealed, docPlace(name, rec.version))), version: rec.version };
+      }, ['bad_value', 'A document kept here was changed or moved, so it cannot be opened.']);
     },
     async writeDoc(name, value, { expect, signal } = {}) {
       await ready(signal);
@@ -475,19 +507,23 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
         },
         async list({ signal } = {}) {
           await ready(signal);
-          const t = await held();
-          if (!t || !t.rows.length) return [];
-          const k = await key(false);
-          if (!k) fail('refused', GONE);
-          return Promise.all(t.rows.map(async ([rid, s]) => {
-            let cells;
-            const text = await unseal(k, s, rowPlace(name, rid));
-            try { cells = JSON.parse(text); } catch { cells = null; }
-            if (!Array.isArray(cells) || cells.length !== cols.length || cells[0] !== rid || cells.some((c) => typeof c !== 'string')) {
-              fail('refused', 'A row kept here was changed, so it cannot be opened.');
+          return opening(async () => {
+            const t = await held();
+            if (!t || !t.rows.length) return [];
+            const k = await key(false);
+            if (!k) fail('refused', GONE);
+            const out = [];
+            for (const [rid, s] of t.rows) {
+              let cells;
+              const text = await unseal(k, s, rowPlace(name, rid));
+              try { cells = JSON.parse(text); } catch { cells = null; }
+              if (!Array.isArray(cells) || cells.length !== cols.length || cells[0] !== rid || cells.some((c) => typeof c !== 'string')) {
+                fail('bad_row', 'A row kept here was changed, so it cannot be opened.');
+              }
+              out.push(Object.fromEntries(cols.map((c, i) => [c, cells[i]])));
             }
-            return Object.fromEntries(cols.map((c, i) => [c, cells[i]]));
-          }));
+            return out;
+          }, ['bad_row', 'A row kept here was changed or moved, so it cannot be opened.']);
         },
         async remove(ids, { signal } = {}) {
           await ready(signal);
