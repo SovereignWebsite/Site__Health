@@ -24,4 +24,5 @@ import './api/store.test.mjs';
 import './api/synthetic.test.mjs';
 import './api/timeline.test.mjs';
 import './api/drive-store.test.mjs';
+import './api/drive-speed.test.mjs';
 import './api/release.test.mjs';

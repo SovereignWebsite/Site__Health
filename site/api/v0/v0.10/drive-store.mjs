@@ -28,6 +28,62 @@ export const CANCELLED = 'Sign-in was cancelled.';
 // A sheet set up again from another tab or device since this page opened it (store.mjs, review HC53-1). A handle's
 // reopen() follows the new one (review HC56-2); the entry log does so by itself, so its Retry is enough there.
 const SHEET_CHANGED = 'This sheet was set up again in another tab or on another device. Reload the page, then try again.';
+export const TIMEOUT = 'Google did not answer in time. Check the connection, then try again.';
+const BUSY = 'Wait for the current Google operation to finish.';
+// The errors after which what this session has read of app data (store.mjs #cache) may be out of date: it is dropped
+// and the next action reads Drive again.
+const STALE = ['changed', 'sheet_changed', 'invalid_record', 'timeout'];
+// The time limit on each request to Google (requestTimeoutMs) and how many read actions may run at once (parallelReads).
+export const REQUEST_TIMEOUT_MS = 20000;
+export const PARALLEL_READS = 3;
+const timeoutError = () => Object.assign(new Error('Google did not answer in time'), { code: 'timeout' });
+
+// env.fetch with a time limit on each request: an AbortSignal that aborts after ms, joined with the caller's own signal
+// (AbortSignal.any where the browser has it). The answer's body is read within the limit too, so a request that stops
+// half way fails as well. A request the limit stopped fails with code 'timeout'; one the caller's signal stopped fails
+// as fetch does. lookup() gives the fetch to use, looked up at each request (a test may swap env.fetch later), or
+// nothing for the browser's own.
+export function timedFetch(lookup, ms) {
+  const base = (...args) => (lookup() ?? globalThis.fetch)(...args);
+  return async (url, init = {}) => {
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(timeoutError()), ms);
+    const own = init?.signal;
+    let signal = limit.signal, unhook = null;
+    if (own) {
+      if (typeof AbortSignal.any === 'function') signal = AbortSignal.any([own, limit.signal]);
+      else {
+        const both = new AbortController();
+        const stop = (from) => () => both.abort(from.reason);
+        const onOwn = stop(own), onLimit = stop(limit.signal);
+        if (own.aborted) onOwn(); else own.addEventListener('abort', onOwn, { once: true });
+        limit.signal.addEventListener('abort', onLimit, { once: true });
+        unhook = () => { own.removeEventListener('abort', onOwn); limit.signal.removeEventListener('abort', onLimit); };
+        signal = both.signal;
+      }
+    }
+    // Stops waiting at the limit even when the fetch given does not honour the signal.
+    const expired = new Promise((_, reject) => {
+      if (limit.signal.aborted) reject(timeoutError());
+      limit.signal.addEventListener('abort', () => reject(timeoutError()), { once: true });
+    });
+    expired.catch(() => {});
+    try {
+      const res = await Promise.race([base(url, { ...init, signal }), expired]);
+      if (!(res instanceof Response) || res.body === null) return res;
+      const body = await Promise.race([res.arrayBuffer(), expired]);
+      const empty = [101, 204, 205, 304].includes(res.status);
+      return new Response(empty ? null : body, { status: res.status, statusText: res.statusText, headers: res.headers });
+    } catch (err) {
+      if (limit.signal.aborted && !own?.aborted) throw timeoutError();
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      unhook?.();
+    }
+  };
+}
+
 const UNAVAILABLE = 'Google sign-in did not load. Check the connection, then reload the page.';
 export const AGENT_ACCESS_OFF = 'Agent access is off on this site.';
 const invalidRecord = () => fail('invalid_record', 'The saved Health Check data is incomplete or has changed. Inspect Drive before retrying.');
@@ -65,8 +121,29 @@ function checkResponse(item, questions, labelRule) {
 //   deviceName     the device's name in the person's device list when it is first added (default: device-key.mjs
 //                  detectDeviceLabel(), worked out on first use, e.g. "Chrome on Android Pixel 8" or "Firefox on Linux").
 //                  The person can rename it later (renameThisDevice).
+//   env            { gis, id, fetch } stand-ins for Google's scripts and fetch (tests, or a harness that wraps fetch to
+//                  time each request); each defaults to the browser's own, looked up when used.
+//   requestTimeoutMs  the time limit on each request to Google, in milliseconds: a whole number from 1 to 120000
+//                  (default 20000). A request that takes longer is stopped (an AbortSignal, joined with any the caller
+//                  gave) and the action fails with code 'timeout' (TIMEOUT); the queue goes on with the next action. A
+//                  write stopped so may still have reached Google: a further sheet's append is then checked before the
+//                  next one (as for any failed append), and what this session read of app data is read again.
+//   parallelReads  how many read actions may run at once: a whole number from 1 to 8 (default 3). Anything else is
+//                  code 'configuration'.
+// The queue (replaces the old 'busy' refusal for most actions): an action that may open Google's window (signIn,
+// autoSignIn, resume, grantDrive) starts at once, in the same tick as the tap, when nothing is running, and otherwise
+// fails at once with code 'busy' (the page offers a fresh tap). Every other action waits its turn: read actions
+// (history, pains, questionOverrides, inspectStorage, a sheet's list and former) run together, up to parallelReads at
+// once; write actions (everything else, keys() and grants() too: they may write the device list, or what this browser
+// has seen of a signed list) run one at a time, after the reads running finish, and reads asked for after a write
+// wait for it. A write, or an action that may open Google's window, re-reads the pointers and keys it uses (fresh); a
+// read takes them from this session's cache (store.mjs), dropped on 'changed', 'sheet_changed', 'invalid_record' and
+// 'timeout', at sign-in, sign-out, an account change and a sheet's reopen(). pending() -> { running: [{ action, since }], waiting } says
+// what runs (the action's name and when it started, in ms) and how many wait: no data, no ids.
 export function createDriveStore({ clientId = '', questions, env = {}, questionCount = 18, labelRule = TEST_LABEL, config = getConfig(), painStore = { savePains, listPains }, staySignedIn = false,
-  deviceKeys = defaultDeviceStore(), deviceName = null }) {
+  deviceKeys = defaultDeviceStore(), deviceName = null, requestTimeoutMs = REQUEST_TIMEOUT_MS, parallelReads = PARALLEL_READS }) {
+  if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 120000) fail('configuration', 'The request time limit (requestTimeoutMs) must be a whole number of milliseconds from 1 to 120000.');
+  if (!Number.isInteger(parallelReads) || parallelReads < 1 || parallelReads > 8) fail('configuration', 'The number of reads at once (parallelReads) must be a whole number from 1 to 8.');
   const needed = questions.filter(q => q?.type !== 'text').length, count = questionCount ?? needed;
   if (!Number.isInteger(count) || count < 1 || needed !== count || new Set(questions.map(q => q.id)).size !== questions.length) invalidRecord();
   if (labelRule !== null && (!(labelRule instanceof RegExp) || labelRule.global || labelRule.sticky)) fail('configuration', 'The label rule must be null or a regular expression without the g or y flag.');
@@ -74,7 +151,10 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   if (!/^[0-9]{6,20}$/.test(project)) fail('configuration', 'The client project must be a Google Cloud project number.');
   const clientOk = new RegExp(`^${project}-[a-zA-Z0-9_-]+\\.apps\\.googleusercontent\\.com$`);
   if (typeof painStore?.savePains !== 'function' || typeof painStore?.listPains !== 'function') fail('configuration', 'The pain store needs savePains and listPains.');
-  const store = new GoogleStore({ ...config, clientId }, { questions, env, persist: staySignedIn === true });
+  // GoogleStore sees env as given, every member looked up when used, except fetch: the timed one, over env.fetch.
+  const timed = timedFetch(() => env.fetch, requestTimeoutMs);
+  const storeEnv = new Proxy(env, { get: (target, name) => (name === 'fetch' ? timed : target[name]) });
+  const store = new GoogleStore({ ...config, clientId }, { questions, env: storeEnv, persist: staySignedIn === true });
   // This device's label for a new entry: the name given, else the one the browser tells (detectDeviceLabel), once.
   let labelMade = typeof deviceName === 'string' ? Promise.resolve(deviceName) : null;
   const nameHere = () => (labelMade ??= detectDeviceLabel());
@@ -90,7 +170,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     grantsModule ??= await import('./agent-grants.mjs');
     return grantsModule;
   };
-  let user, busy = false, opened = false;
+  let user, opened = false;
   // older: this account still has a passphrase-wrapped key.
   let older = false;
   const shares = new Map();
@@ -111,14 +191,54 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     older = false;
     shares.clear();
   }
-  // One Google operation at a time, with a synchronous flag: fn runs at once, so a token request in it is still in
-  // the click (Safari).
-  async function exclusive(fn) {
-    if (busy) fail('busy', 'Wait for the current Google operation to finish.');
-    busy = true;
+  // The queue (see the options above). kind: 'window' (may open Google's window: starts at once, in the tap, or fails
+  // 'busy'), 'read' (up to parallelReads together) or 'write' (alone). writing: a write or window action is running,
+  // so the reads it makes re-check what it writes under (fresh), as every action did before the cache.
+  const running = new Set(), waiting = [];
+  let writing = false;
+  const fresh = () => ({ fresh: writing });
+  const canStart = kind => (kind === 'read'
+    ? running.size < parallelReads && [...running].every(r => r.kind === 'read')
+    : running.size === 0);
+  function start(entry) {
+    const me = { action: entry.action, since: Date.now(), kind: entry.kind };
+    running.add(me);
+    if (entry.kind !== 'read') writing = true;
+    // Called at once: a token request in fn is still in the click (Safari).
+    const done = guarded(entry.fn);
+    // Registered first, so the queue is free before the caller's own await goes on.
+    const finish = () => {
+      running.delete(me);
+      if (me.kind !== 'read') writing = false;
+      pump();
+    };
+    done.then(finish, finish);
+    return done;
+  }
+  function pump() {
+    while (waiting.length && canStart(waiting[0].kind)) {
+      const entry = waiting.shift();
+      start(entry).then(entry.resolve, entry.reject);
+    }
+  }
+  function run(kind, action, fn) {
+    if (kind === 'window') {
+      if (running.size || waiting.length) return Promise.reject(new DriveStoreError('busy', BUSY));
+      return start({ kind, action, fn });
+    }
+    if (!waiting.length && canStart(kind)) return start({ kind, action, fn });
+    return new Promise((resolve, reject) => waiting.push({ kind, action, fn, resolve, reject }));
+  }
+  const read = (action, fn) => run('read', action, fn);
+  const write = (action, fn) => run('write', action, fn);
+  const windowed = (action, fn) => run('window', action, fn);
+  // An action's own errors, as the page reads them. A stale error (STALE) drops what this session read of app data.
+  async function guarded(fn) {
     try { return await fn(); }
     catch (err) {
+      if (STALE.includes(err?.code)) store.dropCache();
       if (err instanceof DriveStoreError) throw err;
+      if (err.code === 'timeout') fail('timeout', TIMEOUT);
       if (err.code === 'account_mismatch') {
         store.forgetIdentity();
         clear();
@@ -136,10 +256,10 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       if (err.code === 'sheet_changed') fail('sheet_changed', SHEET_CHANGED);
       // The questions file was written elsewhere since it was read (review HC62-1): the caller reads it again and merges.
       if (err.code === 'changed') fail('changed', 'Your questions were changed in another tab or on another device since they were read.');
-      if (['invalid_record', 'cell_open_failed', 'cell_format', 'wrong_sheet'].includes(err.code)) invalidRecord();
+      if (['invalid_record', 'cell_open_failed', 'cell_format', 'wrong_sheet'].includes(err.code)) { store.dropCache(); invalidRecord(); }
       // Keep raw API errors, account identifiers and file references out of the UI.
       throw new DriveStoreError('request', 'Google could not confirm this operation. Check Drive and reopen history before retrying.', err.status);
-    } finally { busy = false; }
+    }
   }
   function requireAccess() {
     if (!user) fail('sign_in', 'Sign in to Google first.');
@@ -149,15 +269,15 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   // fresh the same way, in its existing sheet: the new data key is written beside the wrapped key, which is kept, and
   // nothing is deleted. Without a wrapped key, a new key is never made beside saved rows it could not read.
   async function dataKey(create) {
-    const key = await store.loadDataKey();
-    older = Boolean(await store.loadKey());
+    const key = await store.loadDataKey(fresh());
+    older = Boolean(await store.loadKey(fresh()));
     if (key) return key;
     if (!older && store.hasSheet && (await store.listResponses()).length) invalidRecord();
     if (!create) return null;
     const made = await createDataKey();
     if (!older) {
       await store.ensureSpreadsheet();
-      if (await store.loadKey()) invalidRecord();
+      if (await store.loadKey({ fresh: true })) invalidRecord();
     }
     await store.saveDataKey(made.record);
     return store.loadDataKey();
@@ -340,8 +460,8 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   // here to check them; this device's pair in this browser, added to the device list, which is signed with the
   // person's ECDSA key. -> { person, device, devices, devicesTrusted, devicesStale, waiting }.
   async function keysNow(create) {
-    await store.refreshSpreadsheet();
-    const key = store.hasSheet ? await store.loadDataKey() : null;
+    await store.refreshSpreadsheet(fresh());
+    const key = store.hasSheet ? await store.loadDataKey(fresh()) : null;
     if (!key) return { person: null, device: null, devices: [], devicesTrusted: false, devicesStale: false, devicesUnknown: false, waiting: true };
     let record = await store.readPersonKeys();
     let made = false;
@@ -413,15 +533,29 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       return item;
     });
   }
-  async function open(create) {
+  // The data key, opened and put in use (create: made when the account has none). A write re-reads the pointer and the
+  // keys (fresh); a read takes them from this session's cache. Reads at once share one unlock in flight, so one never
+  // clears the key another is reading with; a failed unlock leaves no key in use, as before.
+  let unlocking = null;
+  function unlock(create) {
     requireAccess();
-    store.useKey(null);
-    await store.refreshSpreadsheet();
-    const key = await dataKey(create);
-    if (key) {
-      if (key.extractable !== false || key.algorithm?.name !== 'AES-GCM') invalidRecord();
-      store.useKey(key);
+    if (!writing && !create && unlocking) return unlocking;
+    const made = (async () => {
+      try {
+        await store.refreshSpreadsheet(fresh());
+        const key = await dataKey(create);
+        if (key && (key.extractable !== false || key.algorithm?.name !== 'AES-GCM')) invalidRecord();
+        store.useKey(key || null);
+      } catch (err) { store.useKey(null); throw err; }
+    })();
+    if (!writing && !create) {
+      unlocking = made;
+      made.catch(() => {}).finally(() => { if (unlocking === made) unlocking = null; });
     }
+    return made;
+  }
+  async function open(create) {
+    await unlock(create);
     return rows();
   }
   return {
@@ -431,7 +565,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // Call it from the click itself and await nothing before it: store.signIn() asks GIS for the token (Google's
     // window) synchronously, before this function's first await, as Safari requires. The earlier-version clean-up
     // starts in the same tap, after the request, and is finished before sign-in returns or fails.
-    signIn: () => exclusive(async () => {
+    signIn: () => windowed('signIn', async () => {
       clear();
       if (!clientOk.test(clientId)) {
         fail('configuration', 'Configure the Health Check client in sovereign-web-platform.');
@@ -453,6 +587,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         if (err?.code === 'popup_blocked') fail('popup_blocked', BLOCKED);
         if (err?.code === 'sign_in_cancelled') fail('cancelled', CANCELLED);
         if (err?.code === 'gis_missing') fail('unavailable', UNAVAILABLE);
+        if (err?.code === 'timeout') fail('timeout', TIMEOUT);
         fail('sign_in', 'Sign-in could not be verified. Check the connection and allowed origin.');
       } finally {
         await cleaned;
@@ -461,7 +596,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // A return visit while the sign-in flag is present: who is signed in, from Google's ID token, with no pop-up and
     // no access token (store.autoSignIn): browsers block a token window opened without a click, so the first Drive
     // action asks for the token, and for an account that granted it before Google's window closes by itself. Any refusal or timeout leaves nobody signed in; the page offers its button.
-    autoSignIn: () => exclusive(async () => {
+    autoSignIn: () => windowed('autoSignIn', async () => {
       clear();
       if (!clientOk.test(clientId)) {
         fail('configuration', 'Configure the Health Check client in sovereign-web-platform.');
@@ -484,7 +619,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // resume({ signal }) (API v0.7): the signal goes to store.resume() and so to G17 v0.11.0's resume. Once aborted
     // (resumeWithin's time ran out) it resolves null soon after, removing nothing (not clear(): the kept entry stays
     // for G17's own rules), and this store is free again: the page may use it for the next step.
-    resume: ({ signal } = {}) => exclusive(async () => {
+    resume: ({ signal } = {}) => windowed('resume', async () => {
       forgetLocal(); // not clear(): store.endSession() would remove the entry store.resume() reads
       if (!clientOk.test(clientId)) { clear(); return null; }
       try {
@@ -498,10 +633,12 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         return null;
       }
     }),
+    // What the queue holds now: { running: [{ action, since }], waiting } (no data, no ids).
+    pending: () => ({ running: [...running].map(({ action, since }) => ({ action, since })), waiting: waiting.length }),
     // Whether Drive came with the token held (after signIn() or resume()): grantDrive() then asks Google nothing.
     get driveGranted() { return store.driveGranted; },
     // From a click, like signIn: store.grantDrive() asks for the token, when it is not held, before its first await.
-    grantDrive: () => exclusive(async () => {
+    grantDrive: () => windowed('grantDrive', async () => {
       if (!user) fail('sign_in', 'Sign in to Google first.');
       opened = false;
       await store.grantDrive({ create: false });
@@ -509,15 +646,15 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       const legacy = Boolean(await store.loadKey());
       return { exists: legacy || (store.hasSheet && (await store.listResponses()).length > 0), legacy };
     }),
-    formatSheet: () => exclusive(async () => {
+    formatSheet: () => write('formatSheet', async () => {
       requireAccess();
       await store.formatSheet();
     }),
-    inspectStorage: () => exclusive(async () => {
+    inspectStorage: () => read('inspectStorage', async () => {
       requireAccess();
       return store.inspectStorage();
     }),
-    history: () => exclusive(async () => {
+    history: () => read('history', async () => {
       opened = false;
       const previous = await open(false);
       opened = previous.length > 0;
@@ -526,12 +663,12 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // Remove older checks (Dinis, 13 Dec 2026): delete the older rows that only the passphrase-wrapped key opens, then
     // that key. Newer rows must read back exactly as before. An older account with no data key yet gets one first, so
     // every older row was saved before it. Returns the history after removal, with no locked rows.
-    removeOlder: () => exclusive(async () => {
+    removeOlder: () => write('removeOlder', async () => {
       opened = false;
       requireAccess();
       store.useKey(null);
-      await store.refreshSpreadsheet();
-      const before = await open(Boolean(await store.loadKey()));
+      await store.refreshSpreadsheet(fresh());
+      const before = await open(Boolean(await store.loadKey(fresh())));
       if (!older) {
         if (before.some(item => item.older)) invalidRecord();
         opened = before.length > 0;
@@ -552,7 +689,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     }),
     // Delete whole checks the person chose, with their entries for where it hurts (store.removeChecks). Returns the
     // history afterwards; every check not chosen must read back exactly as before.
-    removeChecks: ids => exclusive(async () => {
+    removeChecks: ids => write('removeChecks', async () => {
       opened = false;
       requireAccess();
       const before = await open(false);
@@ -565,7 +702,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       let removed;
       try { removed = await store.removeChecks(ids); }
       catch (err) {
-        if (err instanceof DriveStoreError) throw err;
+        if (err instanceof DriveStoreError || err?.code === 'timeout') throw err;
         if (err?.status === 401 || err?.code === 'not_signed_in') fail('expired', 'Google access expired. Sign in again.');
         fail('delete_stopped', 'The delete stopped part way. Open History and try Delete again.');
       }
@@ -576,7 +713,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       opened = after.length > 0;
       return { removed, rows: after };
     }),
-    save: given => exclusive(async () => {
+    save: given => write('save', async () => {
       opened = false;
       requireAccess();
       // The main sheet takes answers only (review HC75-5): a typed score goes in a further sheet, through saveTyped.
@@ -595,7 +732,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       opened = true;
       return { created: !old };
     }),
-    shareSnapshot: preview => exclusive(async () => {
+    shareSnapshot: preview => write('shareSnapshot', async () => {
       if (config.sharing === false) fail('disabled', 'Sharing is not offered on this site.');
       requireAccess();
       if (!opened) fail('locked', 'Open or save a response before sharing.');
@@ -603,7 +740,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       shares.set(receipt.fileId, receipt.permissionId);
       return receipt;
     }),
-    revokeShare: receipt => exclusive(async () => {
+    revokeShare: receipt => write('revokeShare', async () => {
       if (config.sharing === false) fail('disabled', 'Sharing is not offered on this site.');
       requireAccess();
       if (!validId(receipt.permissionId) || shares.get(receipt.fileId) !== receipt.permissionId) {
@@ -614,7 +751,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     }),
     // Where it hurts, for a check already saved and read back (pain-store.mjs): written once to the pains
     // spreadsheet with the same data key, then read back and compared. Additive: the answers sheet is not touched.
-    savePains: ({ checkId, savedAt, pains, areaIds, ranges }) => exclusive(async () => {
+    savePains: ({ checkId, savedAt, pains, areaIds, ranges }) => write('savePains', async () => {
       requireAccess();
       if (!opened) fail('locked', 'Open or save a response before saving where it hurts.');
       try { return await painStore.savePains(store, { checkId, savedAt, pains, areaIds, ranges }); }
@@ -626,7 +763,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     }),
     // { checkId: [{ area, level, kind }] } for the open account, one rating per area (v0.9, kind the band of level),
     // read after history() or save() unlocked it.
-    pains: () => exclusive(async () => {
+    pains: () => read('pains', async () => {
       requireAccess();
       if (!opened) return {};
       return painStore.listPains(store);
@@ -636,11 +773,11 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // with question-overrides.mjs (createQuestionOverrides does, on every read and before every write).
     // questionOverrides({ withVersion: true }) -> { doc, version }, and saveQuestionOverrides(doc, { expect: version })
     // refuses with code 'changed' when the file was written elsewhere since (Drive's modifiedTime, review HC62-1).
-    questionOverrides: (options = {}) => exclusive(async () => {
+    questionOverrides: (options = {}) => read('questionOverrides', async () => {
       requireAccess();
       return store.readQuestionOverrides({ withVersion: Boolean(options?.withVersion) });
     }),
-    saveQuestionOverrides: (doc, options = {}) => exclusive(async () => {
+    saveQuestionOverrides: (doc, options = {}) => write('saveQuestionOverrides', async () => {
       requireAccess();
       return store.writeQuestionOverrides(doc, options?.expect === undefined ? {} : { expect: options.expect });
     }),
@@ -654,7 +791,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // publicJwk, created }; devices: the device list, each { fingerprint, publicJwk, label, added, removed?, current };
     // waiting: true while the account has no data key yet (nothing is made before the first save). With create (the
     // default) the person's pairs and this device's are made and listed when missing; keys({ create: false }) only reads.
-    keys: (options = {}) => exclusive(async () => {
+    keys: (options = {}) => write('keys', async () => {
       requireAccess();
       return keysNow(options?.create !== false);
     }),
@@ -665,7 +802,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // read and shown, with off: true, so the person can see every agent that holds their data key and mark it revoked.
     // With no grants file: { off: true, waiting: false, person: null, grants: [], ... } after one request (the search
     // for the file), nothing else read, nothing written and agent-grants.mjs not loaded.
-    grants: () => exclusive(async () => {
+    grants: () => write('grants', async () => {
       requireAccess();
       const off = agentsOn ? {} : { off: true };
       let mod;
@@ -674,8 +811,8 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         if (err?.code !== 'agent_access_off') throw err;
         return { off: true, waiting: false, person: null, grants: [], trusted: false, stale: false, unknown: false };
       }
-      await store.refreshSpreadsheet();
-      const key = store.hasSheet ? await store.loadDataKey() : null;
+      await store.refreshSpreadsheet(fresh());
+      const key = store.hasSheet ? await store.loadDataKey(fresh()) : null;
       const person = await openedPerson(key);
       if (!person) return { ...off, waiting: true, person: null, grants: [], trusted: false, stale: false, unknown: false };
       return { ...off, waiting: false, person: person.ecdsa.fingerprint, ...await grantsNow(person, mod) };
@@ -686,7 +823,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // shown is always listed. A key once revoked is refused (code 'revoked': the agent must make a new key); with no
     // data key yet, code 'waiting'. -> { grant, text, agent: { name, fingerprint } }. The data key's bytes never leave
     // here except inside the wrap. With agent access off: refused, code 'agent_access_off', before anything else.
-    grantAgent: (agentKey) => !agentsOn ? agentsOff() : exclusive(async () => {
+    grantAgent: (agentKey) => !agentsOn ? agentsOff() : write('grantAgent', async () => {
       requireAccess();
       const mod = await agentGrants();
       const { parseAgentKey, grantTo, grantEntry } = mod;
@@ -694,8 +831,8 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       let agent;
       try { agent = await parseAgentKey(agentKey); }
       catch { fail('agent_key', 'This is not an agent key this site can read. Copy the whole key text the agent shows, or scan its QR code again.'); }
-      await store.refreshSpreadsheet();
-      const key = store.hasSheet ? await store.loadDataKey() : null;
+      await store.refreshSpreadsheet(fresh());
+      const key = store.hasSheet ? await store.loadDataKey(fresh()) : null;
       if (!key) fail('waiting', 'Save a check first: your data key is made with your first save.');
       await keysNow(true);
       const person = await openedPerson(key);
@@ -724,12 +861,12 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // rotation (later) does. -> the list as shown after it. Allowed with agent access off too (review HC68-1): marking
     // a grant revoked only protects the person. Off with no grants file: code 'agent_access_off' (there is nothing to
     // revoke), and the file is never made (GoogleStore.writeGrants refuses to make it as well).
-    revokeGrant: (fingerprint) => exclusive(async () => {
+    revokeGrant: (fingerprint) => write('revokeGrant', async () => {
       requireAccess();
       const mod = await agentGrants();
       const grants = grantList(mod);
-      await store.refreshSpreadsheet();
-      const person = await openedPerson(store.hasSheet ? await store.loadDataKey() : null);
+      await store.refreshSpreadsheet(fresh());
+      const person = await openedPerson(store.hasSheet ? await store.loadDataKey(fresh()) : null);
       if (!person) fail('waiting', 'No grants yet.');
       const at = new Date().toISOString();
       await grants.change((base) => {
@@ -744,14 +881,14 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // code 'device_label' otherwise). The same signed write as every change to the list (read with its version, signed
     // with the person's ECDSA key, written, read back), and the read-back must show the new label. Only this browser's
     // own device, and only while it is listed and not forgotten (code 'no_device'). -> { label, devices } as keys() gives them.
-    renameThisDevice: (label) => exclusive(async () => {
+    renameThisDevice: (label) => write('renameThisDevice', async () => {
       requireAccess();
       const clean = checkDeviceLabel(label);
       if (!clean) fail('device_label', 'Use letters, digits and spaces only, 1 to 40 characters.');
       const device = await deviceKey({ store: deviceKeys, create: false });
       if (!device) fail('no_device', 'This browser has no device key now. Sign in again to make one, then rename it.');
-      await store.refreshSpreadsheet();
-      const person = await openedPerson(store.hasSheet ? await store.loadDataKey() : null);
+      await store.refreshSpreadsheet(fresh());
+      const person = await openedPerson(store.hasSheet ? await store.loadDataKey(fresh()) : null);
       if (!person) fail('waiting', 'Your keys are made after your first save.');
       const listed = (list) => list?.devices.find(d => d.fingerprint === device.fingerprint);
       const kept = await changeDevices((base) => {
@@ -766,12 +903,12 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // Forget this device: mark its key removed in the signed device list, then, once a read-back shows the mark, delete
     // it from this browser; the removal stays pending until a later read shows it (review HC64-3). No new device key
     // is made until the next sign-in. -> { forgotten: true, fingerprint } or { forgotten: false } when there was none.
-    forgetThisDevice: () => exclusive(async () => {
+    forgetThisDevice: () => write('forgetThisDevice', async () => {
       requireAccess();
       const device = await deviceKey({ store: deviceKeys, create: false });
       if (!device) { forgotten = true; return { forgotten: false }; }
-      await store.refreshSpreadsheet();
-      const person = await openedPerson(store.hasSheet ? await store.loadDataKey() : null);
+      await store.refreshSpreadsheet(fresh());
+      const person = await openedPerson(store.hasSheet ? await store.loadDataKey(fresh()) : null);
       if (person) {
         const entry = { ...deviceEntry(device, await nameHere(), device.created), removed: new Date().toISOString() };
         // Kept pending (review HC64-3) before the write, so a later page re-applies it if this one stops part way, and
@@ -880,7 +1017,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       return Object.freeze({
         name: extra.name,
         title: extra.title,
-        save: given => exclusive(async () => {
+        save: given => write('sheet.save', async () => {
           mine();
           const item = tidy(answered(given));
           checkItem(item);
@@ -898,7 +1035,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         // nothing first, unless the last append to this sheet (from any handle of this drive store, for this account)
         // failed after it may have reached Google: then rows already there with the same content are not added again,
         // and the same id with other content is a conflict.
-        append: given => exclusive(async () => {
+        append: given => write('sheet.append', async () => {
           mine();
           if (!Array.isArray(given) || !given.length || given.length > 500 || new Set(given.map(item => item?.id)).size !== given.length) {
             fail('invalid_response', `Choose 1 to 500 new rows for the ${extra.name} sheet.`);
@@ -924,7 +1061,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         }),
         // A score typed in from a paper test (v0.8): no answers, the score, its source and the note sealed in the first
         // question's cell, saved_at the test's date at local noon. Checked before anything is read or written.
-        saveTyped: given => exclusive(async () => {
+        saveTyped: given => write('sheet.saveTyped', async () => {
           mine();
           if (!typed) fail('configuration', `The ${extra.name} sheet does not take typed scores: give it typedScore when it is opened.`);
           if (!given || typeof given !== 'object' || Array.isArray(given)) fail('invalid_response', 'Give the typed score as { id, label, date, score, note }.');
@@ -947,20 +1084,21 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           if (!old) await extra.save(item);
           return { created: !old };
         }),
-        list: () => exclusive(async () => {
+        list: () => read('sheet.list', async () => {
           mine();
-          await open(false);
+          await unlock(false);
           return rowsOf();
         }),
-        reopen: () => exclusive(async () => {
+        reopen: () => write('sheet.reopen', async () => {
           mine();
+          store.dropCache(); // a reopen reads every pointer and key again
           await open(false);
           const { changed } = await extra.reopen();
           return { changed };
         }),
-        former: () => exclusive(async () => {
+        former: () => read('sheet.former', async () => {
           mine();
-          await open(false);
+          await unlock(false);
           const items = [];
           let unreadable = 0;
           for (const { rows, error } of await extra.former()) {
@@ -982,7 +1120,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           }
           return { items, unreadable };
         }),
-        remove: ids => exclusive(async () => {
+        remove: ids => write('sheet.remove', async () => {
           mine();
           await open(false);
           const before = await rowsOf();
@@ -993,7 +1131,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           let removed;
           try { removed = await extra.remove(ids); }
           catch (err) {
-            if (err instanceof DriveStoreError) throw err;
+            if (err instanceof DriveStoreError || err?.code === 'timeout') throw err;
             if (err?.status === 401 || err?.code === 'not_signed_in') fail('expired', 'Google access expired. Sign in again.');
             if (err?.code === 'sheet_changed') fail('sheet_changed', SHEET_CHANGED);
             fail('delete_stopped', 'The delete stopped part way. Open the sheet again and try Delete again.');
@@ -1008,7 +1146,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     },
     // Ending a session forgets the device unconditionally, including any key an earlier version stored there, and
     // turns Google's automatic sign-in off for this site.
-    signOut: () => exclusive(async () => {
+    signOut: () => write('signOut', async () => {
       try { await forgetDevice(); } finally { store.forgetIdentity(); clear(); }
     }),
   };
