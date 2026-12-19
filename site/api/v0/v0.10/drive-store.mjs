@@ -91,7 +91,34 @@ const UNAVAILABLE = 'Google sign-in did not load. Check the connection, then rel
 const LOCAL_UNAVAILABLE = 'This storage could not be opened. Reload the page, then try again.';
 const LOCAL_TIMEOUT = 'This storage did not answer in time. Try again.';
 export const AGENT_ACCESS_OFF = 'Agent access is off on this site.';
-const invalidRecord = () => fail('invalid_record', 'The saved Health Check data is incomplete or has changed. Inspect Drive before retrying.');
+// The words an action's failure is given in (review BS-R1, cl-8.programme.dev gen 4): Google's and Drive's for the Google
+// Drive store, exactly as before; neutral or local ones over a backend, which has no Google account and no Drive.
+const DRIVE_WORDS = Object.freeze({
+  invalid: 'The saved Health Check data is incomplete or has changed. Inspect Drive before retrying.',
+  expired: 'Google access expired. Sign in again.',
+  request: 'Google could not confirm this operation. Check Drive and reopen history before retrying.',
+  busy: BUSY,
+  signIn: 'Sign in to Google first.',
+  signInAgain: 'Sign in to Google again, then open this sheet again.',
+  timeout: TIMEOUT,
+});
+const LOCAL_WORDS = Object.freeze({
+  invalid: 'The saved Health Check data is incomplete or has changed. Inspect what this storage keeps before retrying.',
+  expired: 'This storage was closed. Open it again.',
+  request: 'This storage could not confirm this operation. Reopen history before retrying.',
+  busy: 'Wait for the current operation to finish.',
+  signIn: 'Open your data first.',
+  signInAgain: 'Open your data again, then open this sheet again.',
+  timeout: LOCAL_TIMEOUT,
+});
+// A backend's own refusals (backend.mjs BACKEND_CODES), each kept as its own code over a backend, in words for people.
+export const LOCAL_MESSAGES = Object.freeze({
+  refused: 'The data kept here can no longer be opened: the key that locked it is no longer in this browser. It can only be erased.',
+  quota: 'There is no room left in this browser for this site\'s data. Free some space, or move your data elsewhere, then try again.',
+  unavailable: 'This browser\'s storage is not available here (for example in a private window, or with site data turned off).',
+  aborted: 'This was stopped before it finished. Try again.',
+  changed: 'This was changed in another tab since it was read. Open it again, then try again.',
+});
 
 function checkResponse(item, questions, labelRule) {
   if (!validId(item?.id) || typeof item.savedAt !== 'string' || !Number.isFinite(Date.parse(item.savedAt)) ||
@@ -155,6 +182,12 @@ function checkResponse(item, questions, labelRule) {
 // what runs (the action's name and when it started, in ms) and how many wait: no data, no ids.
 export function createDriveStore({ clientId = '', questions, env = {}, questionCount = 18, labelRule = TEST_LABEL, config = getConfig(), painStore = { savePains, listPains }, staySignedIn = false,
   deviceKeys = defaultDeviceStore(), deviceName = null, requestTimeoutMs = REQUEST_TIMEOUT_MS, parallelReads = PARALLEL_READS, backend }) {
+  // local: the data is kept by a storage backend (API v0.10), not in Google Drive. words: what failures say (BS-R1).
+  const local = backend !== undefined;
+  const words = local ? LOCAL_WORDS : DRIVE_WORDS;
+  const invalidRecord = () => fail('invalid_record', words.invalid);
+  // Over a backend, a backend's own refusal keeps its code, in local words; anything else goes on to the caller's rules.
+  const localRefusal = (err) => { if (local && Object.hasOwn(LOCAL_MESSAGES, err?.code)) fail(err.code, LOCAL_MESSAGES[err.code]); };
   if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 120000) fail('configuration', 'The request time limit (requestTimeoutMs) must be a whole number of milliseconds from 1 to 120000.');
   if (!Number.isInteger(parallelReads) || parallelReads < 1 || parallelReads > 8) fail('configuration', 'The number of reads at once (parallelReads) must be a whole number from 1 to 8.');
   const needed = questions.filter(q => q?.type !== 'text').length, count = questionCount ?? needed;
@@ -164,8 +197,6 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   if (!/^[0-9]{6,20}$/.test(project)) fail('configuration', 'The client project must be a Google Cloud project number.');
   const clientOk = new RegExp(`^${project}-[a-zA-Z0-9_-]+\\.apps\\.googleusercontent\\.com$`);
   if (typeof painStore?.savePains !== 'function' || typeof painStore?.listPains !== 'function') fail('configuration', 'The pain store needs savePains and listPains.');
-  // local: the data is kept by a storage backend (API v0.10), not in Google Drive.
-  const local = backend !== undefined;
   if (local) {
     try { checkBackend(backend); } catch { fail('configuration', 'The backend must be a storage backend (backend.mjs checkBackend).'); }
   }
@@ -249,7 +280,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   }
   function run(kind, action, fn) {
     if (kind === 'window') {
-      if (running.size || waiting.length) return Promise.reject(new DriveStoreError('busy', BUSY));
+      if (running.size || waiting.length) return Promise.reject(new DriveStoreError('busy', words.busy));
       return start({ kind, action, fn });
     }
     if (!waiting.length && canStart(kind)) return start({ kind, action, fn });
@@ -264,7 +295,9 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     catch (err) {
       if (STALE.includes(err?.code)) store.dropCache();
       if (err instanceof DriveStoreError) throw err;
-      if (err.code === 'timeout') fail('timeout', TIMEOUT);
+      if (err.code === 'timeout') fail('timeout', words.timeout);
+      localRefusal(err);
+      if (local && err.code === 'not_signed_in') fail('expired', words.expired);
       if (err.code === 'account_mismatch') {
         store.forgetIdentity();
         clear();
@@ -284,11 +317,11 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       if (err.code === 'changed') fail('changed', 'Your questions were changed in another tab or on another device since they were read.');
       if (['invalid_record', 'cell_open_failed', 'cell_format', 'wrong_sheet'].includes(err.code)) { store.dropCache(); invalidRecord(); }
       // Keep raw API errors, account identifiers and file references out of the UI.
-      throw new DriveStoreError('request', 'Google could not confirm this operation. Check Drive and reopen history before retrying.', err.status);
+      throw new DriveStoreError('request', words.request, err.status);
     }
   }
   function requireAccess() {
-    if (!user) fail('sign_in', 'Sign in to Google first.');
+    if (!user) fail('sign_in', words.signIn);
     if (!store.driveGranted) fail('consent', 'Connect Drive first.');
   }
   // The data key from app data. With none, a new key is made only for a save. An older account (a wrapped key) starts
@@ -589,11 +622,14 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     await unlock(create);
     return rows();
   }
-  // Over a backend (local): open it and record the local user, with no window and no account. Any failure leaves
-  // nobody signed in; failed() says what the action gives back then (an error, or null for resume()).
-  async function openLocal(failed) {
+  // Over a backend (local): open it and record the local user, with no window and no account. opening: the store's
+  // signIn() (inside a tap), autoSignIn() or resume({ signal }) (not in a tap: the backend's connect gets interactive
+  // false, review BS-R2). Any failure leaves nobody signed in; failed() says what the action gives back then (an error,
+  // or null for resume()).
+  async function openLocal(opening, failed) {
     try {
-      const me = await store.signIn();
+      const me = await opening();
+      if (!me) { clear(); return failed(null); } // resume() stopped by its signal before the backend opened
       user = { ...me, sub: store.keyOwner };
       return { ...user };
     } catch (err) {
@@ -611,7 +647,9 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // starts in the same tap, after the request, and is finished before sign-in returns or fails.
     signIn: () => windowed('signIn', async () => {
       clear();
-      if (local) return openLocal(() => fail('unavailable', LOCAL_UNAVAILABLE));
+      if (local) {
+        return openLocal(() => store.signIn(), (err) => { localRefusal(err); fail('unavailable', LOCAL_UNAVAILABLE); });
+      }
       if (!clientOk.test(clientId)) {
         fail('configuration', 'Configure the Health Check client in sovereign-web-platform.');
       }
@@ -643,7 +681,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // action asks for the token, and for an account that granted it before Google's window closes by itself. Any refusal or timeout leaves nobody signed in; the page offers its button.
     autoSignIn: () => windowed('autoSignIn', async () => {
       clear();
-      if (local) return openLocal(() => fail('auto_sign_in', LOCAL_UNAVAILABLE));
+      if (local) return openLocal(() => store.autoSignIn(), () => fail('auto_sign_in', LOCAL_UNAVAILABLE));
       if (!clientOk.test(clientId)) {
         fail('configuration', 'Configure the Health Check client in sovereign-web-platform.');
       }
@@ -667,7 +705,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // for G17's own rules), and this store is free again: the page may use it for the next step.
     resume: ({ signal } = {}) => windowed('resume', async () => {
       forgetLocal(); // not clear(): store.endSession() would remove the entry store.resume() reads
-      if (local) return signal?.aborted ? null : openLocal(() => null).catch(() => null);
+      if (local) return signal?.aborted ? null : openLocal(() => store.resume(signal ? { signal } : undefined), () => null).catch(() => null);
       if (!clientOk.test(clientId)) { clear(); return null; }
       try {
         const me = await store.resume(signal ? { signal } : undefined);
@@ -686,7 +724,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     get driveGranted() { return store.driveGranted; },
     // From a click, like signIn: store.grantDrive() asks for the token, when it is not held, before its first await.
     grantDrive: () => windowed('grantDrive', async () => {
-      if (!user) fail('sign_in', 'Sign in to Google first.');
+      if (!user) fail('sign_in', words.signIn);
       opened = false;
       await store.grantDrive({ create: false });
       // legacy: an older passphrase-wrapped key is still there. Nothing waits on it; its rows can be removed.
@@ -750,7 +788,8 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       try { removed = await store.removeChecks(ids); }
       catch (err) {
         if (err instanceof DriveStoreError || err?.code === 'timeout') throw err;
-        if (err?.status === 401 || err?.code === 'not_signed_in') fail('expired', 'Google access expired. Sign in again.');
+        localRefusal(err);
+        if (err?.status === 401 || err?.code === 'not_signed_in') fail('expired', words.expired);
         fail('delete_stopped', 'The delete stopped part way. Open History and try Delete again.');
       }
       const after = await open(false);
@@ -995,7 +1034,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     //               'typed from paper', date, note }; remove(ids) deletes it as any row. To change one, remove it and
     //               save it again. save() and append() take answers only: a row marked typed is refused there.
     sheet: (name, sheetQuestions, options = {}) => {
-      if (!user) fail('sign_in', 'Sign in to Google first.');
+      if (!user) fail('sign_in', words.signIn);
       let extra;
       try { extra = store.openSheet(name, sheetQuestions, options); }
       catch (err) { fail('configuration', err?.message || 'This sheet cannot be opened.'); }
@@ -1008,7 +1047,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       // A stored row (a typed one holds its record in the first question's cell) as list() gives it (typedItem).
       const shown = item => (typed && holdsTyped(qs, item.answers) ? typedItem(qs, item) : item);
       const mine = () => {
-        if (!user || user.sub !== owner) fail('sign_in', 'Sign in to Google again, then open this sheet again.');
+        if (!user || user.sub !== owner) fail('sign_in', words.signInAgain);
         requireAccess();
       };
       // The row check store.mjs uses too (sheetRowOk, review HC53-4), with this site's label rule. A question marked
@@ -1179,7 +1218,8 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
           try { removed = await extra.remove(ids); }
           catch (err) {
             if (err instanceof DriveStoreError || err?.code === 'timeout') throw err;
-            if (err?.status === 401 || err?.code === 'not_signed_in') fail('expired', 'Google access expired. Sign in again.');
+            localRefusal(err);
+            if (err?.status === 401 || err?.code === 'not_signed_in') fail('expired', words.expired);
             if (err?.code === 'sheet_changed') fail('sheet_changed', SHEET_CHANGED);
             fail('delete_stopped', 'The delete stopped part way. Open the sheet again and try Delete again.');
           }

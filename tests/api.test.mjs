@@ -27,3 +27,5 @@ import './api/drive-store.test.mjs';
 import './api/drive-speed.test.mjs';
 import './api/release.test.mjs';
 import './api/backend-store.test.mjs';
+import './api/backend-local.test.mjs';
+import './api/backend-words.test.mjs';

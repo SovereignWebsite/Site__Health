@@ -332,7 +332,8 @@ describe('health store over a backend', () => {
     gate.held.splice(0).forEach(go => go());
     assert.deepEqual(await first, [users[0]]);
     gate.failDocs = true;
-    await assert.rejects(hs.history(), code('request'));
+    // A backend's 'unavailable' keeps its code over a backend (review BS-R1); it was 'request' before.
+    await assert.rejects(hs.history(), code('unavailable'));
     gate.failDocs = false;
     assert.deepEqual(await hs.history(), [users[0]]);
   });

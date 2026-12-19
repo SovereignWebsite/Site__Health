@@ -49,6 +49,10 @@ const sheetChanged = () => {
 };
 const refused = (code, message) => { throw new StoreError(message, { code }); };
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,256}$/.test(id);
+// A table name a pointer may name: the kind (a backend or sheet name, taken literally: a dot in it matches only a dot,
+// cl-8.security's note on 2c), a hyphen, then 24 hex digits.
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const pointerPattern = (kind) => new RegExp(`^${escapeRegExp(kind)}-[0-9a-f]{24}$`);
 const randomHex = (bytes) => [...globalThis.crypto.getRandomValues(new Uint8Array(bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // The document names for a site's prefix: storeFiles(prefix) without ".json", each a valid backend name. A prefix the
@@ -117,10 +121,11 @@ export class BackendStore {
   #doc(name) { return this.#b(() => this.backend.readDoc(name)); }
 
   // No account and no window: open the backend and record the local user. Drive access, in GoogleStore's words, comes
-  // with it (one step), so grantDrive() asks nothing.
-  async #open(interactive) {
+  // with it (one step), so grantDrive() asks nothing. interactive is true only for signIn(), inside a tap (the contract;
+  // review BS-R2): autoSignIn() and resume() open with interactive false, and resume() passes its signal on.
+  async #open(interactive, signal) {
     this.#reset();
-    await this.#b(() => this.backend.connect({ interactive }));
+    await this.#b(() => this.backend.connect(signal ? { interactive, signal } : { interactive }));
     this.user = { local: true };
     this.driveGranted = true;
     return { local: true };
@@ -129,7 +134,7 @@ export class BackendStore {
   autoSignIn() { return this.#open(false); }
   async resume({ signal } = {}) {
     if (signal?.aborted) return null;
-    return this.#open(false);
+    return this.#open(false, signal);
   }
   async grantDrive({ create = true } = {}) {
     this.#needUser();
@@ -156,7 +161,7 @@ export class BackendStore {
   // A pointer document: { version: 1, table, ...extra }, the table named kind-<24 hex>. Made only with create, with
   // writeDoc's expect null: when another tab wrote one first, that one is used. -> the table's name, or null.
   async #pointed(doc, kind, create, extra = {}) {
-    const pattern = new RegExp(`^${kind}-[0-9a-f]{24}$`);
+    const pattern = pointerPattern(kind);
     const valid = (v) => {
       if (!v || typeof v !== 'object' || Array.isArray(v) || v.version !== 1 || typeof v.table !== 'string' || !pattern.test(v.table) ||
           Object.entries(extra).some(([k, x]) => v[k] !== x)) invalidRecord();
