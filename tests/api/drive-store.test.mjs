@@ -534,6 +534,29 @@ test('Drive: malformed state, missing files and changed header never trigger rep
   assert.ok(calls.every(c => c.method === 'GET'));
 });
 
+test('Drive DB-R1: once the cache is dropped, history() reads the config pointer again and refuses a duplicate', async () => {
+  const { connect, accounts, calls, state } = testDrive();
+  const store = await connect();
+  await store.save(response);
+  const [header, row] = accounts.get('A').rows;
+  const mood = header.indexOf('mood'), sealed = row[mood];
+  state.duplicate = true;
+  // Read from this session's cache (drive-speed): app data is not listed, so the duplicate is not seen yet.
+  calls.length = 0;
+  assert.deepEqual(await store.history(), [response]);
+  assert.ok(!calls.some(c => c.path === '/drive/v3/files'));
+  // A stale error (a sealed answer put in clear: invalid_record) drops the cache.
+  row[mood] = String(response.answers.mood);
+  await assert.rejects(store.history(), error('invalid_record'));
+  row[mood] = sealed;
+  calls.length = 0;
+  await assert.rejects(store.history(), error('invalid_record'));
+  assert.ok(calls.some(c => c.method === 'GET' && c.path === '/drive/v3/files'));
+  assert.ok(calls.every(c => c.method === 'GET'));
+  state.duplicate = false;
+  assert.deepEqual(await store.history(), [response]);
+});
+
 test('Drive: reject a clear replacement in an encrypted row and a copied cell from another question', async () => {
   const { connect, accounts, calls } = testDrive();
   const store = await connect();
