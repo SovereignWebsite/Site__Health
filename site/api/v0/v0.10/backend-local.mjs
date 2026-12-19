@@ -442,6 +442,10 @@ export function localBackend({ kind = 'device', prefix = STORE_PREFIX, idb = glo
       return { connected: true };
     },
     async disconnect() { connected = false; storageKey = null; tab = null; },
+    // Which storage this is, read only (portable.mjs, review EG-R2): 'local-device:<prefix>' or 'local-tab:<prefix>'.
+    // Two backends of the same kind and prefix in one browser read and write the same storage, so a move between them
+    // would only move data onto itself.
+    place() { return `${id}:${prefix}`; },
     where() {
       return device
         ? { place: 'device', owner: null, persisted,
