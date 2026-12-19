@@ -211,20 +211,20 @@ export function sheetRowOk(questions, item, labelRule = null, typedScore = null)
     (validateAnswers(questions.filter((q) => !q.optional || !emptyAnswer(item.answers[q.id])), item.answers).ok ||
       (typedScore !== null && typedAnswersOk(questions, typedScore, item.answers, item.savedAt))));
 }
-function checkSheetRow(questions, resp, typedScore = null) {
+export function checkSheetRow(questions, resp, typedScore = null) {
   if (!sheetRowOk(questions, resp, null, typedScore)) {
     throw new StoreError('a row needs an id, a saved time, a label of at most 120 characters and a valid answer to every one of this sheet\'s questions (an optional one may be empty)', { code: 'invalid_response' });
   }
 }
 // Several rows for one append: 1 to 500, distinct ids, each a valid row.
-function checkSheetRows(questions, resps, typedScore = null) {
+export function checkSheetRows(questions, resps, typedScore = null) {
   if (!Array.isArray(resps) || !resps.length || resps.length > 500 || new Set(resps.map((r) => r?.id)).size !== resps.length) {
     throw new StoreError('an append takes 1 to 500 rows with distinct ids', { code: 'invalid_response' });
   }
   for (const resp of resps) checkSheetRow(questions, resp, typedScore);
 }
 // A sheet's typed score declaration (v0.8), checked, or null when the site gives none.
-function sheetTypedScore(typedScore, questions) {
+export function sheetTypedScore(typedScore, questions) {
   if (typedScore === undefined || typedScore === null) return null;
   try { return checkTypedScore(typedScore, questions); }
   catch (err) { throw new StoreError(err.message, { code: 'configuration' }); }
@@ -233,7 +233,7 @@ function sheetTypedScore(typedScore, questions) {
 // A further sheet's row (review HC58-1): every question cell must be an enc3 cell, which binds saved_at and hides
 // empty answers. A blank or an enc2 cell there is refused: it would carry no saved_at binding. The main sheet keeps
 // enc2 (fromRow); only further sheets come here.
-function sealedRow(questions, header, row) {
+export function sealedRow(questions, header, row) {
   if (!validId(String(row[header.indexOf('response_id')] ?? ''))) invalidRecord();
   for (const q of questions) {
     const cell = row[header.indexOf(q.id)];
@@ -243,7 +243,7 @@ function sealedRow(questions, header, row) {
 // Reading a further sheet: a row that is not sealed this way (written before enc3, or edited in Drive) is left out
 // and its id listed in the result's skipped, so one such row does not hide the rest; a sealed row that fails to open
 // still fails the read (tampering).
-function readSealed(questions, header, rows, open) {
+export function readSealed(questions, header, rows, open) {
   const out = [], skipped = [];
   return (async () => {
     for (const cells of rows) {
@@ -329,7 +329,7 @@ export const QUESTIONS_MAX_BYTES = 64 * 1024;
 const questionsChanged = () => {
   throw new StoreError('Your questions file was changed in another tab or on another device since it was read.', { code: 'changed' });
 };
-function questionsText(doc) {
+export function questionsText(doc) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.version !== 1) throw new StoreError('the questions file must be a JSON object with version 1', { code: 'invalid_questions' });
   const text = JSON.stringify(doc);
   if (new TextEncoder().encode(text).length > QUESTIONS_MAX_BYTES) throw new StoreError('the questions file is too large', { code: 'invalid_questions' });
@@ -339,18 +339,18 @@ function questionsText(doc) {
 // KEYS_MAX_BYTES. The device list: a JSON object of version 1, at most KEYS_MAX_BYTES; device-key.mjs checkDevices does
 // the full check.
 export const KEYS_MAX_BYTES = 64 * 1024;
-function keysRecord(record) {
+export function keysRecord(record) {
   try { checkPersonKeysRecord(record); } catch { throw new StoreError('not a person keys record', { code: 'invalid_record' }); }
   return record;
 }
-function devicesText(doc) {
+export function devicesText(doc) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.version !== 1 || !Array.isArray(doc.devices)) throw new StoreError('the device list must be a JSON object with version 1', { code: 'invalid_record' });
   const text = JSON.stringify(doc);
   if (new TextEncoder().encode(text).length > KEYS_MAX_BYTES) throw new StoreError('the device list is too large', { code: 'invalid_record' });
   return text;
 }
 // The grants list (B6): the same limits; agent-grants.mjs checkGrants does the full check.
-function grantsText(doc) {
+export function grantsText(doc) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.version !== 1 || !Array.isArray(doc.grants)) throw new StoreError('the grants list must be a JSON object with version 1', { code: 'invalid_record' });
   const text = JSON.stringify(doc);
   if (new TextEncoder().encode(text).length > KEYS_MAX_BYTES) throw new StoreError('the grants list is too large', { code: 'invalid_record' });
@@ -662,7 +662,7 @@ const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,256}$/.test(id
 
 // Allow only the labels, identifiers, timestamp format and values written by the two
 // questionnaires. Inspection validates the ciphertext envelope, never its plaintext.
-const RESPONSE_LABEL = /^(?:Test Person [0-9]{2,6} \(synthetic\)|Test entry \(typed by hand\)|Synthetic test visit)$/;
+export const RESPONSE_LABEL = /^(?:Test Person [0-9]{2,6} \(synthetic\)|Test entry \(typed by hand\)|Synthetic test visit)$/;
 const UUID = /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
 
 // A text answer's cell is padded to exactly LONG_CELL bytes (crypto.mjs padJson, review HC74-1): 2752 base64 characters
@@ -686,7 +686,7 @@ function checkStoredAnswer(q, cell, encrypted) {
   if (!validateAnswers([q], { [q.id]: value }).ok) invalidRecord();
 }
 
-function inspection(questions, sheetId, values, hasKey, demo = false, keyFile = KEY_FILE, configFile = CONFIG_FILE, label = RESPONSE_LABEL) {
+export function inspection(questions, sheetId, values, hasKey, demo = false, keyFile = KEY_FILE, configFile = CONFIG_FILE, label = RESPONSE_LABEL) {
   const [headers = [], ...rows] = values;
   const expected = demo ? headerRow(questions) : ['_row', ...headerRow(questions)];
   if (sheetId && JSON.stringify(headers) !== JSON.stringify(expected)) invalidRecord();

@@ -6,6 +6,8 @@
 // older rows show as locked (older format) until the person removes them (removeOlder).
 import { forgetDevice, forgetEarlierVersions } from './device.mjs';
 import { GoogleStore, sheetRowOk } from './store.mjs';
+import { BackendStore } from './backend-store.mjs';
+import { checkBackend } from './backend.mjs';
 import { createDataKey } from './crypto.mjs';
 import { DriveStoreError } from './drive-error.mjs';
 import { validateAnswers, tidyAnswers, textAnswerError } from './questionnaire.mjs';
@@ -85,6 +87,9 @@ export function timedFetch(lookup, ms) {
 }
 
 const UNAVAILABLE = 'Google sign-in did not load. Check the connection, then reload the page.';
+// Over a storage backend (createHealthStore({ backend })): it could not be opened, or did not answer in time.
+const LOCAL_UNAVAILABLE = 'This storage could not be opened. Reload the page, then try again.';
+const LOCAL_TIMEOUT = 'This storage did not answer in time. Try again.';
 export const AGENT_ACCESS_OFF = 'Agent access is off on this site.';
 const invalidRecord = () => fail('invalid_record', 'The saved Health Check data is incomplete or has changed. Inspect Drive before retrying.');
 
@@ -130,6 +135,14 @@ function checkResponse(item, questions, labelRule) {
 //                  next one (as for any failed append), and what this session read of app data is read again.
 //   parallelReads  how many read actions may run at once: a whole number from 1 to 8 (default 3). Anything else is
 //                  code 'configuration'.
+//   backend        (API v0.10, createHealthStore) a storage backend (backend.mjs; checkBackend, else code
+//                  'configuration'): the actions run over it (backend-store.mjs BackendStore) instead of Google Drive,
+//                  with the same queue, checks and encryption. There is no Google account: clientId, env and
+//                  staySignedIn are not used; signIn(), autoSignIn() and resume() open the backend with no window and
+//                  resolve { local: true, sub: 'local' }; nothing of this browser's Google sign-in (device.mjs) is
+//                  touched. Agent access and report sharing are off whatever config says: grantAgent() and revokeGrant()
+//                  refuse with code 'agent_access_off', grants() answers { off: true, ... }, shareSnapshot() and
+//                  revokeShare() refuse with code 'disabled'. Not given: Google Drive, exactly as before.
 // The queue (replaces the old 'busy' refusal for most actions): an action that may open Google's window (signIn,
 // autoSignIn, resume, grantDrive) starts at once, in the same tick as the tap, when nothing is running, and otherwise
 // fails at once with code 'busy' (the page offers a fresh tap). Every other action waits its turn: read actions
@@ -141,7 +154,7 @@ function checkResponse(item, questions, labelRule) {
 // 'timeout', at sign-in, sign-out, an account change and a sheet's reopen(). pending() -> { running: [{ action, since }], waiting } says
 // what runs (the action's name and when it started, in ms) and how many wait: no data, no ids.
 export function createDriveStore({ clientId = '', questions, env = {}, questionCount = 18, labelRule = TEST_LABEL, config = getConfig(), painStore = { savePains, listPains }, staySignedIn = false,
-  deviceKeys = defaultDeviceStore(), deviceName = null, requestTimeoutMs = REQUEST_TIMEOUT_MS, parallelReads = PARALLEL_READS }) {
+  deviceKeys = defaultDeviceStore(), deviceName = null, requestTimeoutMs = REQUEST_TIMEOUT_MS, parallelReads = PARALLEL_READS, backend }) {
   if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 120000) fail('configuration', 'The request time limit (requestTimeoutMs) must be a whole number of milliseconds from 1 to 120000.');
   if (!Number.isInteger(parallelReads) || parallelReads < 1 || parallelReads > 8) fail('configuration', 'The number of reads at once (parallelReads) must be a whole number from 1 to 8.');
   const needed = questions.filter(q => q?.type !== 'text').length, count = questionCount ?? needed;
@@ -151,15 +164,28 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   if (!/^[0-9]{6,20}$/.test(project)) fail('configuration', 'The client project must be a Google Cloud project number.');
   const clientOk = new RegExp(`^${project}-[a-zA-Z0-9_-]+\\.apps\\.googleusercontent\\.com$`);
   if (typeof painStore?.savePains !== 'function' || typeof painStore?.listPains !== 'function') fail('configuration', 'The pain store needs savePains and listPains.');
-  // GoogleStore sees env as given, every member looked up when used, except fetch: the timed one, over env.fetch.
-  const timed = timedFetch(() => env.fetch, requestTimeoutMs);
-  const storeEnv = new Proxy(env, { get: (target, name) => (name === 'fetch' ? timed : target[name]) });
-  const store = new GoogleStore({ ...config, clientId }, { questions, env: storeEnv, persist: staySignedIn === true });
+  // local: the data is kept by a storage backend (API v0.10), not in Google Drive.
+  const local = backend !== undefined;
+  if (local) {
+    try { checkBackend(backend); } catch { fail('configuration', 'The backend must be a storage backend (backend.mjs checkBackend).'); }
+  }
+  let store;
+  if (local) {
+    try { store = new BackendStore({ ...config }, { questions, backend }); }
+    catch (err) { fail('configuration', err?.message || 'This storage cannot keep this site\'s data.'); }
+  } else {
+    // GoogleStore sees env as given, every member looked up when used, except fetch: the timed one, over env.fetch.
+    const timed = timedFetch(() => env.fetch, requestTimeoutMs);
+    const storeEnv = new Proxy(env, { get: (target, name) => (name === 'fetch' ? timed : target[name]) });
+    store = new GoogleStore({ ...config, clientId }, { questions, env: storeEnv, persist: staySignedIn === true });
+  }
+  // Report sharing needs Google Drive: off over a backend, as on a site with config.sharing false.
+  const sharingOff = local || config.sharing === false;
   // This device's label for a new entry: the name given, else the one the browser tells (detectDeviceLabel), once.
   let labelMade = typeof deviceName === 'string' ? Promise.resolve(deviceName) : null;
   const nameHere = () => (labelMade ??= detectDeviceLabel());
-  // Agent access (v0.5), fixed when the store is made: only an explicit true turns it on.
-  const agentsOn = config.agentAccess === true;
+  // Agent access (v0.5), fixed when the store is made: only an explicit true turns it on, and never over a backend.
+  const agentsOn = !local && config.agentAccess === true;
   const agentsOff = () => Promise.reject(new DriveStoreError('agent_access_off', AGENT_ACCESS_OFF));
   // agent-grants.mjs, loaded on first use: with agent access on, or, off (review HC68-1), only when the person's grants
   // file exists, so a grant given while access was on can still be seen and marked revoked. Off with no grants file:
@@ -535,7 +561,9 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
   }
   // The data key, opened and put in use (create: made when the account has none). A write re-reads the pointer and the
   // keys (fresh); a read takes them from this session's cache. Reads at once share one unlock in flight, so one never
-  // clears the key another is reading with; a failed unlock leaves no key in use, as before.
+  // clears the key another is reading with. A failed unlock leaves no key in use only when no other action is running
+  // (review DB-R2): a read that unlocked before it may still be opening rows with the key, so then the key in use is
+  // left as it was and only the failure goes back.
   let unlocking = null;
   function unlock(create) {
     requireAccess();
@@ -546,7 +574,10 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
         const key = await dataKey(create);
         if (key && (key.extractable !== false || key.algorithm?.name !== 'AES-GCM')) invalidRecord();
         store.useKey(key || null);
-      } catch (err) { store.useKey(null); throw err; }
+      } catch (err) {
+        if (running.size <= 1) store.useKey(null);
+        throw err;
+      }
     })();
     if (!writing && !create) {
       unlocking = made;
@@ -558,6 +589,19 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     await unlock(create);
     return rows();
   }
+  // Over a backend (local): open it and record the local user, with no window and no account. Any failure leaves
+  // nobody signed in; failed() says what the action gives back then (an error, or null for resume()).
+  async function openLocal(failed) {
+    try {
+      const me = await store.signIn();
+      user = { ...me, sub: store.keyOwner };
+      return { ...user };
+    } catch (err) {
+      clear();
+      if (err?.code === 'timeout') fail('timeout', LOCAL_TIMEOUT);
+      return failed(err);
+    }
+  }
   return {
     // One consent: who you are and Drive (store.signIn), so grantDrive() after it asks Google nothing.
     // Every sign-in also removes anything an earlier version left on this device, and leaves the sign-in flag
@@ -567,6 +611,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // starts in the same tap, after the request, and is finished before sign-in returns or fails.
     signIn: () => windowed('signIn', async () => {
       clear();
+      if (local) return openLocal(() => fail('unavailable', LOCAL_UNAVAILABLE));
       if (!clientOk.test(clientId)) {
         fail('configuration', 'Configure the Health Check client in sovereign-web-platform.');
       }
@@ -598,6 +643,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // action asks for the token, and for an account that granted it before Google's window closes by itself. Any refusal or timeout leaves nobody signed in; the page offers its button.
     autoSignIn: () => windowed('autoSignIn', async () => {
       clear();
+      if (local) return openLocal(() => fail('auto_sign_in', LOCAL_UNAVAILABLE));
       if (!clientOk.test(clientId)) {
         fail('configuration', 'Configure the Health Check client in sovereign-web-platform.');
       }
@@ -621,6 +667,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // for G17's own rules), and this store is free again: the page may use it for the next step.
     resume: ({ signal } = {}) => windowed('resume', async () => {
       forgetLocal(); // not clear(): store.endSession() would remove the entry store.resume() reads
+      if (local) return signal?.aborted ? null : openLocal(() => null).catch(() => null);
       if (!clientOk.test(clientId)) { clear(); return null; }
       try {
         const me = await store.resume(signal ? { signal } : undefined);
@@ -733,7 +780,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       return { created: !old };
     }),
     shareSnapshot: preview => write('shareSnapshot', async () => {
-      if (config.sharing === false) fail('disabled', 'Sharing is not offered on this site.');
+      if (sharingOff) fail('disabled', 'Sharing is not offered on this site.');
       requireAccess();
       if (!opened) fail('locked', 'Open or save a response before sharing.');
       const receipt = await store.shareSnapshot(preview);
@@ -741,7 +788,7 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
       return receipt;
     }),
     revokeShare: receipt => write('revokeShare', async () => {
-      if (config.sharing === false) fail('disabled', 'Sharing is not offered on this site.');
+      if (sharingOff) fail('disabled', 'Sharing is not offered on this site.');
       requireAccess();
       if (!validId(receipt.permissionId) || shares.get(receipt.fileId) !== receipt.permissionId) {
         fail('unknown_share', 'Manage earlier reports in Google Drive.');
@@ -1146,12 +1193,15 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     },
     // Ending a session forgets the device unconditionally, including any key an earlier version stored there, and
     // turns Google's automatic sign-in off for this site.
+    // Over a backend: the backend is closed (what it keeps stays kept); this browser's Google sign-in is not touched.
     signOut: () => write('signOut', async () => {
+      if (local) { try { await store.signOut(); } finally { clear(); } return; }
       try { await forgetDevice(); } finally { store.forgetIdentity(); clear(); }
     }),
   };
 }
 // API v0.10: the visit's actions are the health store, whatever backend keeps the data (backend.mjs; design
 // 2026-12-19-storage-two-backends.md). createHealthStore is the name from v0.10 on; createDriveStore stays for the
-// sites that call it. Today both make the Google Drive store; the contract's backends follow in later v0.10 branches.
+// sites that call it, as before. Both are this one function: without the backend option, the Google Drive store,
+// exactly as before; with it, the same actions over that backend (backend-store.mjs).
 export const createHealthStore = createDriveStore;
