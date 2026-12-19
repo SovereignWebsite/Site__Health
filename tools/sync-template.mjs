@@ -33,7 +33,7 @@ const API_DIR = `api/${API.line}/${API.version}/`;
 // tools/api-release.mjs manifestFor(folder, version, path, false) as JSON, sha256; every change to the folder changes
 // this pin in the same reviewed branch. from: where it started (the template's v0.10 at that commit). The deploy serves
 // its files under /api/, but nothing links or imports it until it is released here (overlay/README.md).
-const API_IN_PROGRESS = { version: 'v0.10', line: 'v0', from: 'https://github.com/SovereignWebsite/Site__Template__Health-Check/tree/4303084077c6eea0c48d1780cf57ea661887714f', manifestSha256: 'dc9e64224c035ffac994c7dd19e0f6d8f2dd6eed026875d63332b3ae91742a6b' };
+const API_IN_PROGRESS = { version: 'v0.10', line: 'v0', from: 'https://github.com/SovereignWebsite/Site__Template__Health-Check/tree/4303084077c6eea0c48d1780cf57ea661887714f', manifestSha256: '01003def65912ce593be787dac7353659fc8a06879c009b9cf75c092e8d7aa52' };
 const API_IN_PROGRESS_DIR = `api/${API_IN_PROGRESS.line}/${API_IN_PROGRESS.version}/`;
 
 // Owned by this repository (seeded by SovereignWebsite__IaC or kept here), or left out in phase one.
