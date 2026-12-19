@@ -127,7 +127,33 @@ test('the pinned API version is the released one, every file as its manifest say
   assert.equal(m.immutable, true);
   for (const f of m.files) assert.equal(sha(`${dir}${f.path}`), f.sha256, f.path);
   assert.deepEqual(readdirSync('site/api'), [manifest.api.line], 'only the pinned line');
-  assert.deepEqual(readdirSync(`site/api/${manifest.api.line}`), [manifest.api.version], 'only the pinned version');
+  // Beside the pin, exactly one version in progress, the hub's own (apiInProgress), and nothing else.
+  const inProgress = manifest.apiInProgress;
+  assert.equal(inProgress?.line, manifest.api.line, 'the version in progress is on the pinned line');
+  assert.deepEqual(readdirSync(`site/api/${manifest.api.line}`).sort(), [manifest.api.version, inProgress.version].sort(), 'only the pinned version and the one in progress');
+});
+
+// The hub's own API version in progress (cl-8.health.template, 19 Dec 2026; the template is locked): every file as its
+// pin says, never in the sync's file list, never imported or linked until it is released here (overlay/README.md).
+test('the API version in progress is the hub\'s own, every file as its pin says', async () => {
+  const { manifestFor } = await import('../tools/api-release.mjs');
+  const p = manifest.apiInProgress;
+  assert.match(p.path, /^\/api\/v\d+\/v\d+\.\d+\/$/);
+  assert.equal(p.path, `/api/${p.line}/${p.version}/`);
+  assert.match(p.from, /^https:\/\/github\.com\/SovereignWebsite\/Site__Template__Health-Check\/tree\/[0-9a-f]{40}$/);
+  const dir = `site${p.path}`;
+  assert.ok(!existsSync(`${dir}manifest.json`), 'in progress: no manifest.json until it is released');
+  const pin = createHash('sha256').update(JSON.stringify(manifestFor(dir, p.version, p.path, false))).digest('hex');
+  assert.equal(pin, p.manifestSha256, 'the folder matches its pin: change both in one reviewed branch');
+  assert.ok(!Object.keys(manifest.files).some((f) => `/${f}`.startsWith(p.path)), 'the sync lists none of its files');
+});
+
+test('nothing on the site imports or links the API version in progress', () => {
+  const p = manifest.apiInProgress;
+  const needle = p.path.slice(1); // api/v0/v0.10/
+  const all = readdirSync('site', { recursive: true }).map(String).filter((f) => /\.(m?js|html|css|json)$/.test(f) && !`/${f}`.startsWith(p.path));
+  const hits = all.filter((f) => f !== 'template.json' && readFileSync(`site/${f}`, 'utf8').includes(needle));
+  assert.deepEqual(hits, []);
 });
 
 test('page code reaches the API only through js/api.mjs, pinned and configured', () => {
