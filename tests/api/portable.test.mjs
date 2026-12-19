@@ -34,7 +34,8 @@ const code = c => e => e.code === c;
 // The four places, each made fresh and opened. drive needs the test's t (the browser storage device.mjs uses).
 const kinds = ['memory', 'local-device', 'local-tab', 'gdrive'];
 const withStore = (backend) => createHealthStore({ backend, questions, deviceKeys: memoryDeviceStore(), deviceName: 'Test device' });
-async function place(kind, t) {
+// prefix: the local backend's storage prefix; two device stores of one prefix are one place (review EG-R2).
+async function place(kind, t, prefix = 'fictional-site') {
   let hs, backend = null, fake = null;
   if (kind === 'gdrive') {
     installDeviceStorage(t);
@@ -42,7 +43,7 @@ async function place(kind, t) {
     hs = createHealthStore({ clientId: config.clientId, questions, env: fake.env, deviceKeys: memoryDeviceStore(), deviceName: 'Test device' });
   } else {
     backend = kind === 'memory' ? memoryBackend()
-      : localBackend({ kind: kind === 'local-device' ? 'device' : 'tab', prefix: 'fictional-site', ...fakeIdb(), session: fakeSession(), storage: fakeStorage(true) });
+      : localBackend({ kind: kind === 'local-device' ? 'device' : 'tab', prefix, ...fakeIdb(), session: fakeSession(), storage: fakeStorage(true) });
     hs = withStore(backend);
   }
   await hs.signIn();
@@ -283,7 +284,8 @@ describe('export, import and move (portable.mjs)', () => {
     for (const kind of ['memory', 'local-device']) {
       const p = await place(kind, t);
       await fill(p.hs);
-      const dst = await place('memory', t);
+      // Erase follows only a move into a lasting place (review EG-R1): this device, under another prefix.
+      const dst = await place('local-device', t, 'fictional-target');
       await assert.rejects(eraseSource(p.hs), code('erase_refused'), 'no move, no erase');
       const r = await moveData(p.hs, dst.hs, { ...opts, questions, areaIds });
       assert.equal(r.ok, true);
@@ -346,7 +348,7 @@ describe('export, import and move (portable.mjs)', () => {
   });
 
   test('move: a source changed after a complete move is not erased', async (t) => {
-    const src = await place('local-device', t), dst = await place('memory', t);
+    const src = await place('local-device', t), dst = await place('local-device', t, 'fictional-target');
     await fill(src.hs);
     const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
     assert.equal(r.ok, true);
@@ -362,8 +364,10 @@ describe('export, import and move (portable.mjs)', () => {
   });
 
   // Review TC-R1: the target is read again at erase time, inside the source's erase action (TC-N3).
-  const moveForErase = async (t, from = 'local-device', to = 'memory') => {
-    const src = await place(from, t), dst = await place(to, t);
+  // The target is device storage under another prefix by default: erase follows only a move into a lasting place
+  // (review EG-R1), and two device stores of one prefix are one place (EG-R2).
+  const moveForErase = async (t, from = 'local-device', to = 'local-device') => {
+    const src = await place(from, t), dst = await place(to, t, 'fictional-target');
     await fill(src.hs);
     const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
     assert.equal(r.ok, true);
@@ -423,8 +427,8 @@ describe('export, import and move (portable.mjs)', () => {
     }
   });
 
-  test('erase: a complete move into memory or device storage is erased from, with both reads inside the erase action', async (t) => {
-    for (const [from, to] of [['local-device', 'memory'], ['memory', 'local-device'], ['local-tab', 'local-device']]) {
+  test('erase: a complete move into device storage is erased from, with both reads inside the erase action', async (t) => {
+    for (const [from, to] of [['local-device', 'local-device'], ['memory', 'local-device'], ['local-tab', 'local-device']]) {
       const a = await moveForErase(t, from, to);
       const arrived = body(await exportData(a.dst.hs, opts));
       // The source's queue while the erase runs: a save from this page waits until the erase is done (TC-N3).
@@ -439,6 +443,72 @@ describe('export, import and move (portable.mjs)', () => {
       await a.src.hs.signIn(); await a.src.hs.grantDrive();
       await assert.rejects(eraseSource(a.src.hs, a.r), code('erase_refused'));
     }
+  });
+
+  // Review EG-R1: memory is not a lasting place, so a move into it never allows an erase.
+  test('erase: a move into memory is never erased from (target_not_lasting), and the source is intact', async (t) => {
+    for (const from of ['local-device', 'local-tab']) {
+      const a = await moveForErase(t, from, 'memory');
+      assert.equal(a.r.ok, true);
+      await assert.rejects(eraseSource(a.src.hs, a.r), (e) => e.code === 'target_not_lasting' && /memory/.test(e.message) && /closed or reloaded/.test(e.message));
+      await intact(a.src, a.before);
+    }
+  });
+
+  // Review EG-R2: a move between two stores that keep their data in one place is refused before anything is read or
+  // written, so no move result exists and no erase can follow.
+  test('move: one place as both source and target is refused (same_place), and nothing is written', async (t) => {
+    const src = await place('local-device', t);
+    await fill(src.hs);
+    const before = await raw(src);
+    // The same store object as both.
+    await assert.rejects(moveData(src.hs, src.hs, { ...opts, questions, areaIds }), (e) => e.code === 'same_place' && /already kept/.test(e.message));
+    // Another device store of the same prefix: in one browser, the same storage. Tracked so nothing reaches it.
+    const other = await place('local-device', t);
+    const touched = [];
+    for (const m of ['readDoc', 'writeDoc', 'removeDoc', 'table', 'inspect', 'erase']) {
+      const f = other.backend[m];
+      other.backend[m] = (...a) => { touched.push(m); return f.apply(other.backend, a); };
+    }
+    const reads = [];
+    for (const m of ['contents', 'history']) {
+      const f = src.hs[m];
+      src.hs[m] = (...a) => { reads.push(m); return f.apply(src.hs, a); };
+    }
+    assert.equal(other.hs.place(), 'local-device:fictional-site');
+    assert.equal(src.hs.place(), other.hs.place());
+    await assert.rejects(moveData(src.hs, other.hs, { ...opts, questions, areaIds }), code('same_place'));
+    await assert.rejects(moveData(other.hs, src.hs, { ...opts, questions, areaIds }), code('same_place'));
+    assert.deepEqual(touched, [], 'nothing was read from or written to the target');
+    assert.deepEqual(reads, [], 'nothing was read from the source');
+    assert.equal(await raw(src), before);
+    // A memory store's place is its own backend object: two memory stores are two places.
+    const m1 = await place('memory', t), m2 = await place('memory', t);
+    assert.notEqual(m1.hs.place(), m2.hs.place());
+    assert.equal(m1.hs.place(), m1.backend);
+    assert.equal((await place('gdrive', t)).hs.place(), null);
+  });
+
+  test('erase: a move between two stores later found to be one place is refused (same_place)', async (t) => {
+    const a = await moveForErase(t);
+    // The target is changed to report the source's place (as two stores that turn out to share one storage).
+    a.dst.hs.place = () => a.src.hs.place();
+    await assert.rejects(eraseSource(a.src.hs, a.r), code('same_place'));
+    await intact(a.src, a.before);
+  });
+
+  test('move device (prefix A) -> device (prefix B) is allowed, and so is the erase after it', async (t) => {
+    const src = await place('local-device', t, 'fictional-a'), dst = await place('local-device', t, 'fictional-b');
+    await fill(src.hs);
+    assert.deepEqual([src.hs.place(), dst.hs.place()], ['local-device:fictional-a', 'local-device:fictional-b']);
+    const exported = await exportData(src.hs, opts);
+    const r = await moveData(src.hs, dst.hs, { ...opts, questions, areaIds });
+    assert.equal(r.ok, true);
+    assert.deepEqual(await eraseSource(src.hs, r), { erased: true });
+    assert.deepEqual(body(await exportData(dst.hs, opts)), body(exported));
+    await src.hs.signIn(); await src.hs.grantDrive();
+    const seen = await src.backend.inspect();
+    assert.deepEqual([seen.documents, seen.tables], [[], []]);
   });
 
   test('erase: the store refuses a check that is not a function, and a check that throws erases nothing', async (t) => {
@@ -475,7 +545,8 @@ describe('export, import and move (portable.mjs)', () => {
 
   test('a move needs two different stores, and an export needs a store that says where it keeps data', async (t) => {
     const p = await place('memory', t);
-    await assert.rejects(moveData(p.hs, p.hs, opts), code('configuration'));
+    await assert.rejects(moveData(p.hs, p.hs, opts), code('same_place'));
+    await assert.rejects(moveData(p.hs, null, opts), code('configuration'));
     await assert.rejects(exportData({ ...p.hs, kind: undefined }, opts), code('configuration'));
     await assert.rejects(exportData(p.hs, { ...opts, site: 'Not a slug' }), code('configuration'));
     await assert.rejects(exportData(p.hs, { ...opts, sheets: [{ name: 'pains', questions: paperQs }] }), code('configuration'));

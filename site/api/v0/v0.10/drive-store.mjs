@@ -783,6 +783,10 @@ export function createDriveStore({ clientId = '', questions, env = {}, questionC
     // Where the data is kept (API v0.10, portable.mjs: export, import and move): 'gdrive' for Google Drive, else the
     // backend's id ('memory', 'local-device', 'local-tab').
     get kind() { return local ? backend.id : 'gdrive'; },
+    // Which place this store keeps its data in, read only (portable.mjs, review EG-R2): over a backend, the backend's
+    // own place() when it has one (a local backend: 'local-device:<prefix>' or 'local-tab:<prefix>'), else the backend
+    // object itself (memory: a place is that one object); Google Drive: null (not compared).
+    place() { return local ? (typeof backend.place === 'function' ? backend.place() : backend) : null; },
     // Erase everything this site keeps in its backend (API v0.10, portable.mjs eraseSource; backend.mjs erase()), then
     // close it: the person is signed out of it and opens it again to use it. The page asks the person first. Never
     // called by a move. Google Drive is refused (code 'erase_refused'): the person removes Drive files in Drive, or

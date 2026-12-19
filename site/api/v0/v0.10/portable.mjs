@@ -31,8 +31,10 @@
 // source by count and row id; anything the source keeps that was not moved (rows it could not read, a further sheet
 // whose questions were not given, a document or table it does not know) is named and makes the move not ok. A move
 // never erases or changes the source: that is eraseSource, a separate call the page makes once the person confirms,
-// which takes only an ok and complete move of this same source, made on this page, into a place that is not a tab,
-// with the target still holding what was moved and the source unchanged since. The CSV import (import-csv.mjs) is unchanged.
+// which takes only an ok and complete move of this same source, made on this page,
+// into a lasting place (this device or Google Drive, never a tab or this page's memory), with the target still holding
+// what was moved and the source unchanged since. A move between two stores that keep their data in one place is
+// refused (code 'same_place'). The CSV import (import-csv.mjs) is unchanged.
 import { validateAnswers, tidyAnswers } from './questionnaire.mjs';
 import { sheetRowOk, sheetQuestions, sheetTypedScore, checkSheetName, STORE_PREFIX } from './store.mjs';
 import { typedRow, localToday, TYPED_SOURCE } from './typed-score.mjs';
@@ -463,6 +465,18 @@ async function snapshot(store, specs) {
 // moved }, moved being the data the move compared with the target's read-back (review TC-R1). eraseSource takes only
 // one of these, so a result built by hand, or edited (ok set to true), never allows an erase.
 const completeMoves = new WeakMap();
+// The places a move may go to before its source is erased (review EG-R1): somewhere that lasts. A tab goes when it is
+// closed and the page's memory when the page is closed or reloaded, so neither is ever the only copy.
+const LASTING = Object.freeze(['local-device', 'gdrive']);
+const SAME_PLACE = 'Your data would be moved to the place it is already kept, so nothing is moved and nothing can be erased. Choose another place to move it to.';
+// Two stores keep their data in one place (review EG-R2): the same store object, or the same place() (store.place():
+// the same backend object, or a local backend of the same kind and prefix, which in one browser is the same storage).
+function samePlace(a, b) {
+  if (a === b) return true;
+  const where = (s) => (typeof s?.place === 'function' ? s.place() : null);
+  const pa = where(a), pb = where(b);
+  return pa !== null && pa !== undefined && pa === pb;
+}
 const noneLeft = (leftOut) => leftOut.checks === 0 && leftOut.pains === 0 && Object.values(leftOut.sheets).every((n) => n === 0);
 
 // Move everything from one store to another: list what the source keeps (contents()), export it, plan against what `to`
@@ -483,7 +497,9 @@ const noneLeft = (leftOut) => leftOut.checks === 0 && leftOut.pains === 0 && Obj
 //   complete         nothing left out and nothing not moved
 //   ok               complete, no error and no mismatch. Only then may eraseSource erase the source.
 export async function moveData(from, to, options = {}) {
-  if (!from || !to || from === to) fail('configuration', 'Choose two different places to move between.');
+  if (!from || !to) fail('configuration', 'Choose two different places to move between.');
+  // Refused before anything is read or written (review EG-R2): no move result exists, so no erase can follow.
+  if (samePlace(from, to)) fail('same_place', SAME_PLACE);
   const { sheets = [], site, apiVersion, now, questions = null, labelRule = null, areaIds = null } = options;
   const specs = sheetSpecs(sheets);
   // One read of the source: what is moved is exactly what is fingerprinted, so an erase later compares with it.
@@ -550,9 +566,14 @@ export async function moveData(from, to, options = {}) {
 // Erase what the source keeps, once the person has confirmed, after a move from it (review EM-R2). Refused (code
 // 'erase_refused') unless moveResult is the result moveData gave on this page for this same store and that move was ok
 // and complete. Then, in this order:
+//   same_place      the move's source and target turn out to be one place (review EG-R2; moveData refuses such a move
+//                   first, so this is a second guard).
 //   tab_only_copy   the move went into a tab's storage (store kind 'local-tab'): a tab is never a safe only copy (it
 //                   goes when the tab is closed), so the source is not erased whatever the move gave (decision by
 //                   cl-8.health.conductor, 19 Dec 2026: "a tab is never the only copy").
+//   target_not_lasting  the move went anywhere else that is not a lasting place (review EG-R1): only this device
+//                   ('local-device') and Google Drive ('gdrive') are. This page's memory ('memory') is gone when the
+//                   page is closed or reloaded, so it never allows an erase either.
 //   target_changed  the target the move wrote to is read again now (review TC-R1): it must still hold every check,
 //                   rating of where it hurts, row of each further sheet the move used, and the person's questions, with
 //                   the content the move compared. A row gone or changed, or a target that cannot be read (closed,
@@ -575,8 +596,12 @@ export async function eraseSource(from, moveResult) {
   if (typeof from.eraseStorage !== 'function') fail('configuration', 'This store cannot erase what it keeps.');
   const move = moveResult && typeof moveResult === 'object' ? completeMoves.get(moveResult) : undefined;
   if (!move || move.from !== from) fail('erase_refused', 'Nothing is erased without a complete move of everything kept here, made just now. Move your data first, then erase.');
+  if (samePlace(move.from, move.to)) fail('same_place', SAME_PLACE);
   if (move.toKind === 'local-tab' || move.to.kind === 'local-tab') {
     fail('tab_only_copy', 'Your data was moved into a browser tab\'s storage, which goes when that tab is closed. A tab is never a safe only copy, so what is kept here is not erased. Move it to this device or to Google Drive first.');
+  }
+  if (!LASTING.includes(move.toKind) || !LASTING.includes(move.to.kind)) {
+    fail('target_not_lasting', 'Your data was moved into this page\'s memory, or another place that does not last: memory is gone when the page is closed or reloaded. It is never a safe only copy, so what is kept here is not erased. Move it to this device or to Google Drive first.');
   }
   const check = async () => {
     await targetHolds(move.to, move.specs, move.moved);
